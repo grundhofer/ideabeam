@@ -1,0 +1,113 @@
+[
+  {
+    "provider": "deepseek",
+    "model": "deepseek-flash",
+    "at": "2026-11-28T14:51:23.945Z",
+    "board": "onboarding",
+    "notes": 250,
+    "dirty": "none",
+    "language": "de",
+    "seed": 1,
+    "runs": [
+      {
+        "ok": true,
+        "seconds": 4.1,
+        "groups": [
+          { "title": "Technik und Zugänge am ersten Tag", "notes": 49, "mostly": "access", "ofThat": 49 },
+          { "title": "Klare Pläne und Ziele", "notes": 37, "mostly": "firsttasks", "ofThat": 24 },
+          { "title": "Dokumentation und Wissensbasis", "notes": 53, "mostly": "docs", "ofThat": 50 },
+          { "title": "Feste Ansprechpersonen und Begleitung", "notes": 38, "mostly": "mentoring", "ofThat": 37 },
+          { "title": "Soziale Integration und Kennenlernen", "notes": 50, "mostly": "team", "ofThat": 49 },
+          { "title": "Erste echte Aufgaben", "notes": 23, "mostly": "firsttasks", "ofThat": 23 }
+        ],
+        "all": { "notes": 250, "ari": 0.8058, "purity": 0.928, "withoutGroup": 0 },
+        "usage": { "calls": 6, "failed": 0, "hedged": 0, "neurons": 0, "inputTokens": 16766, "outputTokens": 1315 },
+        "partial": false
+      },
+      {
+        "ok": true,
+        "seconds": 4.3,
+        "groups": [
+          { "title": "Technik und Zugänge am ersten Tag", "notes": 49, "mostly": "access", "ofThat": 49 },
+          { "title": "Klare Pläne und Ziele", "notes": 40, "mostly": "firsttasks", "ofThat": 24 },
+          { "title": "Feste Ansprechpersonen und Betreuung", "notes": 34, "mostly": "mentoring", "ofThat": 33 },
+          { "title": "Verlässliche und aktuelle Dokumentation", "notes": 52, "mostly": "docs", "ofThat": 50 },
+          { "title": "Soziale Integration und Kennenlernen", "notes": 51, "mostly": "team", "ofThat": 49 },
+          { "title": "Geeignete Einstiegsaufgaben", "notes": 24, "mostly": "firsttasks", "ofThat": 24 }
+        ],
+        "all": { "notes": 250, "ari": 0.7909, "purity": 0.916, "withoutGroup": 0 },
+        "usage": { "calls": 6, "failed": 0, "hedged": 0, "neurons": 0, "inputTokens": 16621, "outputTokens": 1284 },
+        "partial": false
+      }
+    ]
+  },
+  {
+    "provider": "deepseek",
+    "model": "deepseek-flash",
+    "at": "2026-11-28T14:51:32.518Z",
+    "board": "stadtteil",
+    "notes": 250,
+    "dirty": "none",
+    "language": "de",
+    "seed": 1,
+    "runs": [
+      {
+        "ok": true,
+        "seconds": 5.3,
+        "groups": [
+          { "title": "Veranstaltungen und Treffpunkte", "notes": 45, "mostly": "events", "ofThat": 45 },
+          { "title": "Mängel melden und beheben", "notes": 50, "mostly": "issues", "ofThat": 50 },
+          { "title": "Teilen, Tauschen, Verleihen", "notes": 49, "mostly": "sharing", "ofThat": 47 },
+          { "title": "Lokale Geschäfte und Angebote", "notes": 50, "mostly": "shops", "ofThat": 50 },
+          { "title": "Mobilität und Verkehr", "notes": 44, "mostly": "mobility", "ofThat": 44 },
+          { "title": "Familien, Kinder und Jugend", "notes": 12, "mostly": "events", "ofThat": 5 }
+        ],
+        "all": { "notes": 250, "ari": 0.9183, "purity": 0.964, "withoutGroup": 0 },
+        "usage": { "calls": 6, "failed": 0, "hedged": 0, "neurons": 0, "inputTokens": 17632, "outputTokens": 1486 },
+        "partial": false
+      },
+      {
+        "ok": true,
+        "seconds": 4.6,
+        "groups": [
+          { "title": "Veranstaltungen und Treffpunkte", "notes": 49, "mostly": "events", "ofThat": 49 },
+          { "title": "Lokale Geschäfte und Angebote", "notes": 52, "mostly": "shops", "ofThat": 50 },
+          { "title": "Teilen, Tauschen und Nachbarschaftshilfe", "notes": 51, "mostly": "sharing", "ofThat": 49 },
+          { "title": "Mobilität und Verkehr", "notes": 46, "mostly": "mobility", "ofThat": 46 },
+          { "title": "Mängel melden und Behörden", "notes": 29, "mostly": "issues", "ofThat": 29 },
+          { "title": "Sicherheit und Sauberkeit im öffentlichen Raum", "notes": 23, "mostly": "issues", "ofThat": 21 }
+        ],
+        "all": { "notes": 250, "ari": 0.8797, "purity": 0.976, "withoutGroup": 0 },
+        "usage": { "calls": 6, "failed": 0, "hedged": 0, "neurons": 0, "inputTokens": 17342, "outputTokens": 1425 },
+        "partial": false
+      }
+    ]
+  },
+  {
+    "provider": "deepseek",
+    "model": "deepseek-flash",
+    "at": "2026-11-28T14:35:20.046Z",
+    "board": "both",
+    "notes": 500,
+    "dirty": "none",
+    "language": "de",
+    "seed": 1,
+    "runs": [
+      {
+        "ok": true,
+        "seconds": 3.8,
+        "groups": [
+          { "title": "Onboarding-Plan und Struktur", "notes": 19, "mostly": "onboarding/firsttasks", "ofThat": 19 },
+          { "title": "Ausrüstung und Zugänge", "notes": 54, "mostly": "onboarding/access", "ofThat": 50 },
+          { "title": "Dokumentation und Wissensbasis", "notes": 54, "mostly": "onboarding/docs", "ofThat": 50 },
+          { "title": "Pate, Betreuung und Feedback", "notes": 52, "mostly": "onboarding/mentoring", "ofThat": 48 },
+          { "title": "Soziale Integration und Kennenlernen", "notes": 258, "mostly": "onboarding/team", "ofThat": 49 },
+          { "title": "Erste Aufgaben und Lernpfad", "notes": 63, "mostly": "onboarding/firsttasks", "ofThat": 29 }
+        ],
+        "all": { "notes": 500, "ari": 0.2661, "purity": 0.49, "withoutGroup": 0 },
+        "usage": { "calls": 11, "failed": 0, "hedged": 0, "neurons": 0, "inputTokens": 33533, "outputTokens": 2335 },
+        "partial": false
+      }
+    ]
+  }
+]
