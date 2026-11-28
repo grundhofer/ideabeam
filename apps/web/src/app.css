@@ -1412,3 +1412,35 @@
   letter-spacing: var(--sb-type-body-strong-tracking);
   overflow-wrap: anywhere;
 }
+
+/* A step of writing rounds („Brainwriting 6-3-5“, components/Sheet.tsx): in the place of the surface, the column of
+   the ballot. The sheet's number as the heading, the round under it; what stands on the sheet as flat rows with
+   hairlines under a quiet line per round; the three fields of the round's ideas in the estimate's form. Nothing to
+   drag, nothing beside it: on a phone it reads top to bottom, and the action stays in the zone under it. */
+.app-sheet__round {
+  margin: 0 0 var(--sb-space-4);
+  color: var(--sb-color-text-muted);
+}
+.app-sheet__subhead {
+  margin: var(--sb-space-4) 0 var(--sb-space-2);
+  font: var(--sb-type-body-strong);
+  letter-spacing: var(--sb-type-body-strong-tracking);
+}
+.app-sheet__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app-sheet__row + .app-sheet__row {
+  margin-block-start: var(--sb-space-2);
+}
+.app-sheet__rowhead {
+  margin: 0;
+  font: var(--sb-type-caption);
+  letter-spacing: var(--sb-type-caption-tracking);
+  color: var(--sb-color-text-muted);
+}
+.app-sheet__idea .sb-list-row__title {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

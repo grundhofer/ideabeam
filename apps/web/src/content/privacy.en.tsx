@@ -306,8 +306,8 @@ export function PrivacyEn() {
           The application then deletes the whole storage of the wall, with all notes, groups, ballots, teams, actions
           and results. Until then the ballots stay stored per person (the answers and reasons of the consent round too),
           and so do the team assignment, the groups and seats of “Brainwriting 6-3-5”, the “Who” and “By when” of the
-          actions and the fields of decisions and
-          measurable results. After that the link leads to “Unknown wall”, as for a wall that never existed.
+          actions and the fields of decisions and measurable results. After that the link leads to “Unknown wall”, as
+          for a wall that never existed.
         </li>
         <li>
           The facilitator can delete the wall <strong>at any time</strong> (“Delete wall”): at once and completely, with

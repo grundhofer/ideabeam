@@ -18,7 +18,9 @@ import {
   type ContentCommand,
   type CountCommand,
   type RejectCode,
+  type RoundCommand,
   type ServerEvent,
+  type SheetCommand,
   type StepCommand,
   type TeamsCommand,
   type TurnCommand,
@@ -37,9 +39,19 @@ export type Refusal = "NAME_TAKEN" | "WALL_FULL";
 /** The commands of the wall's flow, whose result shows once the wall has said so, to everyone at once: the
  *  moderation's step moves (revealing among them), the controls of the writing's clock and counting a vote; and
  *  everybody's ballot, which shows as stored once the wall has stored it (stage M2); the moderation's teams and the
- *  switch of a step's moving on by itself (stage M4). */
+ *  switch of a step's moving on by itself (stage M4). „Brainwriting 6-3-5“: everybody's ideas of a round, which show
+ *  as sent once the wall has stored them, and the moderation's „Nächste Runde“. */
 type FlowCommand =
-  StepCommand | ClockCommand | BallotCommand | CountCommand | TeamsCommand | AutoCommand | TurnCommand | AgendaCommand;
+  | StepCommand
+  | ClockCommand
+  | BallotCommand
+  | CountCommand
+  | TeamsCommand
+  | AutoCommand
+  | TurnCommand
+  | AgendaCommand
+  | SheetCommand
+  | RoundCommand;
 
 /** A change of this browser that the wall did not take, and so is taken back: the reason, and the kind of command
  *  it was (null: neither a change of the wall's content nor a step of its flow). Beside the wall's own reasons:
@@ -149,6 +161,13 @@ type Live = {
   /** The moderation's agenda, whole (stage M7): the methods begun as they are, then those after them as the
    *  moderation wants them. Nothing shows before the wall has said so, to everyone at once. */
   setAgenda(items: AgendaItemRequest[]): void;
+  /** „Fertig für diese Runde“ („Brainwriting 6-3-5“): this person's ideas of the round, whole, up to three, on the
+   *  sheet in front of them, for the round as this browser knows it. They show as sent once the wall has stored them
+   *  (`state.sheet.sheet.mine`). */
+  writeSheet(ideas: Array<{ noteId: string; text: string }>): void;
+  /** The moderation's „Nächste Runde“: made for the round this browser knows. Nothing shows before the wall has said
+   *  so, to everyone at once. */
+  nextRound(): void;
   /** The reason of the last reject has been read. */
   dismissRejected(): void;
 };
@@ -310,7 +329,7 @@ export const useWall = create<Live>()((set, get) => {
         const serverNow =
           event.type === "sync" || event.type === "clock.changed"
             ? event.serverNow
-            : event.type === "step.changed"
+            : event.type === "step.changed" || event.type === "sheet.changed"
               ? event.serverNow
               : undefined;
         set((live) => {
@@ -416,6 +435,14 @@ export const useWall = create<Live>()((set, get) => {
     },
     setAgenda(items) {
       ask({ type: "admin.agenda.set", opId: generateHexId(), items });
+    },
+    writeSheet(ideas) {
+      const { step, sheet } = get().state;
+      ask({ type: "sheet.write", opId: generateHexId(), step, round: sheet?.round ?? 0, ideas });
+    },
+    nextRound() {
+      const { step, sheet } = get().state;
+      ask({ type: "admin.round.next", opId: generateHexId(), step, round: sheet?.round ?? 0 });
     },
     nextTurn() {
       const { step, turns } = get().state;

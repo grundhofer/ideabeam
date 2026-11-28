@@ -168,6 +168,21 @@ tun ist.
 | Rollen | „Gegenposition prüfen“: Der Schritt „Rollen: Schwächen suchen, Annahmen aufschreiben“ bildet zwei Teams (mehr erst, wenn ein Team größer als sieben würde), Team 1 hat die Rolle „Gegenposition“, Team 2 „Annahmen“. Unter der Zeile des Teams sagt der Stand „Eure Rolle: Gegenposition. Sucht die Schwächen des Vorschlags …“; die Bereiche auf der Fläche heißen „Team 1 · Gegenposition“. Im Export stehen die Zettel des Schritts je Team unter ihrer Rolle, nie mit Namen |
 | Feste Felder | „Annahmen prüfen“ beginnt mit fünf Gruppen, den Feldern „Kundschaft“, „Problem“, „Lösung“, „Geld“, „Umsetzung“ (drei oben, zwei mittig darunter; eigenes Layout, keine fremde Vorlage), betitelt in der Sprache dessen, der die Wand anlegt. Im verdeckten Schreiben legt jede Person ihre Annahmen hinein: auf der Fläche durch Ziehen, in der Liste mit „Verschieben nach …“. Danach sind es Gruppen wie andere; die Bewertung läuft über die Annahmen, nie über die Felder |
 
+### Brainwriting 6-3-5
+
+„Brainwriting 6-3-5“ (PLAN.md 7.2, Nr. 37; PLAN-METHODEN.md, „Brainwriting 6-3-5“): Gruppen aus höchstens sechs,
+je Person ein Blatt, je Runde bis zu drei Ideen auf das Blatt vor einem, dann wandert es weiter.
+
+| Was | Wie |
+|---|---|
+| `/neu` | Mit „Brainwriting 6-3-5“ steht unter der Auswahl „Zeit je Schreibrunde“, eine Auswahl von 2 bis 10 Minuten, vorgewählt 5; im Ablauf aus mehreren Methoden je Methode „Zeit je Schreibrunde, Methode n“, auch im Dialog „Ablauf“ |
+| Schreibrunden (`components/Sheet.tsx`, Typ `form`) | Statt der Fläche, in der Spalte der Stimme: „Blatt 2“ und „Runde 2 von 6“, darunter „Was schon auf dem Blatt steht“ mit je Runde einer grauen Zeile „Runde 1“ und den Ideen als flache Zeilen, nur lesbar und ohne Namen („Das Blatt ist noch leer: Du schreibst die erste Reihe.“ in Runde 1), dann „Deine Ideen in dieser Runde“, ob sie gesendet sind („Noch nicht gesendet.“, „Gesendet: 2 Ideen. Ändern geht, bis die Runde endet.“), und drei Felder „Idee 1“ bis „Idee 3“ (optional, höchstens 300 Zeichen). Keine Wahl zwischen Fläche und Liste |
+| Hauptaktion | Für alle mit einem Blatt „Fertig für diese Runde“ (Strg/Cmd+Enter in einem Feld tut dasselbe); darunter „Geht an den Server von IdeaBeam in der EU. Ohne Namen lesen es nur, wer das Blatt nach dir bekommt; alle anderen erst, wenn die Runden vorbei sind.“ Für die Moderation „Nächste Runde“ mit „Fertig für diese Runde“ mit Umriss davor; in der letzten Runde „Weiter: Alle Blätter aufdecken“, das zuerst fragt. Vorher steht dieselbe Aktion als Textaktion im Stand |
+| Stand | „Runde 2 von 6: 4 von 6 haben geschrieben.“, darunter die Uhr der Runde („Noch 5 Minuten zum Schreiben. Dann geht es von selbst weiter.“; in der letzten Runde ohne den zweiten Satz) mit den Bedienelementen der Uhr für die Moderation; „Mehr“ → „Nach Ablauf auf „Weiter“ warten“ wie bei jedem Schritt, der selbst weitergeht |
+| Ruhen | Kommt ein Blatt zu jemandem zurück, der schon darauf schrieb: „Diese Runde ruhst du“ und ein Satz, keine Felder, keine Hauptaktion |
+| Angesagt | Eine neue Runde sagt die Live-Region (höflich): „Runde 3 von 6. Ein neues Blatt liegt vor dir: Blatt 4, 2 Reihen darauf.“; gesendete Ideen „Gesendet: 2 Ideen.“ |
+| Nach den Runden | Alle Ideen zugleich für alle, auf der Fläche je Blatt eine Spalte, in der Liste die Ideen ohne Gruppe unter „Blatt 1“, „Blatt 2“ …; dann bündeln (mit „Ordnen“), wählen und das Ergebnis wie in „Still sammeln“. Export: „Blätter“ mit je Blatt den Runden in Reihenfolge, ohne Namen, dann das Ergebnis der Wahl |
+
 ## Ordnen
 
 Nach dem Aufdecken ordnet die KI die Zettel, auf Knopfdruck der Moderation (PLAN.md 4.3). Nur die Moderation hat

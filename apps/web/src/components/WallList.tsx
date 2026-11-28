@@ -9,6 +9,8 @@
 // Once the wall has teams (stage M4), the notes without a group that lie in a team's area stand under that team's
 // heading („Team 3“, the person's own „Team 3 · dein Team“), before the others; in a step of teams a note written here
 // goes into the person's own team's area. No heading names who is in a team: the step's head says that to the team.
+// The ideas of „Brainwriting 6-3-5“ that lie in no group stand under the heading of their sheet („Blatt 3“), sheet by
+// sheet, in the order they were written, after the teams and before the other notes without a group.
 //
 // While the moderation waits for a proposal of the AI or looks at one (`paused`), the list shows and changes nothing:
 // its rows and headings have no menus. A proposal's groups stand in it as its headings, like any group.
@@ -287,6 +289,17 @@ export const WallList = memo(function WallList({
     }
     return { inArea: byArea, outside: rest };
   }, [loose, areas]);
+  // the ideas of a sheet („Brainwriting 6-3-5“) in no group and no team's area, by sheet; the rest stay under the heading
+  // of their own
+  const { onSheet, plain } = useMemo(() => {
+    const bySheet = new Map<number, Note[]>();
+    const rest: Note[] = [];
+    for (const note of outside) {
+      if (note.sheet === undefined) rest.push(note);
+      else bySheet.set(note.sheet.n, [...(bySheet.get(note.sheet.n) ?? []), note]);
+    }
+    return { onSheet: [...bySheet.entries()].sort((a, b) => a[0] - b[0]), plain: rest };
+  }, [outside]);
 
   // every row's menu has a number of its own, in the order the rows stand in
   const order = useMemo(
@@ -295,10 +308,11 @@ export const WallList = memo(function WallList({
         [
           ...groups.flatMap((group) => inGroup.get(group.id) ?? []),
           ...(areas ?? []).flatMap((area) => inArea.get(area.n) ?? []),
-          ...outside,
+          ...onSheet.flatMap(([, rows]) => rows),
+          ...plain,
         ].map((note, n) => [note.id, n + 1]),
       ),
-    [groups, inGroup, areas, inArea, outside],
+    [groups, inGroup, areas, inArea, onSheet, plain],
   );
 
   useImperativeHandle(ref, () => ({
@@ -541,7 +555,22 @@ export const WallList = memo(function WallList({
           </section>
         );
       })}
-      {(outside.length > 0 || writingNew) && (
+      {onSheet.map(([n, rows]) => {
+        const heading = `app-list-sheet-${n}`;
+        return (
+          <section key={n} aria-labelledby={heading}>
+            <div className="app-list__head">
+              <h2 className="sb-list-header" id={heading} tabIndex={-1}>
+                {t("sheet.list", { n })} <span className="sb-list-header__count">{rows.length}</span>
+              </h2>
+            </div>
+            <ul className="sb-list" aria-labelledby={heading}>
+              {rows.map(noteRow)}
+            </ul>
+          </section>
+        );
+      })}
+      {(plain.length > 0 || writingNew) && (
         <section aria-labelledby={headingId(null)}>
           <div className="app-list__head">
             {/* on a wall without groups these are simply its notes; while the notes are hidden, one's own */}
@@ -553,11 +582,11 @@ export const WallList = memo(function WallList({
                   : areas !== null
                     ? t("list.ownTeam")
                     : t("list.own")}{" "}
-              <span className="sb-list-header__count">{outside.length}</span>
+              <span className="sb-list-header__count">{plain.length}</span>
             </h2>
           </div>
           <ul className="sb-list" aria-labelledby={headingId(null)}>
-            {outside.map(noteRow)}
+            {plain.map(noteRow)}
             {writingNew && (
               <li className="sb-list-row app-list__row">
                 <NoteEditor before="" onDone={(text) => saveNote(null, text)} />

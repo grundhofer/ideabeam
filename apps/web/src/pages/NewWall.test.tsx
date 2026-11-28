@@ -108,6 +108,7 @@ test("the method: „Still sammeln“ is chosen at first, „Freie Wand“ is th
   expect(options.map((option) => option.value)).toEqual([
     "still-sammeln",
     "eins-zwei-vier",
+    "brainwriting",
     "ideenrunde",
     "kriterien",
     "nutzen-aufwand",
@@ -344,4 +345,25 @@ test("an agenda holds eight methods at most: then „Weitere Methode anhängen�
   expect(within(list).getAllByRole("listitem")).toHaveLength(8);
   expect(add.getAttribute("aria-disabled")).toBe("true");
   expect(screen.getByText("Höchstens 8 Methoden: Entferne eine, um eine andere anzuhängen.")).toBeTruthy();
+});
+
+test("„Brainwriting 6-3-5“ asks for the time of a writing round, 2 to 10 minutes, and sends it with the method", async () => {
+  const fetched = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ wallId: WALL, adminToken: TOKEN }))));
+  renderApp("/neu");
+  await screen.findByRole("heading", { level: 1, name: "Neue Wand" });
+  expect(screen.queryByLabelText("Zeit je Schreibrunde")).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: "Brainwriting 6-3-5" }));
+  const minutes = screen.getByLabelText<HTMLSelectElement>("Zeit je Schreibrunde");
+  expect(minutes.value).toBe("5");
+  expect([...minutes.options].map((option) => option.value)).toEqual(["2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+  fireEvent.change(minutes, { target: { value: "3" } });
+  type("Wie bekommen wir mehr Leute zum Treffen?");
+  submit();
+  await waitFor(() => expect(useWalls.getState().walls).toHaveLength(1));
+  expect(JSON.parse(String(fetched.mock.calls[0]?.[1]?.body))).toEqual({
+    question: "Wie bekommen wir mehr Leute zum Treffen?",
+    agenda: { items: [{ methodId: "brainwriting", minutes: 3 }] },
+  });
 });

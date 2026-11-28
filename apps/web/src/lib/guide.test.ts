@@ -302,3 +302,28 @@ test("stage M5: ranking, revealing by turn, listening, deciding, and small group
     "“Cast vote”",
   );
 });
+
+test("in a writing round of „Brainwriting 6-3-5“: write on the sheet, sent, resting, and the moderation's last round", () => {
+  const sheet = (admin: boolean, is: "write" | "rest" | "none", written: boolean, last = false) =>
+    guide({ admin, notes: 0, people: 4, hidden: true, sheet: { is, written, last } });
+  expect([sheet(false, "write", false), sheet(false, "write", true), sheet(false, "rest", false)]).toEqual([
+    "memberSheet",
+    "memberSheetWritten",
+    "sheetRest",
+  ]);
+  expect([sheet(true, "write", false), sheet(true, "write", true), sheet(true, "write", true, true)]).toEqual([
+    "adminSheet",
+    "adminSheetWritten",
+    "adminSheetLast",
+  ]);
+  expect([sheet(true, "rest", false), sheet(true, "rest", false, true)]).toEqual([
+    "adminSheetWritten",
+    "adminSheetLast",
+  ]);
+  expect(say({ admin: false, notes: 0, people: 4, sheet: { is: "write", written: false, last: false } })).toContain(
+    "„Fertig für diese Runde“",
+  );
+  expect(
+    say({ admin: true, notes: 0, people: 4, sheet: { is: "write", written: false, last: false } }, "en"),
+  ).toContain("“Next round”");
+});

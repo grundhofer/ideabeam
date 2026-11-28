@@ -82,6 +82,7 @@ const sync = (notes: Note[] = NOTES, groups: Group[] = []): ServerEvent => ({
   teams: null,
   manual: [],
   turns: [],
+  sheet: null,
 });
 
 const json = (status: number, body: unknown) =>

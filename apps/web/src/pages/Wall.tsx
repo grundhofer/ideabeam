@@ -46,6 +46,12 @@
 // actions in the place of the surface (components/Actions.tsx), where the moderation agrees on each with „Wer“ and
 // „Bis wann“. A step in which somebody presents and nobody writes offers no „Neuer Zettel“.
 //
+// „Brainwriting 6-3-5“ (PLAN.md 7.2, no. 37): its writing rounds show the sheet in front of the person in the place of
+// the surface (components/Sheet.tsx): the earlier rows of that sheet, read-only and without names, and three fields
+// for the round's ideas; „Fertig für diese Runde“ is everybody's primary action, the moderation's is „Nächste Runde“
+// (in the last round „Weiter“, which reveals every sheet and asks first). The state says the round and how many have
+// written; the live region says when a new sheet lies in front of the person.
+//
 // With a key of its own (PLAN.md 4.5, „Eigener KI-Schlüssel“ in „Mehr“, store/key.ts) the moderation's browser asks
 // its own provider instead: the line under the action then names that provider, and a quiet line at the wall's top
 // says so and how to go back.
@@ -100,6 +106,7 @@ import { CopyKey } from "../components/CopyKey";
 import { OwnKeyAsk, providerFacts } from "../components/OwnKeyAsk";
 import { QrCode } from "../components/QrCode";
 import { RankPanel } from "../components/Rank";
+import { SheetPanel, type SheetSent } from "../components/Sheet";
 import { Segmented } from "../components/Segmented";
 import { Surface, type WallHandle } from "../components/Surface";
 import { TeamsDialog } from "../components/Teams";
@@ -472,6 +479,8 @@ function OnWall({ wallId }: { wallId: string }) {
     setAuto,
     setAgenda,
     nextTurn,
+    writeSheet,
+    nextRound,
   } = useWall.getState();
   const adminToken = useWalls((walls) => walls.adminTokens[wallId]);
   // the session key this browser joined the wall with: it says who asks for the wall as a file
@@ -589,6 +598,63 @@ function OnWall({ wallId }: { wallId: string }) {
   const turnView = turning ? (state.turns.find((one) => one.step === state.step) ?? null) : null;
   const turnLeft = turnView?.left ?? 0;
   const turnTotal = (turnView?.shown ?? 0) + turnLeft;
+  // Writing rounds on sheets („Brainwriting 6-3-5“): the sheet in front of this person and the counts, as the wall
+  // told them; the three fields of the round's ideas, which stay in this browser until „Fertig für diese Runde“, and
+  // begin again with every new sheet from what the wall stored of them.
+  const sheetView = step.can.sheet ? state.sheet : null;
+  const sheeting = sheetView !== null;
+  const lastRound = sheetView !== null && sheetView.round + 1 >= sheetView.rounds;
+  const ownSheet = sheetView?.sheet ?? null;
+  const sheetKey =
+    sheetView === null ? "" : `${sheetView.step}:${sheetView.round}:${ownSheet?.n ?? (sheetView.rest ? "rest" : "-")}`;
+  const sheetMine = useMemo(() => (ownSheet?.mine ?? []).map((idea) => idea.text), [ownSheet]);
+  const [sheetDraft, setSheetDraft] = useState({ key: "", texts: [] as string[], sentNone: false });
+  const sheetDrafts =
+    sheetDraft.key === sheetKey ? sheetDraft.texts : Array.from({ length: 3 }, (_, at) => sheetMine[at] ?? "");
+  // the ideas this browser sent and the wall has not answered yet
+  const [sheetPending, setSheetPending] = useState<string | null>(null);
+  const [mineWas, setMineWas] = useState(sheetMine);
+  if (mineWas !== sheetMine) {
+    setMineWas(sheetMine);
+    if (sheetPending === sheetKey && sheetKey !== "") {
+      setSheetPending(null);
+      setSaid(sheetMine.length === 0 ? t("sheet.saidSentNone") : t("sheet.saidSent", { count: sheetMine.length }));
+    }
+  }
+  const sheetTidy = sheetDrafts.map((text) => text.trim());
+  // the fields hold what the wall stored (sent; also when sent again unchanged, which the wall only acknowledges),
+  // or on its way, or not sent
+  const sheetSent: SheetSent =
+    sheetMine.length > 0 && sheetTidy.filter((text) => text !== "").join("\n") === sheetMine.join("\n")
+      ? "sent"
+      : sheetMine.length === 0 &&
+          sheetDraft.key === sheetKey &&
+          sheetDraft.sentNone &&
+          sheetTidy.every((text) => text === "")
+        ? "sentNone"
+        : sheetPending === sheetKey && sheetKey !== "" && rejected?.command !== "sheet.write"
+          ? "sending"
+          : "unsent";
+  /** „Fertig für diese Runde“: the round's ideas as they stand in the fields, the empty ones left out, each with the
+   *  id it has on the wall, a new one for a new idea. */
+  const submitSheet = () => {
+    if (ownSheet === null) return;
+    const ideas = sheetTidy.flatMap((text, at) =>
+      text === "" ? [] : [{ noteId: ownSheet.mine[at]?.id ?? generateHexId(), text: text.slice(0, NOTE_TEXT_MAX) }],
+    );
+    // an id twice (a field emptied above a written one): the later one gets a new id
+    const seen = new Set<string>();
+    const unique = ideas.map((idea) => {
+      if (!seen.has(idea.noteId)) {
+        seen.add(idea.noteId);
+        return idea;
+      }
+      return { ...idea, noteId: generateHexId() };
+    });
+    setSheetDraft({ key: sheetKey, texts: sheetDrafts, sentNone: unique.length === 0 });
+    setSheetPending(sheetKey);
+    writeSheet(unique);
+  };
   // a step that decides (stage M5): the actions of the method, in the order of the vote on them where there was one
   const deciding = step.can.decide;
   // stage M6: a step of type `decide` records actions, decisions or measurable results, by the kind of its notes
@@ -657,7 +723,8 @@ function OnWall({ wallId }: { wallId: string }) {
   const ownAreaOf = teams !== null && ownTeam !== null ? teams.areas[ownTeam] : undefined;
   // a step that moves on by itself when its time is up, unless the moderation switched that off
   const timed = stepHere?.advance === "auto";
-  const movesOn = timed && !state.manual.includes(state.step);
+  // (the last writing round of „Brainwriting 6-3-5“ waits for „Weiter“)
+  const movesOn = timed && !state.manual.includes(state.step) && !(sheeting && lastRound);
   // „Weiter: <next step>“: where it would reveal, it asks first; any other step move acts at once
   const goNext = () => {
     if (nextStep === null) return;
@@ -879,6 +946,18 @@ function OnWall({ wallId }: { wallId: string }) {
     }
     if (asking === "reveal") setAsking(null);
   }
+  // A new sheet lies in front of this person (the next round, or a seat for a latecomer): said once, with its rows
+  // („Brainwriting 6-3-5“). Entering the rounds is said as every step is.
+  const [sheetWas, setSheetWas] = useState(sheetKey);
+  if (sheetWas !== sheetKey) {
+    setSheetWas(sheetKey);
+    if (sheetWas !== "" && sheetView !== null) {
+      const words = { round: sheetView.round + 1, rounds: sheetView.rounds };
+      if (ownSheet === null) setSaid(t("sheet.saidRest", words));
+      else if (ownSheet.rows.length === 0) setSaid(t("sheet.saidBlank", { ...words, n: ownSheet.n }));
+      else setSaid(t("sheet.said", { ...words, n: ownSheet.n, count: ownSheet.rows.length }));
+    }
+  }
   // „Nächster Zettel“ showed one more note while this browser was on the wall: said once, with how many (stage M5)
   const turnShown = turnView?.shown ?? 0;
   const [turnWas, setTurnWas] = useState({ step: state.step, shown: turnShown });
@@ -967,6 +1046,14 @@ function OnWall({ wallId }: { wallId: string }) {
       : null,
     records: deciding ? recordKind : undefined,
     turn: turning ? { left: turnLeft } : null,
+    sheet:
+      sheetView === null
+        ? null
+        : {
+            is: ownSheet !== null ? ("write" as const) : sheetView.rest ? ("rest" as const) : ("none" as const),
+            written: (ownSheet?.mine.length ?? 0) > 0,
+            last: lastRound,
+          },
     estimates: estimateStage,
     // pairs merged into fours present their core idea („1-2-4-Alle“); other small groups what they found (stage M5);
     // before pairs that form when the time is up, the clock; before small groups that wait for „Weiter“, that
@@ -1028,11 +1115,22 @@ function OnWall({ wallId }: { wallId: string }) {
         );
   // in a step that reveals by turn the state says how many of its notes are shown
   const turnSentence = turning ? t("wall.turn.state", { shown: turnView?.shown ?? 0, total: turnTotal }) : null;
+  // in a writing round the state says the round and how many have written in it, never what
+  const sheetSentence =
+    sheetView === null
+      ? null
+      : t("sheet.state", {
+          round: sheetView.round + 1,
+          rounds: sheetView.rounds,
+          written: sheetView.written,
+          writers: Math.max(sheetView.written, sheetView.writers),
+        });
   const sentence =
     trouble ??
     proposal ??
     voteSentence ??
     turnSentence ??
+    sheetSentence ??
     t("wall.summary", {
       notes: holds,
       // in a step of teams, how many are in the person's team; else how many are on the wall
@@ -1284,7 +1382,7 @@ function OnWall({ wallId }: { wallId: string }) {
     send({ type: "note.create", opId: generateHexId(), noteId: generateHexId(), text, x: spot.x, y: spot.y });
   };
   // a step in which nobody writes and the moderation does the one thing there is: the others have no primary action
-  const listening = !voting && !deciding && !arranges && (turning || !step.can.write);
+  const listening = !voting && !deciding && !arranges && !sheeting && (turning || !step.can.write);
   const applying = arranging.is === "applying";
   const waiting = arranging.is === "running";
   // the zone's second key: „Neuer Zettel“, then „Abbrechen“, then „Verwerfen“
@@ -1302,8 +1400,20 @@ function OnWall({ wallId }: { wallId: string }) {
       name="wand"
       wall
       wide
-      type={voting ? (counted ? "result" : "form") : deciding ? "list" : mode === "list" ? "list" : "tool"}
-      noPrimary={listening && !admin}
+      type={
+        voting
+          ? counted
+            ? "result"
+            : "form"
+          : sheeting
+            ? "form"
+            : deciding
+              ? "list"
+              : mode === "list"
+                ? "list"
+                : "tool"
+      }
+      noPrimary={(listening || (sheeting && ownSheet === null)) && !admin}
       title={question}
       tab={tab}
       tools={<CopyKey quiet word={t("wall.copyLink")} text={link} />}
@@ -1417,6 +1527,39 @@ function OnWall({ wallId }: { wallId: string }) {
                 </span>
               </button>
             )}
+          </ActionZone>
+        ) : sheeting ? (
+          // a writing round: „Fertig für diese Runde“ for everybody with a sheet; the moderation's „Nächste Runde“, in
+          // the last round „Weiter“ into the step that reveals every sheet
+          <ActionZone hint={t("sheet.hint")}>
+            {admin ? (
+              <div className="app-zone-actions">
+                {ownSheet !== null && (
+                  <button className="sb-secondary-action" type="button" onClick={submitSheet}>
+                    {t("sheet.done")}
+                  </button>
+                )}
+                {!lastRound ? (
+                  <button className="sb-primary-action" type="button" onClick={nextRound}>
+                    <Icon name="arrow-right" />
+                    <span className="sb-primary-action__label">{t("sheet.next")}</span>
+                  </button>
+                ) : (
+                  nextStep !== null && (
+                    <button className="sb-primary-action" type="button" onClick={goNext}>
+                      <Icon name={nextReveals ? "eye" : "arrow-right"} />
+                      <span className="sb-primary-action__label">
+                        {t("wall.step.forward", { name: goName(nextStep) })}
+                      </span>
+                    </button>
+                  )
+                )}
+              </div>
+            ) : ownSheet !== null ? (
+              <button className="sb-primary-action" type="button" onClick={submitSheet}>
+                <span className="sb-primary-action__label">{t("sheet.done")}</span>
+              </button>
+            ) : null}
           </ActionZone>
         ) : deciding ? (
           // a step that decides: „Weiter“ for the moderation where a step follows, else keeping the result
@@ -1658,6 +1801,15 @@ function OnWall({ wallId }: { wallId: string }) {
                       stands here */}
                   {/* revealing by turn: the moderation may go on before every note is shown; the next step shows
                       the rest */}
+                  {/* the writing rounds: the moderation may reveal before the last round */}
+                  {admin && sheeting && !lastRound && nextStep !== null && (
+                    <div className="app-state__key">
+                      <button className="sb-text-action" type="button" onClick={goNext}>
+                        <Icon name="arrow-right" />
+                        {t("wall.step.forward", { name: goName(nextStep) })}
+                      </button>
+                    </div>
+                  )}
                   {admin && turning && turnLeft > 0 && nextStep !== null && (
                     <div className="app-state__key">
                       <button className="sb-text-action" type="button" onClick={goNext}>
@@ -1716,7 +1868,7 @@ function OnWall({ wallId }: { wallId: string }) {
           )}
           {/* a step that votes shows its ballot or its result, neither the surface nor the list; a step that decides
               its actions */}
-          {!voting && !deciding && (
+          {!voting && !deciding && !sheeting && (
             <Segmented
               legend={t("wall.view")}
               quiet
@@ -1836,6 +1988,20 @@ function OnWall({ wallId }: { wallId: string }) {
                 }}
               />
             ) : null
+          ) : sheetView !== null ? (
+            <SheetPanel
+              view={sheetView}
+              drafts={sheetDrafts}
+              sent={sheetSent}
+              problem={problem}
+              onDismiss={dismissRejected}
+              onDraft={(at, text) => {
+                const texts = [...sheetDrafts];
+                texts[at] = text;
+                setSheetDraft({ key: sheetKey, texts, sentNone: false });
+              }}
+              onSubmit={submitSheet}
+            />
           ) : deciding ? (
             <ActionsPanel
               kind={recordKind}

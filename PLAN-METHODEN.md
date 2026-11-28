@@ -550,6 +550,76 @@ nicht deployt.
   prüfen“ als spätere Methode im Browser (der Worker-Test macht die Felder); der Dialog „Ablauf“, während ein anderer
   Tab der Moderation die Agenda ändert („Übernehmen“ schreibt darüber); Firefox und Safari.
 
+### Brainwriting 6-3-5
+
+Deine Entscheidung vom 28.11.2026 (PLAN.md 7.2, Nr. 37): „mach 1-3 sofort in voller ausbaustufe“. Bis dahin stand die
+Methode in PLAN.md 2.3 unter „Später“ („Eigene Rundenmechanik, kein Flächen-Feature“).
+
+**Stand (28.11.2026, Branch `brainwriting-635` auf `d443aed`, zwei Commits, nicht gemergt):** gebaut, von dir nicht
+abgenommen, nicht deployt.
+
+- Methode „Brainwriting 6-3-5“ (`brainwriting`, Ideen sammeln, 3–30 Personen, 50 Minuten) mit eigenen Texten DE/EN
+  (der Katalog hat keinen Eintrag; kein „Auch bekannt als“, das Register ist für „6-3-5“ nicht geprüft) und sechs
+  Schritten: Frage und Ablauf vorstellen (niemand schreibt), Schreibrunden (`sheets`), alle Blätter aufdecken,
+  bündeln (mit „Ordnen“ oder von Hand), wählen (Punkte, verdeckt, wie in „Still sammeln“), Ergebnis besprechen. Der
+  Beleg steht als Kommentar im Katalog (`methods/catalogue.ts`): schriftlich schlägt mündlich (Mullen, Johnson & Salas
+  1991; Diehl & Stroebe 1987), Lesen der erhaltenen Ideen vor dem Weiterschreiben hilft (Paulus & Yang 2000); für
+  6-3-5 selbst keine kontrollierte Studie (`docs/recherche-methoden.md`). Die App zeigt ihn nicht (Abschnitt 7, Frage 5).
+- Regeln in `packages/shared/src/domain/sheets.ts` (rein, Tests in `test/sheets.test.ts`): `formSheets` teilt die
+  Anwesenden mit `formTeams` von M4 in so wenige Gruppen, dass keine mehr als sechs hat (sieben Personen: vier und
+  drei; 13: fünf, vier, vier); jede Person hat einen Platz und ein Blatt. `passSheets` reicht jedes Blatt an den
+  nächsten Platz seiner Gruppe. `sheetViewFor` gibt einer Person nur das Blatt vor ihr: seine früheren Reihen als
+  Texte, ihre eigenen Ideen der Runde (mit Kennung), Runde, Zahl der Runden und wie viele geschrieben haben; nichts
+  von einem anderen Blatt, auch der Moderation nicht. `decideSheetWrite` (absolut, bis zu drei Ideen mit Kennungen des
+  Browsers; neue, geänderte, weggenommene), `decideRoundNext`, `decideSheetAuto`/`sheetAutoAt` (der Wecker reicht
+  weiter, nie in der letzten Runde), `seatLatecomer`, `layoutSheets`, `roundSeconds`.
+- **Die Regeln für Kommen und Gehen** (entschieden hier, getestet): Wer geht, behält den Platz; das Blatt vor einem
+  leeren Platz bleibt in dieser Runde unbeschrieben und wandert mit den anderen weiter, kein Blatt geht verloren.
+  Wer später kommt (oder beim Bilden nicht da war), bekommt sofort einen Platz am Ende der kleinsten Gruppe mit
+  weniger als sechs (sonst eine neue Gruppe) und ein leeres Blatt, auf das er schon in der laufenden Runde schreibt;
+  ab der nächsten Runde wandern die Blätter der Gruppe auch über seinen Platz. Wächst eine Gruppe über die größte
+  hinaus, hat die Wand eine Runde mehr. Kommt ein Blatt zu jemandem zurück, der schon darauf schrieb (eine kleinere
+  Gruppe als die größte), ruht er in dieser Runde: Niemand schreibt zweimal auf ein Blatt.
+- Sichtbarkeit: Eine Idee ist ein Zettel mit Schritt, Blatt und Reihe (`Note.sheet`). Solange sie nicht allen
+  gezeigt ist, bekommt sie niemand als Zettel, ihr Verfasser auch nicht (`maySeeStored`); während der Runden kommt
+  das Blatt nur über die eigene Sicht (`sheet` in `sync`, `step.changed`, `sheet.changed`). Der nächste Schritt zeigt
+  alle Ideen allen zugleich (`notes.revealed`, mit Blatt und Reihe, ohne Verfasser) und legt sie je Blatt in eine
+  Spalte (eine Zeile, die Lage). Der Export listet nach den Runden „Blätter“ mit ihren Reihen in Reihenfolge, ohne
+  Namen, dann das Ergebnis der Wahl; während der Runden fehlen die Ideen mit dem Satz, wie viele verdeckt sind.
+- Protokoll 13: `sheet.write`, `admin.round.next`, `sheet.changed` (je Person ihr Blatt, bei einer neuen Runde mit
+  der Uhr), `sheet.count` (nur Zahlen, an alle anderen), `sheet` in `sync` und `step.changed`, `minutes` im Eintrag
+  der Agenda. Schema 6: die Spalten `sheet` und `sheet_row` an den Zetteln, nur bei Wänden dieses Builds; eine ältere
+  Wand bekommt sie (und die zwei von Schema 5, wo sie fehlen) in der Transaktion von `admin.agenda.set`, die die
+  Methode anhängt. Der Fluss hält die Gruppen und Blätter (`Flow.sheets`), Kennungen von Personen, die das Objekt nie
+  verlassen.
+- App: `components/Sheet.tsx` statt der Fläche (Typ `form`): „Blatt 2“, „Runde 2 von 6“, darunter „Was schon auf dem
+  Blatt steht“ Runde für Runde, nur lesbar, dann drei Felder „Idee 1“ bis „Idee 3“ und ob gesendet ist; „Fertig für
+  diese Runde“ ist die Hauptaktion (auf dem Handy unten, mit dem Daumen erreichbar), Strg/Cmd+Enter im Feld sendet
+  auch. Die Moderation hat „Nächste Runde“ als Hauptaktion und „Fertig für diese Runde“ daneben, in der letzten Runde
+  „Weiter: Alle Blätter aufdecken“ (fragt zuerst), davor „Weiter: Alle Blätter aufdecken“ als Textaktion im Stand. Der
+  Stand sagt „Runde 2 von 6: 4 von 6 haben geschrieben.“, die Uhr wie jede, die Live-Region (höflich) „Runde 3 von 6.
+  Ein neues Blatt liegt vor dir: Blatt 4, 2 Reihen darauf.“ In der Liste stehen die Ideen ohne Gruppe unter „Blatt n“.
+  `/neu` und „Ablauf“: „Zeit je Schreibrunde“ (2 bis 10 Minuten). Datenschutzerklärung 3.1 und 3.3 in beiden Sprachen.
+- Kosten: eine volle Gruppe von sechs über sechs Runden, 18 Ideen je Blatt, 108 Ideen, schreibt 140 Zeilen
+  (`apps/worker/test/cost.test.ts`): Ideen 108 und die Tagesmarke 1, fünf Runden je Fluss und Wecker 10, Schritte 7
+  (in die Runden Fluss und Wecker, Aufdecken Fluss und Lage, drei weitere), drei Bündel und eine Bewegung 4, sechs
+  Stimmzettel und die Tabelle 8, Auszählen 2. Jede Idee ist eine Zeile, eine Runde kostet zwei; kein Schreiben je
+  Tastendruck und keine Zeile für „fertig“. Ein Ändern innerhalb der Runde kostet eine Zeile je geänderter Idee. Ein
+  Nachzügler kostet eine Zeile. Ein `sheet.write` zählt in der Bremse als eine Änderung, auch wenn es bis zu drei
+  Zeilen schreibt (wie ein Löschen zwei).
+- Abweichungen und Entscheidungen: (1) „Fertig“ ist kein gespeicherter Zustand: Geschrieben hat, wer in der Runde
+  mindestens eine Idee auf seinem Blatt hat; „Fertig“ mit leeren Feldern nimmt eigene Ideen der Runde weg. (2) Die
+  Zahl „wie viele schreiben“ zählt alle Plätze mit einem beschreibbaren Blatt, auch abwesende, damit die Moderation
+  sieht, dass jemand fehlt. (3) Die Runden gehen nicht von selbst weiter, wenn alle fertig sind, nur mit der Zeit oder
+  „Nächste Runde“. (4) Die Moderation sitzt mit in einer Gruppe, wenn sie beim Beginn der Runden da ist, wie bei M4.
+  (5) Die Fläche zeigt die Blätter nach dem Aufdecken als Spalten ohne Überschrift; nur die Liste hat „Blatt n“
+  (`docs/sebaro-luecken.md`, C36). (6) Eine Idee bekommt beim Schreiben einen Platz am Kopf ihrer Spalte; den
+  endgültigen gibt das Aufdecken.
+- Nicht geprüft: kein echter Bildschirmleser (nur die Live-Region im Test gelesen); kein Ende-zu-Ende-Test mit mehr
+  als einer Gruppe, mit einem Nachzügler oder einem Ruhenden im Browser (die prüfen Worker- und Regeltests); das
+  selbst Weiterreichen nur im Worker-Test mit `runDurableObjectAlarm`; Firefox und Safari; die Texte hat niemand
+  außer mir gelesen.
+
 ## 6 Risiken
 
 | Risiko | Gegenmittel |

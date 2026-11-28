@@ -229,14 +229,14 @@ export function PrivacyDe() {
           von Personen in welcher Gruppe auf welchem Platz sitzen, vor welchem Platz jedes Blatt gerade liegt, die
           laufende Runde und eine Zufallszahl, mit der die Anwendung die Gruppen gebildet hat. Die Anwendung bildet die
           Gruppen zufällig aus allen, die beim Beginn der Schreibrunden verbunden sind; wer später kommt, bekommt einen
-          Platz in der kleinsten Gruppe und ein leeres Blatt. Jede Idee ist ein Zettel wie jeder andere (oben), dazu
-          mit der Nummer ihres Blatts und der Runde, in der sie geschrieben wurde.{" "}
+          Platz in der kleinsten Gruppe und ein leeres Blatt. Jede Idee ist ein Zettel wie jeder andere (oben), dazu mit
+          der Nummer ihres Blatts und der Runde, in der sie geschrieben wurde.{" "}
           <strong>Gruppen und Plätze bleiben gespeichert, solange die Wand besteht</strong> (Abschnitt 3.3). Während der
           Runden sendet der Server jeder Person nur das Blatt, das gerade vor ihr liegt: die Ideen der Reihen davor,
-          ohne Namen, und die eigenen der laufenden Runde; von allen anderen Blättern nichts, auch der Moderation
-          nicht, die nur sieht, wie viele in dieser Runde geschrieben haben. Wer ein Blatt zuvor hatte, ist in einer
-          kleinen Gruppe leicht zu erraten. Nach den Runden zeigt der nächste Schritt alle Ideen allen, ohne Namen, mit
-          der Nummer ihres Blatts und der Runde; die Datei von „Als Markdown sichern“ listet die Blätter so.
+          ohne Namen, und die eigenen der laufenden Runde; von allen anderen Blättern nichts, auch der Moderation nicht,
+          die nur sieht, wie viele in dieser Runde geschrieben haben. Wer ein Blatt zuvor hatte, ist in einer kleinen
+          Gruppe leicht zu erraten. Nach den Runden zeigt der nächste Schritt alle Ideen allen, ohne Namen, mit der
+          Nummer ihres Blatts und der Runde; die Datei von „Als Markdown sichern“ listet die Blätter so.
         </li>
       </ul>
       <p>
@@ -330,9 +330,9 @@ export function PrivacyDe() {
           sich die Wand 30 Tage nach dem Anlegen. Die Anwendung löscht dabei den gesamten Speicher der Wand, mit allen
           Zetteln, Gruppen, Stimmzetteln, Teams, Aktionen und Ergebnissen. Bis dahin bleiben die Stimmzettel je Person
           (auch die Antworten und Begründungen der Zustimmungsrunde), die Zuordnung zu den Teams, die Gruppen und Plätze
-          von „Brainwriting 6-3-5“, bei den Aktionen „Wer“
-          und „Bis wann“ und bei Entscheidungen und messbaren Ergebnissen ihre Felder gespeichert. Der Link führt danach
-          zu „Unbekannte Wand“, wie bei einer Wand, die es nie gab.
+          von „Brainwriting 6-3-5“, bei den Aktionen „Wer“ und „Bis wann“ und bei Entscheidungen und messbaren
+          Ergebnissen ihre Felder gespeichert. Der Link führt danach zu „Unbekannte Wand“, wie bei einer Wand, die es
+          nie gab.
         </li>
         <li>
           Die Moderation kann die Wand <strong>jederzeit löschen</strong> („Wand löschen“): sofort und vollständig, mit

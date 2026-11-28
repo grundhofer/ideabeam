@@ -4,7 +4,8 @@
 // anhängen“ adds an item and moves the focus into the choice, whose arrow keys then choose its method. With more than
 // one item the agenda stands above the choice as a numbered list: each item with its method's name and, always, its
 // short description (PLAN-METHODEN.md 2), its own prompt (optional: the wall's question where it is left empty), the
-// unit of a method that estimates, and its keys: „Methode wählen“, „Nach oben“, „Nach unten“, „Entfernen“. No
+// unit of a method that estimates, the time of a writing round of „Brainwriting 6-3-5“, and its keys: „Methode
+// wählen“, „Nach oben“, „Nach unten“, „Entfernen“. No
 // dragging: every key is a button, and after a key moved an item the focus goes with it, to the same key in its new
 // place (as components/Rank.tsx does). Items the wall has begun (`fixed`, on the wall) stand first, without keys and
 // fields: a step that was reached never changes.
@@ -16,6 +17,9 @@ import {
   MAX_AGENDA_ITEMS,
   methodTexts,
   PROMPT_MAX,
+  SHEET_MINUTES_DEFAULT,
+  SHEET_MINUTES_MAX,
+  SHEET_MINUTES_MIN,
   UNIT_MAX,
   type MethodId,
   type MethodLanguage,
@@ -25,13 +29,50 @@ import { Icon } from "../sebaro/react/Icon";
 import { MethodChoice } from "./MethodChoice";
 
 /** An item of the agenda as it is edited: `key` tells the items apart while they move. */
-export type AgendaItem = { key: string; methodId: MethodId; prompt: string; unit: string };
+export type AgendaItem = { key: string; methodId: MethodId; prompt: string; unit: string; minutes: number };
 
 let minted = 0;
 /** A new item, with the method a wall starts with unless another is chosen. */
-export function newItem(methodId: MethodId = DEFAULT_METHOD, prompt = "", unit = ""): AgendaItem {
+export function newItem(
+  methodId: MethodId = DEFAULT_METHOD,
+  prompt = "",
+  unit = "",
+  minutes = SHEET_MINUTES_DEFAULT,
+): AgendaItem {
   minted += 1;
-  return { key: `item-${minted}`, methodId, prompt, unit };
+  return { key: `item-${minted}`, methodId, prompt, unit, minutes };
+}
+
+/** Whether a method writes on sheets in rounds, whose time the moderation chooses („Brainwriting 6-3-5“). */
+export function writesOnSheets(methodId: MethodId): boolean {
+  return CATALOGUE[methodId].steps.some((step) => step.sheets === true);
+}
+
+/** The minutes a writing round may take, as the choice offers them. */
+export const ROUND_MINUTES = Array.from(
+  { length: SHEET_MINUTES_MAX - SHEET_MINUTES_MIN + 1 },
+  (_, at) => SHEET_MINUTES_MIN + at,
+);
+
+/** The choice of the time of a writing round: a select of 2 to 10 minutes. */
+export function RoundMinutes(props: { id: string; label: string; value: number; onChange(minutes: number): void }) {
+  const { t } = useTranslation();
+  return (
+    <Field id={props.id} label={props.label} help={t("new.minutesHelp")} frame="sb-select">
+      {(control) => (
+        <>
+          <select {...control} value={props.value} onChange={(event) => props.onChange(Number(event.target.value))}>
+            {ROUND_MINUTES.map((minutes) => (
+              <option key={minutes} value={minutes}>
+                {t("new.minutesOption", { count: minutes })}
+              </option>
+            ))}
+          </select>
+          <Icon name="chevron-down" />
+        </>
+      )}
+    </Field>
+  );
 }
 
 /** Whether a method asks for the unit of its estimates (stage M3). */
@@ -203,6 +244,14 @@ export function AgendaBuilder(props: Props) {
                               />
                             )}
                           </Field>
+                        )}
+                        {writesOnSheets(item.methodId) && (
+                          <RoundMinutes
+                            id={`${id}-minutes-${item.key}`}
+                            label={t("agenda.minutes", { n: at + 1 })}
+                            value={item.minutes}
+                            onChange={(minutes) => edit(at, { minutes })}
+                          />
                         )}
                       </div>
                       <div className="app-agenda__keys" role="group" aria-labelledby={labelId}>
