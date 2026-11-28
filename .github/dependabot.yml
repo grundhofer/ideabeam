@@ -1,7 +1,7 @@
 # Dependabot: once a week. npm: minor and patch updates in one pull request, a major one each on its own, at most
 # five open; the root directory covers the whole pnpm workspace. The sebaro copy is no package: it is updated with
 # node apps/web/src/sebaro/checks/update-copy.mjs. The Worker's test set moves together or not at all: vitest,
-# @cloudflare/vitest-pool-workers and wrangler in apps/worker (AGENTS.md).
+# @cloudflare/vitest-plugin and wrangler in apps/worker (AGENTS.md).
 version: 2
 updates:
   - package-ecosystem: npm
@@ -15,7 +15,7 @@ updates:
     # the Worker's test set, moved by hand and together (AGENTS.md)
     ignore:
       - dependency-name: vitest
-      - dependency-name: "@cloudflare/vitest-pool-workers"
+      - dependency-name: "@cloudflare/vitest-plugin"
       - dependency-name: wrangler
   - package-ecosystem: github-actions
     directory: /

@@ -14,9 +14,8 @@
   // pending custom domain never leaves the product without an address; its pages there answer noindex
   // (apps/web/static/_headers).
   "workers_dev": true,
-  // The same date as RetroBeam and FokusBeam. The test pool (@cloudflare/vitest-pool-workers) brings a workerd of
-  // its own, older than wrangler's: the 0.23.0 one refuses any date after 2026-08-22, so a newer date here fails
-  // every worker test.
+  // The same date as RetroBeam and FokusBeam. The test plugin (@cloudflare/vitest-plugin) brings a workerd of its
+  // own: a date newer than that workerd fails every worker test. 1.10.0 brings the workerd of 2026-11-27.
   "compatibility_date": "2026-07-01",
   "assets": {
     // In dev/build the Vite plugin replaces this with the SPA client build;

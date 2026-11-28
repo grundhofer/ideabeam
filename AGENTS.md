@@ -124,10 +124,10 @@ goes into the product.
   themselves (`page.route`), the unit tests hand in a `fetch` of their own, and the keys they use are no provider's.
   `scripts/measure-key.mjs` is the one thing that calls a provider, with a key from the environment, on the owner's
   word; its `--base` leads to a stand-in on this machine instead.
-- **The Worker's test set moves together or not at all:** `vitest` 4.1.12, `@cloudflare/vitest-pool-workers`
-  0.23.0 and `wrangler` 4.164.0 in `apps/worker`, the set RetroBeam runs. The pool brings its own, older workerd:
-  `compatibility_date` in `wrangler.jsonc` may not pass 2026-08-22 or every worker test fails to start. The pool
-  package is deprecated (renamed `@cloudflare/vitest-plugin`); moving to it is an open task of its own.
+- **The Worker's test set moves together or not at all:** `vitest` 4.1.12, `@cloudflare/vitest-plugin` 1.10.0
+  and `wrangler` 4.164.0 in `apps/worker`. The plugin is the renamed `@cloudflare/vitest-pool-workers` (moved on
+  2026-11-28; RetroBeam and PulseBeam still run the pool 0.23.0). It brings its own workerd, of 2026-11-27:
+  `compatibility_date` in `wrangler.jsonc` may not pass that or every worker test fails to start.
 - **A preview server left running makes every end-to-end test fail.** Playwright reuses whatever listens on port
   4173, and a server started before the last build serves the old files. Run with `CI=1`, which refuses a port
   that is taken. Other sessions on this machine use the same port for their own products: never stop a process by

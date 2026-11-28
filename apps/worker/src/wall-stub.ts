@@ -10,7 +10,7 @@ let jurisdictionSupported: boolean | null = null;
 // All wall DOs live in the EU jurisdiction (GDPR / decided, PLAN.md 3.5). Every access path
 // goes through this helper, so no wall is ever made or looked up outside it.
 //
-// Local workerd (vite dev, wrangler dev, vitest-pool-workers) throws
+// Local workerd (vite dev, wrangler dev, the vitest plugin) throws
 // "Jurisdiction restrictions are not implemented in workerd" — production
 // Cloudflare implements them. The fallback below exists ONLY for local
 // runtimes; EU pinning must be smoke-checked against production after deploy.
