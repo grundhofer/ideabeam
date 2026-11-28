@@ -24,7 +24,7 @@ import {
   type TurnCommand,
   type WallState,
 } from "@ideabeam/shared";
-import type { ProviderFailure, ProviderId } from "@ideabeam/arrange";
+import type { KeyProviderId, ProviderFailure } from "@ideabeam/arrange";
 import { findWall, type ArrangeFailure } from "../lib/api";
 import type { Arranged } from "../lib/arrange";
 import { workerTime } from "../lib/clock";
@@ -75,7 +75,7 @@ export type Rejected =
       code: ProviderFailure | "TIMEOUT" | "LOAD";
       command: "arrange.key";
       /** the provider that was asked: the sentence names it, and nothing else of what it said */
-      provider: ProviderId;
+      provider: KeyProviderId;
     };
 
 /** A control of the writing's clock as the wall's view asks for it. The store adds the revision of the clock it is

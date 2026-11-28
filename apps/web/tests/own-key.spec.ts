@@ -31,14 +31,16 @@ test.use({ reducedMotion: "reduce", colorScheme: "light", viewport: { width: 144
 const KEY = "ideabeam-test-key-7f3a9c1e5b2d8a4f6c0e";
 const ARRANGE = /\/api\/walls\/[0-9a-f]{64}\/arrange$/;
 
-type Name = "Mistral" | "OpenAI" | "Anthropic";
+type Name = "Mistral" | "OVHcloud" | "OpenAI" | "Anthropic";
 const URLS: Record<Name, string> = {
   Mistral: "https://api.eu.mistral.ai/v1/chat/completions",
+  OVHcloud: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
   OpenAI: "https://api.openai.com/v1/chat/completions",
   Anthropic: "https://api.anthropic.com/v1/messages",
 };
 /** Every address of a provider, whatever its path. */
-const PROVIDER = /^https:\/\/(api\.eu\.mistral\.ai|api\.openai\.com|api\.anthropic\.com)\//;
+const PROVIDER =
+  /^https:\/\/(api\.eu\.mistral\.ai|oai\.endpoints\.kepler\.ai\.cloud\.ovh\.net|api\.openai\.com|api\.anthropic\.com)\//;
 
 /** Eight notes that begin with two words, five and three: the stand-in makes the groups „Termine“ and „Werkzeuge“
  *  of them (as in arrange.spec.ts). */
@@ -205,33 +207,41 @@ async function tabTo(page: Page, target: Locator) {
 
 // ───────────────────────── who is offered a key ─────────────────────────
 
-test("no provider is measured yet: nobody is offered „Eigener KI-Schlüssel“ unless the tab was told to", async ({
+test("no provider of the list is measured yet: the moderation is offered „Eigener KI-Schlüssel“ with its own address alone, the list only where the tab was told to", async ({
   page,
   browser,
 }) => {
   // the list the app is built with: the moment a provider's model is measured, this test has to change with it
-  expect(PROVIDERS.map((provider) => provider.measured)).toEqual([false, false, false]);
+  expect(PROVIDERS.map((provider) => provider.measured)).toEqual([false, false, false, false]);
   await enter(page, { hidden: false, notes: EIGHT });
-  // the moderation's „Mehr“ without the switch: the moderation link, the choices of appearance, what deletes
-  let menu = await openMore(page);
-  await expect(menu.row("Moderationslink kopieren")).toBeVisible();
-  await expect(menu.menu.getByRole("menuitem", { name: /Schlüssel/ })).toHaveCount(0);
+  // the moderation's „Mehr“ without the switch: the entry stands with the moderation's own entries, before the
+  // choices of appearance, since an address of its own is always offered (the owner's word, 2026-11-28)
+  const menu = await openMore(page);
+  await expect(menu.menu.getByRole("menuitem").nth(0)).toHaveText("Moderationslink kopieren");
+  await expect(menu.menu.getByRole("menuitem").nth(1)).toHaveText("Eigener KI-Schlüssel …");
   await page.keyboard.press("Escape");
   // and the wall says nothing about a key
   await expect(hints(page).first()).toContainText("Cloudflares KI-Dienst Workers AI");
-  await expect(page.getByText(/Schlüssel/)).toHaveCount(0);
+  await expect(page.getByText(/Schlüssel/).filter({ visible: true })).toHaveCount(0);
+  // its dialog offers „Eigene Adresse“ and nothing else
+  let dialog = await openOwnKey(page);
+  await expect(dialog.locator(".app-choice .sb-radio")).toHaveText(["Eigene Adresse"]);
+  await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
 
   // the switch: a part of the address's fragment. It is taken out of the address at once
   await page.evaluate(() => {
     location.hash = "eigener-schluessel";
   });
   await expect(page).toHaveURL(/\/w\/[0-9a-f]{64}$/);
-  menu = await openMore(page);
-  await expect(menu.row("Eigener KI-Schlüssel …")).toBeVisible();
-  // it stands with the moderation's own entries, before the choices of appearance
-  await expect(menu.menu.getByRole("menuitem").nth(0)).toHaveText("Moderationslink kopieren");
-  await expect(menu.menu.getByRole("menuitem").nth(1)).toHaveText("Eigener KI-Schlüssel …");
-  await page.keyboard.press("Escape");
+  dialog = await openOwnKey(page);
+  await expect(dialog.locator(".app-choice .sb-radio")).toHaveText([
+    "Mistral",
+    "OVHcloud",
+    "OpenAI",
+    "Anthropic",
+    "Eigene Adresse",
+  ]);
+  await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
   // it is stored nowhere: not in the browser's storages, and not in the address the tab now shows
   const stored = await storedIn(page);
   expect(JSON.stringify(stored)).not.toMatch(/schluessel|unlocked/i);
@@ -248,21 +258,21 @@ test("no provider is measured yet: nobody is offered „Eigener KI-Schlüssel“
   await expect(cems.menu.getByRole("menuitem", { name: /Schlüssel/ })).toHaveCount(0);
   await context.close();
 
-  // a reload forgets the switch: the entry is gone again
+  // a reload forgets the switch: the dialog offers the own address alone again
   await page.reload();
   await expect(page.locator(".app-note[data-note]")).toHaveCount(8);
-  menu = await openMore(page);
-  await expect(menu.menu.getByRole("menuitem", { name: /Schlüssel/ })).toHaveCount(0);
-  // opened with the switch in its address, a wall offers the entry from its first moment, and the address the tab
+  dialog = await openOwnKey(page);
+  await expect(dialog.locator(".app-choice .sb-radio")).toHaveText(["Eigene Adresse"]);
+  await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  // opened with the switch in its address, a wall offers the list from its first moment, and the address the tab
   // shows is the wall's own again
-  await page.keyboard.press("Escape");
   const wall = page.url();
   await page.goto("/");
   await page.goto(`${wall}#eigener-schluessel`);
   await expect(page.locator(".app-note[data-note]")).toHaveCount(8);
   expect(page.url()).toBe(wall);
-  menu = await openMore(page);
-  await expect(menu.row("Eigener KI-Schlüssel …")).toBeVisible();
+  dialog = await openOwnKey(page);
+  await expect(dialog.getByRole("radio")).toHaveCount(5);
 });
 
 // ───────────────────────── the dialog ─────────────────────────
@@ -277,12 +287,20 @@ test("the dialog says what each provider does with the notes and that the key st
     "Mit einem eigenen Schlüssel fragt „Ordnen“ deinen KI-Anbieter direkt aus diesem Browser, nicht Cloudflare. Der Schlüssel bleibt in diesem Tab: Nach dem Neuladen ist er weg, und den Server von IdeaBeam erreicht er nie. Was das Ordnen kostet, berechnet der Anbieter deinem Konto dort.",
   );
   // the providers, each with what it does with the notes, what a wall costs, and that it is not measured yet
-  await expect(dialog.getByRole("radio")).toHaveCount(3);
-  await expect(dialog.locator(".app-choice .sb-radio")).toHaveText(["Mistral", "OpenAI", "Anthropic"]);
+  await expect(dialog.getByRole("radio")).toHaveCount(5);
+  await expect(dialog.locator(".app-choice .sb-radio")).toHaveText([
+    "Mistral",
+    "OVHcloud",
+    "OpenAI",
+    "Anthropic",
+    "Eigene Adresse",
+  ]);
   await expect(dialog.locator(".app-choice__note")).toHaveText([
     "Zettel: laut Mistral in Rechenzentren in der EU und der EFTA, dort bis zu 30 Tage gespeichert, Training je nach Einstellung deines Kontos dort. Kosten: nach Preisliste rund 0,35 US-Cent für eine Wand mit 250 Zetteln. Wie gut Mistral ordnet, ist noch nicht gemessen.",
+    "Zettel: laut OVHcloud in Rechenzentren in der EU und der EFTA, dort nicht gespeichert, laut OVHcloud nicht zum Training genutzt. Kosten: nach Preisliste rund 0,84 US-Cent für eine Wand mit 250 Zetteln. Wie gut OVHcloud ordnet, ist noch nicht gemessen.",
     "Zettel: ohne zugesagten Ort, dort bis zu 30 Tage gespeichert (auffällige Inhalte länger), laut OpenAI nicht zum Training genutzt. Kosten: nach Preisliste rund 0,23 US-Cent für eine Wand mit 250 Zetteln. Wie gut OpenAI ordnet, ist noch nicht gemessen.",
     "Zettel: ohne zugesagten Ort, dort bis zu 30 Tage gespeichert (auffällige Inhalte länger), laut Anthropic nicht zum Training genutzt. Kosten: nach Preisliste rund 12 US-Cent für eine Wand mit 250 Zetteln. Wie gut Anthropic ordnet, ist noch nicht gemessen.",
+    "Eine Adresse im Format von OpenAI (Chat Completions), etwa eines Anbieters in der EU oder eines eigenen Servers. Wo dort gerechnet wird, wie lange die Zettel bleiben und was es kostet, bestimmt der Betreiber der Adresse: IdeaBeam kennt es nicht. Wie gut das Modell dort ordnet, ist nicht gemessen.",
   ]);
   // a screen reader hears every provider's line with its row; on the screen the chosen provider's line shows,
   // under the rows, which so keep their places
@@ -304,6 +322,9 @@ test("the dialog says what each provider does with the notes and that the key st
   const link = dialog.getByRole("link");
   await expect(link).toHaveText("Schlüssel bei Mistral anlegen");
   await expect(link).toHaveAttribute("href", "https://docs.mistral.ai/admin/identity-access/api-keys");
+  await page.keyboard.press("ArrowDown");
+  await expect(dialog.getByRole("radio", { name: "OVHcloud", exact: true })).toBeChecked();
+  await expect(link).toHaveText("Schlüssel bei OVHcloud anlegen");
   await page.keyboard.press("ArrowDown");
   await expect(dialog.getByRole("radio", { name: "OpenAI", exact: true })).toBeChecked();
   await expect(dialog.locator(".app-choice__note:visible")).toHaveText([/^Zettel: ohne zugesagten Ort, .* OpenAI /]);
@@ -418,8 +439,10 @@ test("the dialog in English, and the line under “Group notes”", async ({ pag
   );
   await expect(dialog.locator(".app-choice__note")).toHaveText([
     "Notes: in data centers in the EU and EFTA, according to Mistral, stored there for up to 30 days, training depends on your account’s setting there. Cost: by the price list about 0.35 US cents for a wall of 250 notes. How well Mistral groups notes has not been measured yet.",
+    "Notes: in data centers in the EU and EFTA, according to OVHcloud, not stored there, not used for training, according to OVHcloud. Cost: by the price list about 0.84 US cents for a wall of 250 notes. How well OVHcloud groups notes has not been measured yet.",
     "Notes: no place promised, stored there for up to 30 days (flagged content longer), not used for training, according to OpenAI. Cost: by the price list about 0.23 US cents for a wall of 250 notes. How well OpenAI groups notes has not been measured yet.",
     "Notes: no place promised, stored there for up to 30 days (flagged content longer), not used for training, according to Anthropic. Cost: by the price list about 12 US cents for a wall of 250 notes. How well Anthropic groups notes has not been measured yet.",
+    "An address in OpenAI’s format (chat completions), for example of a provider in the EU or of a server of your own. Where it computes, how long it keeps the notes and what it costs is up to whoever runs the address: IdeaBeam does not know. How well the model there groups notes has not been measured.",
   ]);
   await dialog.getByRole("radio", { name: "OpenAI", exact: true }).check();
   await dialog.getByLabel("Key", { exact: true }).fill(KEY);
@@ -438,9 +461,95 @@ test("the dialog in English, and the line under “Group notes”", async ({ pag
   expect((calls[0]?.body.messages as Array<{ content: string }>)[0]?.content).toContain("Always answer in English");
 });
 
+// ───────────────────────── „Eigene Adresse“ ─────────────────────────
+
+test("an address of one's own: typed with its model, checked, and asked from this browser with the key; the wall names it by its host", async ({
+  page,
+}) => {
+  // the moderation without the switch: „Eigene Adresse“ is offered all the same
+  await enter(page, { hidden: false, notes: EIGHT });
+  const typed = "https://oai.example.eu/v1";
+  const calls: Array<{ url: string; headers: Record<string, string>; body: Body }> = [];
+  await page.route("https://oai.example.eu/**", async (route) => {
+    const request = route.request();
+    const body = request.postDataJSON() as Body;
+    calls.push({ url: request.url(), headers: await request.allHeaders(), body });
+    // the schema stands after the system prompt (customCall): the stand-in answers as a model would
+    const [system, user] = body.messages as Array<{ content: string }>;
+    const [prompt = "", schema = "{}"] = (system?.content ?? "").split("\nThe JSON follows this JSON schema: ");
+    const parsed = JSON.parse(schema) as Body;
+    const step = "themes" in (parsed.properties as object) ? "themes" : "assign";
+    const { content } = await fakeAsk(
+      { system: prompt, user: user?.content ?? "", schema: parsed, maxTokens: 0 },
+      step,
+    );
+    await route.fulfill({
+      status: 200,
+      headers: READABLE,
+      json: {
+        choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 100, completion_tokens: 20 },
+      },
+    });
+  });
+  const dialog = await openOwnKey(page);
+  const own = dialog.getByRole("radio", { name: "Eigene Adresse", exact: true });
+  await expect(own).toBeChecked();
+  await expect(own).toHaveAccessibleDescription(/^Eine Adresse im Format von OpenAI .* IdeaBeam kennt es nicht\./);
+  // no page of a provider to make a key at: the address is the moderation's own
+  await expect(dialog.getByRole("link")).toHaveCount(0);
+  const address = dialog.getByLabel("Adresse", { exact: true });
+  const model = dialog.getByLabel("Modell", { exact: true });
+  const field = dialog.getByLabel("Schlüssel", { exact: true });
+  await expect(address).toHaveAttribute("type", "url");
+  // „Übernehmen“ with nothing: each field says what is missing, the focus goes to the first
+  const take = dialog.getByRole("button", { name: "Übernehmen", exact: true });
+  await take.click();
+  await expect(dialog.locator(".sb-field__error")).toHaveText(["Adresse fehlt.", "Modell fehlt.", "Schlüssel fehlt."]);
+  await expect(address).toBeFocused();
+  // an address in the clear is refused: the key would travel unencrypted
+  await address.fill("http://oai.example.eu/v1");
+  await model.fill("DeepSeek-V4.1-Flash-1017");
+  await field.fill(KEY);
+  await take.click();
+  await expect(dialog.locator(".sb-field__error")).toHaveText([
+    "Die Adresse muss mit https:// beginnen: Über http ginge der Schlüssel unverschlüsselt.",
+  ]);
+  await address.fill(typed);
+  await take.click();
+  await expect(dialog).toBeHidden();
+  await expect(said(page)).toHaveText("Schlüssel übernommen. „Ordnen“ fragt jetzt oai.example.eu.");
+  await expect(hints(page).first()).toHaveText(
+    "„Ordnen“ schickt die Frage und die Texte der Zettel, ohne Namen, mit deinem Schlüssel direkt aus diesem Browser an oai.example.eu: was dort mit ihnen geschieht, bestimmt der Betreiber der Adresse; IdeaBeam kennt es nicht. Mehr unter Datenschutz.",
+  );
+  await expect(guide(page).last()).toHaveText(
+    "„Ordnen“ fragt oai.example.eu, mit deinem Schlüssel. Entfernst du ihn unter „Mehr“, ordnet wieder Cloudflare.",
+  );
+  // a run: every call goes to the address with /chat/completions added, with the typed model and the key in its
+  // header alone
+  await button(page, "Ordnen").click();
+  await expect(sentence(page)).toHaveText("Vorschlag der KI: 2 Gruppen. Nur du siehst ihn.");
+  expect(calls.length).toBeGreaterThanOrEqual(2);
+  for (const call of calls) {
+    expect(call.url).toBe("https://oai.example.eu/v1/chat/completions");
+    expect(call.headers.authorization).toBe(`Bearer ${KEY}`);
+    expect(call.body.model).toBe("DeepSeek-V4.1-Flash-1017");
+    expect(call.body.response_format).toEqual({ type: "json_object" });
+    expect(JSON.stringify(call.body)).not.toContain(KEY);
+  }
+  // the dialog opens again on what is set: the address as it is called, the model; never the key
+  const again = await openOwnKey(page);
+  await expect(again.locator(".app-key__set")).toContainText("Für oai.example.eu ist ein Schlüssel eingetragen.");
+  await expect(again.getByLabel("Adresse", { exact: true })).toHaveValue("https://oai.example.eu/v1/chat/completions");
+  await expect(again.getByLabel("Modell", { exact: true })).toHaveValue("DeepSeek-V4.1-Flash-1017");
+  await expect(again.getByLabel("Schlüssel", { exact: true })).toHaveValue("");
+  // nothing of it is stored in the browser
+  expect(JSON.stringify(await storedIn(page))).not.toMatch(/oai\.example|DeepSeek|ideabeam-test-key/);
+});
+
 // ───────────────────────── a run with each provider ─────────────────────────
 
-for (const provider of ["Mistral", "OpenAI", "Anthropic"] as const) {
+for (const provider of ["Mistral", "OVHcloud", "OpenAI", "Anthropic"] as const) {
   test(`with a key for ${provider}, „Ordnen“ asks ${provider} from this browser and not the app's server; preview, „Anwenden“ and „Rückgängig“ go as ever, and the others get the arrangement as the moderation's own`, async ({
     page,
     browser,
@@ -534,13 +643,13 @@ for (const provider of ["Mistral", "OpenAI", "Anthropic"] as const) {
       );
       expect(own.sort()).toEqual(["authorization", "content-type"]);
       expect(themes?.body).toMatchObject({
-        model: provider === "Mistral" ? "mistral-small-2603" : "gpt-6-luna",
+        model: { Mistral: "mistral-small-2603", OVHcloud: "DeepSeek-V4.1-Flash-1017", OpenAI: "gpt-6-luna" }[provider],
         temperature: 0,
         reasoning_effort: "none",
         response_format: { type: "json_schema", json_schema: { name: "answer", strict: true } },
       });
       expect(JSON.stringify(themes?.body)).toContain('"minItems":2,"maxItems":2');
-      expect(themes?.body).toHaveProperty(provider === "Mistral" ? "max_tokens" : "max_completion_tokens");
+      expect(themes?.body).toHaveProperty(provider === "OpenAI" ? "max_completion_tokens" : "max_tokens");
     }
 
     // ── the preview is the moderation's own, as with Cloudflare ──
@@ -1038,16 +1147,20 @@ test("the part of the app that asks a provider is loaded when a run with a key s
 
 // ───────────────────────── whom a page may call ─────────────────────────
 
-test("the built app lets a page call the three providers and nobody else: its Content-Security-Policy names them", async ({
+test("the built app lets a page call its providers and any other https address, for „Eigene Adresse“, and nothing in the clear", async ({
   page,
 }) => {
   // Nothing of this test leaves the machine: every address of another origin is answered here, whatever the page's
   // policy lets through. What arrives here got past the policy.
   const arrived: string[] = [];
-  await page.route(/^https:\/\//, async (route) => {
-    arrived.push(new URL(route.request().url()).origin);
-    await route.fulfill({ status: 200, headers: READABLE, json: {} });
-  });
+  // (every address but the app's own, which serves its files as ever)
+  await page.route(
+    (url) => url.host !== "127.0.0.1:4173",
+    async (route) => {
+      arrived.push(new URL(route.request().url()).origin);
+      await route.fulfill({ status: 200, headers: READABLE, json: {} });
+    },
+  );
   await page.goto("/");
   await page.evaluate(() => {
     const refused: string[] = [];
@@ -1065,20 +1178,17 @@ test("the built app lets a page call the three providers and nobody else: its Co
         ),
       address,
     );
-  // the three addresses the moderation's browser calls with its own key
+  // the addresses of the list, and an address a moderation may type (the owner's word, 2026-11-28)
+  const typed = "https://oai.example.eu/v1/chat/completions";
   for (const provider of PROVIDERS) expect(await call(provider.url), provider.id).toBe(200);
-  // nobody else: not Mistral's address outside the EU, not OpenAI's other endpoint, not a provider that is not built
-  const others = [
-    "https://api.mistral.ai/v1/chat/completions",
-    "https://eu.api.openai.com/v1/chat/completions",
-    "https://generativelanguage.googleapis.com/v1beta/models",
-    "https://example.org/",
-  ];
-  for (const other of others) expect(await call(other), other).toBe("refused");
-  expect(arrived.sort()).toEqual(PROVIDERS.map((provider) => provider.origin).sort());
+  expect(await call(typed)).toBe(200);
+  // never in the clear
+  const clear = "http://oai.example.eu/v1/chat/completions";
+  expect(await call(clear)).toBe("refused");
+  expect(arrived.sort()).toEqual([...PROVIDERS.map((provider) => provider.origin), new URL(typed).origin].sort());
   const refused = await page.evaluate(() => (window as unknown as { refused: string[] }).refused);
-  // each of them was refused twice: by the policy the host sends as a header, and by the same one in the page
-  expect(refused).toEqual(others.flatMap((other) => [`connect-src ${other}`, `connect-src ${other}`]));
+  // refused twice: by the policy the host sends as a header, and by the same one in the page
+  expect(refused).toEqual([`connect-src ${clear}`, `connect-src ${clear}`]);
 });
 
 // ───────────────────────── how the new states look ─────────────────────────

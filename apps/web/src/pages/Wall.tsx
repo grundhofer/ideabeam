@@ -52,7 +52,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
-import { offered, providerOf } from "@ideabeam/arrange";
+import { customName, offered, providerOf, type KeyProviderId } from "@ideabeam/arrange";
 import {
   areaBox,
   areaHead,
@@ -481,7 +481,22 @@ function OnWall({ wallId }: { wallId: string }) {
   // the moderation's own key, in this tab's memory alone, and the providers this tab offers for one
   const { own, unlocked } = useOwnKey();
   const providers = offered(unlocked);
-  const keyOf = own === null ? null : providerOf(own.provider);
+  // how the wall names whom a run asks: a provider of the list by its name, an address the moderation typed by its
+  // host (or, once its key is gone, as „die eigene Adresse“)
+  const keyName = (id: KeyProviderId) =>
+    id !== "custom" ? providerOf(id).name : own?.provider === "custom" ? customName(own.url) : t("key.customGone");
+  // the key that is set, as the wall speaks of it: whom it asks, what that one does with the notes, whether its
+  // arrangement is measured. Of an address the moderation typed the app knows nothing, and says so
+  const keyOf =
+    own === null
+      ? null
+      : own.provider === "custom"
+        ? { name: customName(own.url), facts: t("key.customFacts"), measured: true }
+        : {
+            name: providerOf(own.provider).name,
+            facts: providerFacts(t, providerOf(own.provider)),
+            measured: providerOf(own.provider).measured,
+          };
   // the dialog that asks first: deleting the wall, having the wall forget oneself, revealing the notes, or taking
   // an arrangement back once the wall has changed since; the dialog of the moderation's own key; and the one that
   // shows the wall's link as a QR code
@@ -1112,7 +1127,7 @@ function OnWall({ wallId }: { wallId: string }) {
           min: "min" in rejected ? rejected.min : undefined,
           runs: WALL_DAILY_RUNS,
           // the moderation's own provider, by its name: nothing else of what it answered enters a sentence
-          provider: rejected.command === "arrange.key" ? providerOf(rejected.provider).name : undefined,
+          provider: rejected.command === "arrange.key" ? keyName(rejected.provider) : undefined,
         });
   // A run with the moderation's own key that gave no proposal: its sentence is brought into view, above the action
   // zone. On a phone the wall's top takes most of the window, the key that was pressed stands at its bottom, and
@@ -1149,7 +1164,7 @@ function OnWall({ wallId }: { wallId: string }) {
     else useWall.setState({ rejected: { code: "NOT_ADMIN", command: "arrange" } });
   };
   // the provider a run that is out asks: the moderation's own, or none: the Worker asks
-  const asked = arranging.is === "running" && arranging.provider !== null ? providerOf(arranging.provider).name : null;
+  const asked = arranging.is === "running" && arranging.provider !== null ? keyName(arranging.provider) : null;
   const cancelArranging = () => {
     cancel();
     setSaid(asked === null ? t("arrange.saidCancelled") : t("arrange.saidCancelledKey", { provider: asked }));
@@ -1326,11 +1341,10 @@ function OnWall({ wallId }: { wallId: string }) {
           ...(admin && adminToken !== undefined
             ? [{ id: "app-more-adminlink", label: t("wall.copyAdminLink"), onPress: () => copyAdminLink(adminToken) }]
             : []),
-          // the moderation's own key: offered once a provider's model is measured, or in a tab that was told to
+          // the moderation's own key: always, since an address of its own is always offered (the owner's word,
+          // 2026-11-28); the list's providers once their model is measured, or in a tab that was told to
           // (lib/key-switch.ts)
-          ...(admin && providers.length > 0
-            ? [{ id: "app-more-key", label: t("key.entry"), onPress: () => setAsking("key") }]
-            : []),
+          ...(admin ? [{ id: "app-more-key", label: t("key.entry"), onPress: () => setAsking("key") }] : []),
           // the moderation's agenda: the methods not reached yet may change (stage M7)
           ...(admin && state.agenda !== null
             ? [{ id: "app-more-agenda", label: t("wall.agenda.open"), onPress: () => setAsking("agenda") }]
@@ -1517,7 +1531,7 @@ function OnWall({ wallId }: { wallId: string }) {
                     // with the moderation's own key: its provider, and what that provider does with the notes
                     <Trans
                       i18nKey="arrange.whereKey"
-                      values={{ provider: keyOf.name, facts: providerFacts(t, keyOf) }}
+                      values={{ provider: keyOf.name, facts: keyOf.facts }}
                       components={{ privacy: <Link to="/datenschutz#eigener-ki-schluessel" /> }}
                     />
                   )}
@@ -1961,9 +1975,9 @@ function OnWall({ wallId }: { wallId: string }) {
       {/* the moderation's own key: which provider „Ordnen“ asks, and the key for it. Taken or removed, a sentence says
           what „Ordnen“ does from now on */}
       <OwnKeyAsk
-        open={asking === "key" && admin && providers.length > 0}
+        open={asking === "key" && admin}
         providers={providers}
-        current={own?.provider ?? null}
+        current={own}
         onClose={(answer) => {
           setAsking(null);
           if (answer === null) return;
@@ -1972,7 +1986,12 @@ function OnWall({ wallId }: { wallId: string }) {
             setSaid(t("key.saidRemoved"));
           } else {
             useOwnKey.getState().take(answer.own);
-            setSaid(t("key.saidTaken", { provider: providerOf(answer.own.provider).name }));
+            setSaid(
+              t("key.saidTaken", {
+                provider:
+                  answer.own.provider === "custom" ? customName(answer.own.url) : providerOf(answer.own.provider).name,
+              }),
+            );
           }
         }}
       />

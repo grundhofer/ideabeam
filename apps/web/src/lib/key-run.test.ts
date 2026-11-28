@@ -35,7 +35,10 @@ type Sent = { url: string; init: RequestInit; body: Record<string, unknown> };
  *  the stand-in answers. */
 function requestOf(body: Record<string, unknown>): { request: ModelRequest; step: "themes" | "assign" } {
   const [system, user] = body.messages as Array<{ content: string }>;
-  const { schema } = (body.response_format as { json_schema: { schema: Record<string, unknown> } }).json_schema;
+  // the schema of the answer, in its field, or after the system prompt for a host that takes none (customCall)
+  const format = body.response_format as { json_schema?: { schema: Record<string, unknown> } };
+  const inPrompt = (system?.content ?? "").split("\nThe JSON follows this JSON schema: ")[1];
+  const schema = format.json_schema?.schema ?? (JSON.parse(inPrompt ?? "{}") as Record<string, unknown>);
   const request = { system: system?.content ?? "", user: user?.content ?? "", schema, maxTokens: 0 };
   return { request, step: "themes" in (schema.properties as object) ? "themes" : "assign" };
 }
@@ -61,7 +64,7 @@ function provider(answer: (sent: Sent, n: number) => Response | Promise<Response
   }) as unknown as typeof fetch;
   return { sent, fetcher };
 }
-const run = (name: "mistral" | "openai", fetcher: typeof fetch, signal = new AbortController().signal) =>
+const run = (name: "mistral" | "ovh" | "openai", fetcher: typeof fetch, signal = new AbortController().signal) =>
   runWithKey({ provider: name, key: KEY }, INPUT, signal, { fetch: fetcher });
 
 afterEach(() => {
@@ -72,6 +75,7 @@ afterEach(() => {
 describe("a run with a key", () => {
   test.each([
     ["mistral", "https://api.eu.mistral.ai/v1/chat/completions", "mistral-small-2603"],
+    ["ovh", "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", "DeepSeek-V4.1-Flash-1017"],
     ["openai", "https://api.openai.com/v1/chat/completions", "gpt-6-luna"],
   ] as const)("asks %s at its address with the key in one header, and gives the proposal", async (name, url, model) => {
     const { sent, fetcher } = provider(({ body }) => completion(body));
@@ -97,6 +101,25 @@ describe("a run with a key", () => {
     expect(JSON.stringify(sent[1]?.body)).toContain("Assign every note");
     // what the provider counted is what the run used; no neurons: those are Cloudflare's
     expect(result.usage).toEqual({ calls: 2, failed: 0, hedged: 0, neurons: 0, inputTokens: 200, outputTokens: 40 });
+  });
+
+  test("asks an address the moderation typed, with its model, the key in one header, and gives the proposal", async () => {
+    const { sent, fetcher } = provider(({ body }) => completion(body));
+    const own = {
+      provider: "custom",
+      key: KEY,
+      url: "https://oai.example.eu/v1/chat/completions",
+      model: "m-1",
+    } as const;
+    const result = await runWithKey(own, INPUT, new AbortController().signal, { fetch: fetcher });
+    expect(result).toMatchObject({ ok: true, proposal: PROPOSAL, partial: false });
+    expect(sent.map(({ url }) => url)).toEqual([own.url, own.url]);
+    expect(sent.map(({ body }) => body.model)).toEqual(["m-1", "m-1"]);
+    for (const { init } of sent) {
+      expect(init.headers).toEqual({ Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" });
+      expect(init.credentials).toBe("omit");
+      expect(String(init.body)).not.toContain(KEY);
+    }
   });
 
   test("asks another model where a measurement names one", async () => {

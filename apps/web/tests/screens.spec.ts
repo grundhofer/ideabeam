@@ -1400,8 +1400,22 @@ const screens: Screen[] = [
     heading: QUESTION,
     overlay: "app-dlg-key",
     prepare: toArrange("surface", offerOwnKey, openOwnKey, (page) =>
-      expect(page.locator("#app-dlg-key .app-choice__note")).toHaveCount(3),
+      expect(page.locator("#app-dlg-key .app-choice__note")).toHaveCount(5),
     ),
+  },
+  {
+    // the same dialog on „Eigene Adresse“ (the owner's word, 2026-11-28): its line, the fields for the address and
+    // the model, and what each field says when „Übernehmen“ finds them empty. Also at 200 %
+    name: "wand-schluessel-adresse",
+    largeText: true,
+    path: "/",
+    heading: QUESTION,
+    overlay: "app-dlg-key",
+    prepare: toArrange("surface", openOwnKey, async (page) => {
+      await page.getByRole("radio", { name: "Eigene Adresse", exact: true }).check();
+      await page.locator("#app-dlg-key").getByRole("button", { name: "Übernehmen", exact: true }).click();
+      await expect(page.locator("#app-dlg-key .sb-field__error")).toHaveCount(3);
+    }),
   },
   {
     // the same dialog with a key set and the field's complaint about one that was not copied whole: for whom a key

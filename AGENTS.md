@@ -8,7 +8,8 @@ Read its section 7 before you change what the product does. State: stages 1 to 3
 surface with notes and groups, the list view; hidden writing, revealing, the clock), stage 4a (grouping by
 Cloudflare's AI: „Ordnen“, its preview, „Anwenden“, „Rückgängig“) and stage 4b (the moderation's own key for
 Mistral, OpenAI or Anthropic: „Eigener KI-Schlüssel“) are merged into `main` by the owner's word (2026-11-24); no
-provider's model is measured yet, so nobody is offered 4b (see „The moderation's own key“ below). Grouping in the browser (4c)
+provider of the list is measured yet, but every moderation is offered an address of its own (2026-11-28; see „The
+moderation's own key“ below). Grouping in the browser (4c)
 follows. The guided methods have their own plan, [`PLAN-METHODEN.md`](PLAN-METHODEN.md): stage M1 (methods as data, a
 wall's agenda and its steps, „Weiter“ and „Zurück“, the choice of the method on `/neu`), stage M2 (hidden voting:
 ballots, counting, the result as a ranking), stage M3 (estimates in two rounds: median, middle half, range, reasons
@@ -157,7 +158,8 @@ goes into the product.
 
 With a key of its own the moderation's browser asks its provider directly, with the prompts and the check of
 `packages/arrange`; the Worker is not asked, and the wall's six runs and the product's neurons are not touched
-(PLAN.md 4.5; what was tested about the providers: `docs/ki-anbieter-4b.md`, `docs/ki-anbieter-4b-us.md`).
+(PLAN.md 4.5; what was tested about the providers: `docs/ki-anbieter-4b.md`, `docs/ki-anbieter-4b-us.md`,
+`docs/ki-anbieter-ovh.md`).
 
 - **The key never leaves the tab's memory, except in the header of a call to the provider it is for.** It lives in
   `apps/web/src/store/key.ts`, a store that is not persisted: no `localStorage`, no `sessionStorage`, no cookie, no
@@ -171,7 +173,16 @@ With a key of its own the moderation's browser asks its provider directly, with 
 - **A provider is shown once its model is measured.** Every entry of `PROVIDERS`
   (`packages/arrange/src/providers.ts`) carries `measured`, and it is `true` only after
   `scripts/measure-key.mjs` reached ARI 0.7 on the two test boards and the numbers stand in `docs/`. Today all
-  three are `false`, so „Eigener KI-Schlüssel“ is in nobody's „Mehr“.
+  four (Mistral, OVHcloud, OpenAI, Anthropic) are `false`.
+- **„Eigene Adresse“ is always offered** (the owner's word, 2026-11-28, PLAN.md 7.2, no. 34), so „Eigener
+  KI-Schlüssel“ is in every moderation's „Mehr“. The moderation types an https address of OpenAI's chat completions
+  and the model's name there (`customUrl`, `customModelFault` in `providers.ts`); the request is the most widely
+  understood one (`customCall`: `json_object`, the schema in the prompt, room for thinking). The app knows nothing of
+  such a host and says so; the address and the model live beside the key in the tab's memory alone. For it the
+  page's Content-Security-Policy allows every https address (`connect-src 'self' https:`, `docs/sebaro-luecken.md`,
+  A4).
+- **DeepSeek's own API is measured, never offered**: its terms forbid a key in a browser, and it keeps what it is
+  sent in China. Its model is offered at OVHcloud.
 - **The switch for a tab.** `#eigener-schluessel` behind a wall's address (`/w/<id>#eigener-schluessel`, beside a
   moderation link's token: `#admin=<token>&eigener-schluessel`) offers the unmeasured providers too, each with the
   sentence that its arrangement is not measured yet. It is for the owner trying his own key and for the tests, and
@@ -180,8 +191,7 @@ With a key of its own the moderation's browser asks its provider directly, with 
   off.
 - **A further provider** is one entry of `PROVIDERS` (its name, its one address, the page where a key is made, the
   variable the measuring script reads its key from, its model with price and what its request needs, the facts the
-  interface states, `measured: false`); its origin in `connect-src` of `apps/web/index.html` and
-  `apps/web/static/_headers` (`src/headers.test.ts` holds both against the list); and, where its API has neither
+  interface states, `measured: false`), reached over https; and, where its API has neither
   the shape of OpenAI's chat completions nor Anthropic's, its request and its answer in `provider-calls.ts` with a
   test that pins the exact body and headers. A provider that does not let a browser read its answers (CORS, also on
   its error answers) cannot join. The interface needs no new string: the sentences are built from the kinds of

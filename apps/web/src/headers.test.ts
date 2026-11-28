@@ -26,7 +26,7 @@ test("the policy the host sends is the page's own, plus the one directive that w
   expect(rules("/*")["Content-Security-Policy"]).toBe(`${meta}; frame-ancestors 'none'`);
 });
 
-test("the page may call its own origin and the providers of „Eigener Schlüssel“, and nobody else", () => {
+test("the page may call its own origin and https addresses, for „Eigener Schlüssel“, and load from its own origin alone", () => {
   const policy = rules("/*")["Content-Security-Policy"] ?? "";
   const directives = Object.fromEntries(
     policy.split(";").map((directive) => {
@@ -34,17 +34,11 @@ test("the page may call its own origin and the providers of „Eigener Schlüsse
       return [name, sources];
     }),
   );
-  // exactly the origins the moderation's browser calls with its own key (packages/arrange, providers.ts): a provider
-  // that joins the list joins this line, and no other host is ever allowed
-  expect(directives["connect-src"]).toEqual(["'self'", ...PROVIDERS.map((provider) => provider.origin)]);
-  expect(directives["connect-src"]).toEqual([
-    "'self'",
-    "https://api.eu.mistral.ai",
-    "https://api.openai.com",
-    "https://api.anthropic.com",
-  ]);
-  // an origin and nothing more: no wildcard, no path, no other scheme
-  for (const source of (directives["connect-src"] ?? []).slice(1)) expect(source).toMatch(/^https:\/\/[a-z0-9.-]+$/);
+  // the moderation's browser asks a provider of the list or an address the moderation typed (the owner's word,
+  // 2026-11-28): every https address, never one in the clear
+  expect(directives["connect-src"]).toEqual(["'self'", "https:"]);
+  // every provider of the list is reached over https
+  for (const provider of PROVIDERS) expect(provider.origin).toMatch(/^https:\/\/[a-z0-9.-]+$/);
   // everything else still comes from the app's own origin alone
   for (const name of ["default-src", "script-src", "style-src", "img-src", "font-src", "base-uri", "form-action"]) {
     expect(directives[name], name).toEqual(["'self'"]);

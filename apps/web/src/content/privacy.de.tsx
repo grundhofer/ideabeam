@@ -414,18 +414,21 @@ export function PrivacyDe() {
       <p>
         <strong>Wann.</strong> Nur wenn die Moderation unter „Mehr“ einen eigenen Schlüssel für einen KI-Anbieter
         eingetragen hat („Eigener KI-Schlüssel“). Dann fragt „Ordnen“ diesen Anbieter statt Cloudflare; alles andere an
-        der Wand bleibt, wie es ist. Derzeit bietet die Anwendung niemandem einen Anbieter an: Sie tut das erst, wenn
-        gemessen ist, wie gut das Modell des Anbieters ordnet, und das ist noch für keinen geschehen. Ein Tab zeigt die
-        Anbieter trotzdem, wenn die Adresse den Zusatz <code>#eigener-schluessel</code> trägt; die Anwendung nimmt ihn
-        sofort aus der Adresse, und nach dem Neuladen gilt er nicht mehr. Der Weg ist hier schon beschrieben.
+        der Wand bleibt, wie es ist. Jeder Moderation bietet die Anwendung an, eine eigene Adresse einzutragen („Eigene
+        Adresse“, unten). Einen Anbieter der Liste bietet sie erst an, wenn gemessen ist, wie gut sein Modell ordnet,
+        und das ist noch für keinen geschehen. Ein Tab zeigt die Anbieter trotzdem, wenn die Adresse den Zusatz{" "}
+        <code>#eigener-schluessel</code> trägt; die Anwendung nimmt ihn sofort aus der Adresse, und nach dem Neuladen
+        gilt er nicht mehr.
       </p>
       <p>
         <strong>Wohin.</strong> An genau einen Empfänger, den die Moderation gewählt hat: Mistral AI (
-        <code>api.eu.mistral.ai</code>), OpenAI (<code>api.openai.com</code>) oder Anthropic (
-        <code>api.anthropic.com</code>). Der Browser der Moderation sendet unmittelbar dorthin, nicht über den Server
-        von {app}. Code lädt die Anwendung von dort nicht; ihre Sicherheitsrichtlinie (Content-Security-Policy) erlaubt
-        dem Browser außer der Anwendung selbst genau diese drei Adressen. Den Programmteil für diesen Weg holt der
-        Browser beim ersten Lauf von der Anwendung selbst; diese Anfrage trägt nichts von der Wand.
+        <code>api.eu.mistral.ai</code>), OVHcloud (<code>oai.endpoints.kepler.ai.cloud.ovh.net</code>), OpenAI (
+        <code>api.openai.com</code>) oder Anthropic (<code>api.anthropic.com</code>), oder an eine Adresse, die die
+        Moderation selbst einträgt („Eigene Adresse“), also an den, der diese Adresse betreibt. Der Browser der
+        Moderation sendet unmittelbar dorthin, nicht über den Server von {app}. Code lädt die Anwendung von dort nicht;
+        ihre Sicherheitsrichtlinie (Content-Security-Policy) erlaubt dem Browser außer der Anwendung selbst Anfragen an
+        jede https-Adresse, damit eine eigene Adresse erreichbar ist. Den Programmteil für diesen Weg holt der Browser
+        beim ersten Lauf von der Anwendung selbst; diese Anfrage trägt nichts von der Wand.
       </p>
       <p>
         <strong>Welche Anfragen.</strong> Vorab fragt der Browser von sich aus beim Anbieter an, ob er Anfragen dieser
@@ -467,9 +470,10 @@ export function PrivacyDe() {
       </p>
       <p>
         <strong>Was im Browser bleibt.</strong> Nichts wird gespeichert, auch nicht im Speicher des Browsers (Abschnitt
-        4). Schlüssel, gewählter Anbieter und der Zusatz aus der Adresse liegen nur im Arbeitsspeicher des Tabs;
-        Neuladen oder Schließen des Tabs entfernt sie, „Schlüssel entfernen“ den Schlüssel. Der Schlüssel steht nie in
-        einer Adresse, einem Protokoll oder einer Fehlermeldung, und er geht nie an den Server von {app}.
+        4). Schlüssel, gewählter Anbieter, eine eigene Adresse mit dem Namen ihres Modells und der Zusatz aus der
+        Adresse liegen nur im Arbeitsspeicher des Tabs; Neuladen oder Schließen des Tabs entfernt sie, „Schlüssel
+        entfernen“ den Schlüssel. Der Schlüssel steht nie in einer Adresse, einem Protokoll oder einer Fehlermeldung,
+        und er geht nie an den Server von {app}.
       </p>
       <p>
         <strong>Abbrechen.</strong> „Abbrechen“ beendet die offenen Anfragen, ebenso die Grenze von 120 Sekunden, nach
@@ -481,8 +485,8 @@ export function PrivacyDe() {
         anlegt, öffnet die Anwendung erst auf einen Klick, in einem neuen Tab und ohne Referer.
       </p>
       <p>
-        <strong>Was der Anbieter damit tut</strong>, nach seinen eigenen Angaben, gelesen am 23. November 2026;
-        dieselben Angaben nennt die Anwendung, wenn man den Anbieter wählt:
+        <strong>Was der Anbieter damit tut</strong>, nach seinen eigenen Angaben, gelesen am 23. November 2026 (OVHcloud
+        am 28. November 2026); dieselben Angaben nennt die Anwendung, wenn man den Anbieter wählt:
       </p>
       <ul>
         <li>
@@ -493,6 +497,17 @@ export function PrivacyDe() {
           trainiert, hängt von einer Einstellung des Kontos ab; was bei bezahlter Nutzung gilt, solange niemand sie
           ändert, sagt Mistral nicht eindeutig. Einzelheiten:{" "}
           <Out href="https://legal.mistral.ai/terms/privacy-policy">Datenschutzerklärung von Mistral</Out>.
+        </li>
+        <li>
+          <strong>OVHcloud</strong> (Frankreich) betreibt dort das Modell DeepSeek V4.1 Flash, dessen Gewichte DeepSeek
+          veröffentlicht hat; an DeepSeek selbst geht nichts. Nach den Bedingungen von OVHcloud für „AI Endpoints“
+          laufen die Modelle in Rechenzentren in der EU. Eingaben und Antworten werden nur für die Dauer der Anfrage
+          verarbeitet und weder gespeichert noch gesichert; die Protokolle der Schnittstelle enthalten keine Inhalte,
+          wohl aber den verwendeten Schlüssel und die IP-Adresse. Trainiert wird damit nicht. Einzelheiten:{" "}
+          <Out href="https://contract.eu.ovhapis.com/1.0/pdf/Conditions_particulieres_OVH_Stack-gb.pdf">
+            Besondere Bedingungen von OVHcloud (Anhang „AI Endpoints“)
+          </Out>
+          .
         </li>
         <li>
           <strong>OpenAI</strong> sagt keinen Ort zu. Protokolle zur Missbrauchserkennung, die Eingaben und Antworten
@@ -515,14 +530,21 @@ export function PrivacyDe() {
           </Out>
           .
         </li>
+        <li>
+          <strong>Eine eigene Adresse</strong>: Was dort mit den Zetteln geschieht, wo gerechnet wird, wie lange etwas
+          bleibt und ob damit trainiert wird, bestimmt der, der die Adresse betreibt; die Anwendung kennt ihn nicht und
+          sagt das beim Eintragen. Die Anfragen sind dieselben wie oben, das Schema der Antwort steht dabei in den
+          Anweisungen.
+        </li>
       </ul>
       <p>
         <strong>Wer verantwortlich ist.</strong> Die Moderation sendet die Zettel unter ihrem eigenen Vertrag mit dem
         Anbieter, über ihr eigenes Konto dort. Nach dem Verständnis des Betreibers handelt der Anbieter bei dieser
         Verarbeitung für die Moderation, nicht für den Betreiber: Der Betreiber hat mit diesen Anbietern keinen Vertrag,
         erhält von ihnen nichts und sieht nicht, was hin- und zurückgeht. Verantwortlich ist er für die Anwendung, die
-        die Anfrage stellt, also dafür, was sie sendet und was nicht (oben). Rechtsgrundlage dafür wie in Abschnitt 3.7:
-        Das Ordnen ist eine Funktion der Wand, die die Moderation auslöst.
+        die Anfrage stellt, also dafür, was sie sendet und was nicht (oben). Eine eigene Adresse wählt die Moderation
+        allein; wer sie betreibt, erfährt der Betreiber nicht. Rechtsgrundlage dafür wie in Abschnitt 3.7: Das Ordnen
+        ist eine Funktion der Wand, die die Moderation auslöst.
       </p>
 
       <h3>3.6 Der Link ist der Schlüssel: bitte lesen</h3>
@@ -650,11 +672,12 @@ export function PrivacyDe() {
       </p>
       <p>
         Nur wenn die Moderation mit einem eigenen KI-Schlüssel ordnet, kommt ein zweiter Empfänger hinzu: der eine
-        Anbieter, den sie gewählt hat, <strong>Mistral AI</strong> (Frankreich), <strong>OpenAI</strong> (USA) oder{" "}
-        <strong>Anthropic</strong> (USA). An ihn sendet der Browser der Moderation die Frage der Wand (oder der Methode)
-        und die Texte der Zettel unmittelbar, unter dem Vertrag der Moderation mit diesem Anbieter, nicht unter einem
-        des Betreibers (Abschnitt 3.5). Ob der Anbieter die Daten in ein Drittland übermittelt und auf welcher
-        Grundlage, regelt dieser Vertrag; der Betreiber kennt ihn nicht.
+        Anbieter, den sie gewählt hat, <strong>Mistral AI</strong> (Frankreich), <strong>OVHcloud</strong> (Frankreich),{" "}
+        <strong>OpenAI</strong> (USA) oder <strong>Anthropic</strong> (USA), oder der Betreiber einer Adresse, die sie
+        selbst eingetragen hat. An ihn sendet der Browser der Moderation die Frage der Wand (oder der Methode) und die
+        Texte der Zettel unmittelbar, unter dem Vertrag der Moderation mit diesem Anbieter, nicht unter einem des
+        Betreibers (Abschnitt 3.5). Ob der Anbieter die Daten in ein Drittland übermittelt und auf welcher Grundlage,
+        regelt dieser Vertrag; der Betreiber kennt ihn nicht.
       </p>
       <p>
         Sonst niemand. Der Betreiber gibt keine Daten an weitere Dritte weiter, verkauft nichts und gibt Inhalte einer

@@ -791,6 +791,7 @@
     },
     "kept": "dort bis zu {{days}}\u00a0Tage gespeichert",
     "keptLonger": "dort bis zu {{days}}\u00a0Tage gespeichert (auffällige Inhalte länger)",
+    "keptNone": "dort nicht gespeichert",
     "training": {
       "no": "laut {{provider}} nicht zum Training genutzt",
       "account": "Training je nach Einstellung deines Kontos dort"
@@ -805,7 +806,18 @@
     "take": "Übernehmen",
     "stays": "Bleibt in diesem Tab.",
     "saidTaken": "Schlüssel übernommen. „Ordnen“ fragt jetzt {{provider}}.",
-    "saidRemoved": "Schlüssel entfernt. „Ordnen“ fragt wieder Cloudflare."
+    "saidRemoved": "Schlüssel entfernt. „Ordnen“ fragt wieder Cloudflare.",
+    "custom": "Eigene Adresse",
+    "customLine": "Eine Adresse im Format von OpenAI (Chat Completions), etwa eines Anbieters in der EU oder eines eigenen Servers. Wo dort gerechnet wird, wie lange die Zettel bleiben und was es kostet, bestimmt der Betreiber der Adresse: {{app}} kennt es nicht. Wie gut das Modell dort ordnet, ist nicht gemessen.",
+    "customFacts": "was dort mit ihnen geschieht, bestimmt der Betreiber der Adresse; {{app}} kennt es nicht",
+    "customGone": "„Eigene Adresse“",
+    "url": "Adresse",
+    "urlHelp": "Beginnt mit https://. Endet sie nicht auf /chat/completions, hängt {{app}} das an.",
+    "urlMalformed": "Das ist keine Adresse, die {{app}} fragen kann. Kopier sie noch mal, mit https:// am Anfang.",
+    "urlInsecure": "Die Adresse muss mit https:// beginnen: Über http ginge der Schlüssel unverschlüsselt.",
+    "model": "Modell",
+    "modelHelp": "So, wie der Betreiber es nennt, zum Beispiel DeepSeek-V4.1-Flash-1017.",
+    "modelMalformed": "Im Namen des Modells stehen Leerzeichen oder Zeichen, die in keinem Namen vorkommen."
   },
   "settings": {
     "title": "Einstellungen",

@@ -791,6 +791,7 @@
     },
     "kept": "stored there for up to {{days}}\u00a0days",
     "keptLonger": "stored there for up to {{days}}\u00a0days (flagged content longer)",
+    "keptNone": "not stored there",
     "training": {
       "no": "not used for training, according to {{provider}}",
       "account": "training depends on your account’s setting there"
@@ -805,7 +806,18 @@
     "take": "Use key",
     "stays": "Stays in this tab.",
     "saidTaken": "Key taken. “Group notes” now asks {{provider}}.",
-    "saidRemoved": "Key removed. “Group notes” asks Cloudflare again."
+    "saidRemoved": "Key removed. “Group notes” asks Cloudflare again.",
+    "custom": "Own address",
+    "customLine": "An address in OpenAI’s format (chat completions), for example of a provider in the EU or of a server of your own. Where it computes, how long it keeps the notes and what it costs is up to whoever runs the address: {{app}} does not know. How well the model there groups notes has not been measured.",
+    "customFacts": "what happens to them there is up to whoever runs the address; {{app}} does not know",
+    "customGone": "“Own address”",
+    "url": "Address",
+    "urlHelp": "Starts with https://. If it does not end in /chat/completions, {{app}} adds that.",
+    "urlMalformed": "This is no address {{app}} can ask. Copy it again, with https:// at the start.",
+    "urlInsecure": "The address has to start with https://: over http the key would travel unencrypted.",
+    "model": "Model",
+    "modelHelp": "As whoever runs the address names it, for example DeepSeek-V4.1-Flash-1017.",
+    "modelMalformed": "The model’s name contains spaces or characters that no name has."
   },
   "settings": {
     "title": "Settings",

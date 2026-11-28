@@ -20,7 +20,7 @@ import {
   type ArrangeSource,
   type Proposal,
 } from "@ideabeam/shared";
-import type { ProviderId } from "@ideabeam/arrange";
+import type { KeyProviderId } from "@ideabeam/arrange";
 import { proposeArrangement } from "../lib/api";
 import { arrangeable, arrangementOf, arrangeNotes } from "../lib/arrange";
 import type { OwnKey } from "./key";
@@ -45,7 +45,7 @@ type Run = { proposal: Proposal; groupIds: string[]; partial: boolean; source: A
  *    the wall refused the first because it had changed meanwhile. */
 export type Arranging =
   | { is: "idle" }
-  | { is: "running"; since: number; notes: number; provider: ProviderId | null }
+  | { is: "running"; since: number; notes: number; provider: KeyProviderId | null }
   | ({ is: "preview" } & Run)
   | ({ is: "applying"; opId: string; again: boolean } & Run);
 
@@ -83,14 +83,14 @@ export const useArrange = create<Arrange>()((set, get) => {
   };
   /** The same for a run with the moderation's own key. What the wall has left of its runs at the Worker stays as it
    *  is known: this run was none of them. */
-  const failedWithKey = (code: Extract<Rejected, { command: "arrange.key" }>["code"], provider: ProviderId) => {
+  const failedWithKey = (code: Extract<Rejected, { command: "arrange.key" }>["code"], provider: KeyProviderId) => {
     set({ arranging: IDLE });
     useWall.setState({ rejected: { code, command: "arrange.key", provider } });
   };
 
   /** A run begins: whoever is asked has until ARRANGE_WAIT_MS. Null: one is out already, a proposal stands, or the
    *  wall is another one. */
-  const begin = (wallId: string, provider: ProviderId | null) => {
+  const begin = (wallId: string, provider: KeyProviderId | null) => {
     const wall = useWall.getState();
     if (get().arranging.is !== "idle" || wall.wallId !== wallId) return null;
     const stop = new AbortController();

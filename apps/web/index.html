@@ -6,12 +6,13 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="referrer" content="no-referrer" />
     <!-- only own files, no inline script or style; widen it only for what the product needs and can name. A host
-         that can set headers sends the same policy as a header (static/_headers). connect-src names the three
-         providers a moderation can arrange with from its own key (PLAN.md 4.5): its browser calls them directly,
-         and nobody else's does. The list is that of packages/arrange (src/headers.test.ts) -->
+         that can set headers sends the same policy as a header (static/_headers). connect-src allows every
+         https address: a moderation arranges with its own key at a provider of the list or at an address it types
+         itself (PLAN.md 4.5; the owner's word, 2026-11-28), and only its browser calls there. Nothing is loaded from
+         such an address, only asked (docs/sebaro-luecken.md, A4; src/headers.test.ts) -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://api.eu.mistral.ai https://api.openai.com https://api.anthropic.com; base-uri 'self'; form-action 'self'; object-src 'none'"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https:; base-uri 'self'; form-action 'self'; object-src 'none'"
     />
     <!-- the product's name, from sebaro.product.json (vite.config.ts) -->
     <title></title>

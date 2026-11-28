@@ -3,7 +3,19 @@
 
 import { readChatAnswer } from "./answers.js";
 import type { ModelRequest } from "./prompts.js";
-import { DEEPSEEK, MISTRAL, OPENAI, THINKING_RESERVE, type Effort, type ProviderModel } from "./providers.js";
+import {
+  DEEPSEEK,
+  MISTRAL,
+  OPENAI,
+  OVH,
+  THINKING_RESERVE,
+  customModel,
+  type CustomTarget,
+  type Effort,
+  type KeyProviderId,
+  type ProviderModel,
+  type TrialId,
+} from "./providers.js";
 
 // „Eigener Schlüssel“ (PLAN.md 4.5): what goes to a provider for one question of a run, and what its answer says.
 // Plain functions: a request as an address, headers and a body; an answer as what the model wrote, or why there is
@@ -94,6 +106,23 @@ export function mistralCall(request: ModelRequest, key: string, model: ProviderM
   };
 }
 
+/** The request to OVHcloud: the shape of Mistral's, with the schema the router takes, and `max_tokens` with room for
+ *  the model's thinking, which it does by default. */
+export function ovhCall(request: ModelRequest, key: string, model: ProviderModel): HttpCall {
+  return {
+    url: OVH.url,
+    headers: bearer(key),
+    body: {
+      model: model.id,
+      messages: messages(request),
+      temperature: 0,
+      max_tokens: limit(request, model),
+      response_format: answerFormat(request),
+      reasoning_effort: model.effort,
+    },
+  };
+}
+
 /** The request to OpenAI. `temperature` and `seed` go only while the model does not think: OpenAI's guide says to
  *  remove them otherwise. */
 export function openaiCall(request: ModelRequest, key: string, model: ProviderModel): HttpCall {
@@ -111,6 +140,34 @@ export function openaiCall(request: ModelRequest, key: string, model: ProviderMo
   };
 }
 
+/** The two messages for a host that takes no schema for its answer: the schema after the product's own system
+ *  prompt, which already asks for JSON (`json_object` wants that word in the prompt). */
+const schemaInPrompt = (request: ModelRequest) => [
+  {
+    role: "system",
+    content: `${request.system}\nThe JSON follows this JSON schema: ${JSON.stringify(request.schema)}`,
+  },
+  { role: "user", content: request.user },
+];
+
+/** The request to an address the moderation typed (providers.ts, „Eigene Adresse“): what nearly every host of
+ *  OpenAI's chat completions understands. `json_object` with the schema in the prompt, since not every host takes a
+ *  schema; `max_tokens`, the older name most hosts still read; no field about thinking, which hosts name in their
+ *  own ways and some refuse, so the limit leaves room for it. The run's check holds every answer to the schema. */
+export function customCall(request: ModelRequest, key: string, target: CustomTarget): HttpCall {
+  return {
+    url: target.url,
+    headers: bearer(key),
+    body: {
+      model: target.model,
+      messages: schemaInPrompt(request),
+      temperature: 0,
+      max_tokens: limit(request, customModel(target.model)),
+      response_format: { type: "json_object" },
+    },
+  };
+}
+
 /** The request to DeepSeek, for measuring only (providers.ts). Its `response_format` takes no schema, only
  *  `json_object`, which wants the word „json“ in the prompt and the answer's shape described there: the schema goes
  *  into the system prompt, after the product's own words, which already say „JSON“. `thinking: disabled` keeps
@@ -121,13 +178,7 @@ export function deepseekCall(request: ModelRequest, key: string, model: Provider
     headers: bearer(key),
     body: {
       model: model.id,
-      messages: [
-        {
-          role: "system",
-          content: `${request.system}\nThe JSON follows this JSON schema: ${JSON.stringify(request.schema)}`,
-        },
-        { role: "user", content: request.user },
-      ],
+      messages: schemaInPrompt(request),
       thinking: { type: model.thinks ? "enabled" : "disabled" },
       ...(model.thinks ? {} : { temperature: 0 }),
       max_tokens: limit(request, model),
@@ -166,11 +217,11 @@ function writtenText(content: unknown): string | null {
   return parts.length === 0 ? null : parts.join("");
 }
 
-/** What Mistral, OpenAI or DeepSeek answered, from the status and the body of the answer, read without trusting its
- *  shape. A model that refused, and an answer cut off at the limit of its tokens, are no answer. DeepSeek writes
- *  spaces where its model wrote no JSON: that is an empty answer too. */
+/** What a host of OpenAI's chat completions answered, from the status and the body of the answer, read without
+ *  trusting its shape. A model that refused, and an answer cut off at the limit of its tokens, are no answer.
+ *  DeepSeek writes spaces where its model wrote no JSON: that is an empty answer too. */
 export function readChatCompletion(
-  provider: "mistral" | "openai" | "deepseek",
+  provider: Exclude<KeyProviderId, "anthropic"> | TrialId,
   status: number,
   body: unknown,
 ): ProviderResult {

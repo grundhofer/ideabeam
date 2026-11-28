@@ -164,7 +164,9 @@ function arrangeKey(code: Extract<Rejected, { command: "arrange" }>["code"], tim
 function ownKeyKey({ code, provider }: Extract<Rejected, { command: "arrange.key" }>): RejectKey {
   switch (code) {
     case "KEY_REFUSED":
-      return providerOf(provider).facts.refusesBrowserWithoutRetention ? "keyRefusedBrowser" : "keyRefused";
+      return provider !== "custom" && providerOf(provider).facts.refusesBrowserWithoutRetention
+        ? "keyRefusedBrowser"
+        : "keyRefused";
     case "NO_CREDIT":
       return "keyNoCredit";
     case "RATE_LIMITED":

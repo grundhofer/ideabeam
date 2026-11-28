@@ -1,6 +1,8 @@
 // OwnKeyAsk.tsx: „Eigener KI-Schlüssel“, the moderation's dialog for its own key (PLAN.md 4.5): which provider
-// „Ordnen“ asks, with what each provider does with the notes, and the key for it. An input dialog after sebaro's
-// part „Dialog“; that it also carries a choice is this product's deviation (docs/sebaro-luecken.md).
+// „Ordnen“ asks, with what each provider does with the notes, and the key for it. Beside the providers of the list
+// stands „Eigene Adresse“ (the owner's word, 2026-11-28): an address of OpenAI's chat completions and the name of its
+// model, typed by the moderation; of what happens there the app knows nothing, and says so. An input dialog after
+// sebaro's part „Dialog“; that it also carries a choice is this product's deviation (docs/sebaro-luecken.md).
 //
 // The key is typed into a password field and read from it once, when „Übernehmen“ is pressed: it is never the value
 // of a state here, never shown again, and gone with the field when the dialog closes. What is kept is kept by
@@ -8,7 +10,16 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { centsPerWall, modelOf, type Provider, type ProviderId } from "@ideabeam/arrange";
+import {
+  centsPerWall,
+  customModelFault,
+  customName,
+  customUrl,
+  modelOf,
+  providerOf,
+  type KeyProviderId,
+  type Provider,
+} from "@ideabeam/arrange";
 import { useLang, type Lang } from "../i18n";
 import { num } from "../lib/format";
 import { Dialog } from "../sebaro/react/Dialog";
@@ -22,7 +33,9 @@ import { keyFault, type OwnKey } from "../store/key";
 export function providerFacts(t: TFunction, { name: provider, facts }: Provider): string {
   return t("key.facts", {
     place: t(`key.place.${facts.place}`, { provider }),
-    kept: t(facts.keptLongerWhenFlagged ? "key.keptLonger" : "key.kept", { days: facts.keptDays }),
+    kept: t(facts.keptDays === 0 ? "key.keptNone" : facts.keptLongerWhenFlagged ? "key.keptLonger" : "key.kept", {
+      days: facts.keptDays,
+    }),
     training: t(`key.training.${facts.training}`, { provider }),
   });
 }
@@ -39,14 +52,37 @@ export function providerCents(lang: Lang, provider: Provider): string {
 
 const DIALOG = "app-dlg-key";
 const FIELD = "app-f-key";
+const URL_FIELD = "app-f-key-url";
+const MODEL_FIELD = "app-f-key-model";
 const CHOICE = "app-key-provider";
+
+type Faults = {
+  url?: "missing" | "malformed" | "insecure";
+  model?: "missing" | "malformed";
+  key?: "missing" | "malformed";
+};
+
+const value = (id: string) => document.querySelector<HTMLInputElement>(`#${id}`)?.value ?? "";
+
+/** What is wrong with what the dialog holds, field by field: the address and the model only for „Eigene Adresse“. */
+function faultsOf(custom: boolean): Faults {
+  const found: Faults = {};
+  if (custom) {
+    const url = customUrl(value(URL_FIELD));
+    if ("fault" in url) found.url = url.fault;
+    found.model = customModelFault(value(MODEL_FIELD));
+  }
+  found.key = keyFault(value(FIELD));
+  return found;
+}
+const anyFault = (faults: Faults) => Object.values(faults).some((fault) => fault !== undefined);
 
 type Props = {
   open: boolean;
   /** the providers on offer (packages/arrange, `offered`) */
   providers: ReadonlyArray<Provider>;
-  /** the provider a key is set for, or null: none is set */
-  current: ProviderId | null;
+  /** the key that is set, or null: none is set */
+  current: OwnKey | null;
   /** a key was taken, the key was removed, or null: the dialog was put away */
   onClose(answer: { is: "taken"; own: OwnKey } | { is: "removed" } | null): void;
 };
@@ -58,11 +94,25 @@ type Props = {
 export function OwnKeyAsk({ open, providers, current, onClose }: Props) {
   const { t } = useTranslation();
   const lang = useLang();
-  // the provider picked in the dialog while it is open; before that the one a key is set for, else the first
-  const [picked, setPicked] = useState<ProviderId | null>(null);
-  const [fault, setFault] = useState<"missing" | "malformed">();
-  const chosen = providers.find((provider) => provider.id === (picked ?? current)) ?? providers[0];
-  const holder = providers.find((provider) => provider.id === current);
+  // the provider picked in the dialog while it is open; before that the one a key is set for, else the first, and
+  // with no provider on offer „Eigene Adresse“
+  const [picked, setPicked] = useState<KeyProviderId | null>(null);
+  const [faults, setFaults] = useState<Faults>({});
+  const wanted = picked ?? current?.provider;
+  const chosen: KeyProviderId =
+    wanted === "custom" || providers.some((provider) => provider.id === wanted)
+      ? (wanted as KeyProviderId)
+      : (providers[0]?.id ?? "custom");
+  const custom = chosen === "custom";
+  const listed = providers.find((provider) => provider.id === chosen);
+  // whom the key that is set is for, by name; an address the moderation typed by its host
+  const holder =
+    current === null
+      ? null
+      : current.provider === "custom"
+        ? customName(current.url)
+        : providerOf(current.provider).name;
+  const shownFault = faults.url !== undefined ? URL_FIELD : faults.model !== undefined ? MODEL_FIELD : FIELD;
 
   // The dialog of the copy opens on its first action. Here the choice comes first: the focus goes to the chosen
   // row, where the arrow keys change it (this effect runs after the dialog's own).
@@ -72,10 +122,9 @@ export function OwnKeyAsk({ open, providers, current, onClose }: Props) {
   // In a low window the dialog's body scrolls. The focus brings the field into view; the sentence that says what is
   // wrong with it stands under the field and has to be in view too.
   useEffect(() => {
-    if (fault !== undefined) document.getElementById(`${FIELD}-error`)?.scrollIntoView({ block: "nearest" });
-  }, [fault]);
+    if (anyFault(faults)) document.getElementById(`${shownFault}-error`)?.scrollIntoView({ block: "nearest" });
+  }, [faults, shownFault]);
 
-  const field = () => document.querySelector<HTMLInputElement>(`#${FIELD}`);
   // Enter in a form presses its first button, which is „Abbrechen“: on the choice and in the field it means
   // „Übernehmen“.
   const onKeyDown = (event: KeyboardEvent) => {
@@ -84,8 +133,9 @@ export function OwnKeyAsk({ open, providers, current, onClose }: Props) {
     document.querySelector<HTMLButtonElement>(`#${DIALOG} button[value="take"]`)?.click();
   };
 
-  if (chosen === undefined) return null;
   const label = t("key.field");
+  const urlLabel = t("key.url");
+  const modelLabel = t("key.model");
   return (
     <Dialog
       id={DIALOG}
@@ -96,9 +146,9 @@ export function OwnKeyAsk({ open, providers, current, onClose }: Props) {
       body={
         open && (
           <div className="app-key" onKeyDown={onKeyDown}>
-            {holder !== undefined && (
+            {holder !== null && (
               <p className="app-key__set">
-                <span>{t("key.set", { provider: holder.name })}</span>
+                <span>{t("key.set", { provider: holder })}</span>
                 <button className="sb-text-action" value="remove">
                   {t("key.remove")}
                 </button>
@@ -112,13 +162,24 @@ export function OwnKeyAsk({ open, providers, current, onClose }: Props) {
                     type="radio"
                     name={CHOICE}
                     value={provider.id}
-                    checked={provider.id === chosen.id}
+                    checked={provider.id === chosen}
                     aria-describedby={`${CHOICE}-${provider.id}`}
                     onChange={() => setPicked(provider.id)}
                   />
                   <span>{provider.name}</span>
                 </label>
               ))}
+              <label className="sb-radio">
+                <input
+                  type="radio"
+                  name={CHOICE}
+                  value="custom"
+                  checked={custom}
+                  aria-describedby={`${CHOICE}-custom`}
+                  onChange={() => setPicked("custom")}
+                />
+                <span>{t("key.custom")}</span>
+              </label>
               {/* What each provider does with the notes and what a wall costs there. The chosen one's line shows,
                   under the rows, so the rows keep their places; every row is described by its own line, shown or
                   not, so a screen reader hears it with the row */}
@@ -127,21 +188,82 @@ export function OwnKeyAsk({ open, providers, current, onClose }: Props) {
                   className="app-choice__note"
                   id={`${CHOICE}-${provider.id}`}
                   key={provider.id}
-                  hidden={provider.id !== chosen.id}
+                  hidden={provider.id !== chosen}
                 >
                   {t("key.line", { facts: providerFacts(t, provider), cents: providerCents(lang, provider) })}
                   {!provider.measured && <> {t("key.unmeasured", { provider: provider.name })}</>}
                 </p>
               ))}
+              <p className="app-choice__note" id={`${CHOICE}-custom`} hidden={!custom}>
+                {t("key.customLine")}
+              </p>
             </fieldset>
+            {/* „Eigene Adresse“: where the calls go and which model is asked there, filled with what is set */}
+            {custom && (
+              <>
+                <Field
+                  id={URL_FIELD}
+                  label={urlLabel}
+                  help={t("key.urlHelp")}
+                  error={
+                    faults.url === "missing"
+                      ? t("common.missing", { label: urlLabel })
+                      : faults.url === undefined
+                        ? undefined
+                        : t(faults.url === "insecure" ? "key.urlInsecure" : "key.urlMalformed")
+                  }
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      type="url"
+                      inputMode="url"
+                      autoComplete="off"
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      aria-required="true"
+                      defaultValue={current?.provider === "custom" ? current.url : ""}
+                      onInput={() => setFaults((now) => ({ ...now, url: undefined }))}
+                    />
+                  )}
+                </Field>
+                <Field
+                  id={MODEL_FIELD}
+                  label={modelLabel}
+                  help={t("key.modelHelp")}
+                  error={
+                    faults.model === "missing"
+                      ? t("common.missing", { label: modelLabel })
+                      : faults.model === "malformed"
+                        ? t("key.modelMalformed")
+                        : undefined
+                  }
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      type="text"
+                      autoComplete="off"
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      aria-required="true"
+                      defaultValue={current?.provider === "custom" ? current.model : ""}
+                      onInput={() => setFaults((now) => ({ ...now, model: undefined }))}
+                    />
+                  )}
+                </Field>
+              </>
+            )}
             <Field
               id={FIELD}
               label={label}
-              help={holder === undefined ? undefined : t("key.replaces")}
+              help={holder === null ? undefined : t("key.replaces")}
               error={
-                fault === "missing"
+                faults.key === "missing"
                   ? t("common.missing", { label })
-                  : fault === "malformed"
+                  : faults.key === "malformed"
                     ? t("key.malformed")
                     : undefined
               }
@@ -157,27 +279,36 @@ export function OwnKeyAsk({ open, providers, current, onClose }: Props) {
                   // (not `required`: the browser's own check would then hold back every action of the dialog's
                   // form, „Abbrechen“ and „Schlüssel entfernen“ among them, while the field is empty)
                   aria-required="true"
-                  onInput={() => setFault(undefined)}
+                  onInput={() => setFaults((now) => ({ ...now, key: undefined }))}
                 />
               )}
             </Field>
-            <p className="app-key__page">
-              <a href={chosen.keyPage} target="_blank" rel="noreferrer">
-                {t("key.page", { provider: chosen.name })}
-                <Icon name="external-link--16" size={16} />
-              </a>
-            </p>
+            {listed !== undefined && (
+              <p className="app-key__page">
+                <a href={listed.keyPage} target="_blank" rel="noreferrer">
+                  {t("key.page", { provider: listed.name })}
+                  <Icon name="external-link--16" size={16} />
+                </a>
+              </p>
+            )}
           </div>
         )
       }
-      onClose={(value) => {
-        const key = (field()?.value ?? "").trim();
-        const taken = value === "take" && keyFault(key) === undefined;
+      onClose={(action) => {
+        const key = value(FIELD).trim();
+        const url = customUrl(value(URL_FIELD));
+        const model = value(MODEL_FIELD).trim();
+        const taken = action === "take" && !anyFault(faultsOf(custom));
+        const own: OwnKey | null = !taken
+          ? null
+          : chosen !== "custom"
+            ? { provider: chosen, key }
+            : "url" in url
+              ? { provider: "custom", key, url: url.url, model }
+              : null;
         setPicked(null);
-        setFault(undefined);
-        onClose(
-          taken ? { is: "taken", own: { provider: chosen.id, key } } : value === "remove" ? { is: "removed" } : null,
-        );
+        setFaults({});
+        onClose(own !== null ? { is: "taken", own } : action === "remove" ? { is: "removed" } : null);
       }}
     >
       <button className="sb-secondary-action" value="cancel" data-sb-dialog-cancel>
@@ -189,12 +320,13 @@ export function OwnKeyAsk({ open, providers, current, onClose }: Props) {
           className="sb-secondary-action"
           value="take"
           onClick={(event) => {
-            const found = keyFault(field()?.value ?? "");
-            if (found === undefined) return;
-            // the dialog stays, and the field says what is wrong with what it holds
+            const found = faultsOf(custom);
+            if (!anyFault(found)) return;
+            // the dialog stays, and each field says what is wrong with what it holds; the focus goes to the first
             event.preventDefault();
-            setFault(found);
-            field()?.focus();
+            setFaults(found);
+            const first = found.url !== undefined ? URL_FIELD : found.model !== undefined ? MODEL_FIELD : FIELD;
+            document.querySelector<HTMLInputElement>(`#${first}`)?.focus();
           }}
         >
           {t("key.take")}

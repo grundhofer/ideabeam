@@ -8,17 +8,19 @@
 // @ideabeam/arrange), in Node: what is measured here is what the product does. No wall is made and the product's
 // server is not involved.
 //
-//   <KEY>=… node scripts/measure-key.mjs mistral|openai|anthropic|deepseek [--board onboarding|stadtteil|both] [--limit <n>]
-//                                        [--lang de|en] [--dirty mixed|only] [--runs <n>] [--seed <n>] [--model <id>]
+//   <KEY>=… node scripts/measure-key.mjs mistral|ovh|openai|anthropic|deepseek [--board onboarding|stadtteil|both]
+//                                        [--limit <n>] [--lang de|en] [--dirty mixed|only] [--runs <n>] [--seed <n>]
+//                                        [--model <id>]
 //   node scripts/measure-key.mjs --selftest
 //
 // **The key** comes from the environment and from nowhere else, one variable per provider: MISTRAL_API_KEY,
-// OPENAI_API_KEY, ANTHROPIC_API_KEY, DEEPSEEK_API_KEY. It is never taken as an argument (arguments end up in the
-// shell's history and in the list of processes) and never printed. It goes to the provider it belongs to, in the
-// header of each call.
+// OVH_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, DEEPSEEK_API_KEY. It is never taken as an argument (arguments
+// end up in the shell's history and in the list of processes) and never printed. It goes to the provider it belongs
+// to, in the header of each call.
 //
-// **DeepSeek** is measured only, by the owner's word (2026-11-28): it is in no list the app shows, and the app's
-// policy does not let a browser reach it, since DeepSeek computes in China. Its API takes no schema for the answer;
+// **DeepSeek's own API** is measured only, by the owner's word (2026-11-28): it is in no list the app shows, since
+// DeepSeek keeps what it is sent in China and its terms forbid a key in a browser; its model is offered at OVHcloud
+// (`ovh`). Its API takes no schema for the answer;
 // the schema goes into the prompt (packages/arrange/src/provider-calls.ts, deepseekCall).
 //
 //   --board   the test board of docs/messung/korpus.json: 250 notes in five themes, half German, half English.
@@ -63,6 +65,7 @@ const NOTE_TEXT_MAX = 300;
 // the names of the keys' variables, as the usage text states them; the provider list is held against them below
 const KEYS = {
   mistral: "MISTRAL_API_KEY",
+  ovh: "OVH_API_KEY",
   openai: "OPENAI_API_KEY",
   anthropic: "ANTHROPIC_API_KEY",
   // measured only, never offered in the app (packages/arrange/src/providers.ts, DEEPSEEK)
@@ -70,7 +73,7 @@ const KEYS = {
 };
 
 const USAGE =
-  "usage: <KEY>=… node scripts/measure-key.mjs mistral|openai|anthropic|deepseek [--board onboarding|stadtteil|both] " +
+  "usage: <KEY>=… node scripts/measure-key.mjs mistral|ovh|openai|anthropic|deepseek [--board onboarding|stadtteil|both] " +
   "[--limit <n>] [--lang de|en] [--dirty mixed|only] [--runs <n>] [--seed <n>] [--model <id>]\n" +
   "       node scripts/measure-key.mjs --selftest\n" +
   "the key is read from the environment, never from an argument: " +

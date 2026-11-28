@@ -383,18 +383,21 @@ export function PrivacyEn() {
       <p>
         <strong>When.</strong> Only when the facilitator has entered a key of their own for an AI provider under “More”
         (“Own AI key”). “Group notes” then asks this provider instead of Cloudflare; everything else on the wall stays
-        as it is. At present the application offers a provider to nobody: it does so only once it has been measured how
-        well the provider’s model groups notes, and that has not happened for any of them yet. A tab still shows the
-        providers when its address carries the addition <code>#eigener-schluessel</code>; the application takes it out
-        of the address at once, and after a reload it no longer holds. The way is described here already.
+        as it is. Every facilitator is offered to enter an address of their own (“Own address”, below). A provider of
+        the list is offered only once it has been measured how well its model groups notes, and that has not happened
+        for any of them yet. A tab still shows the providers when its address carries the addition{" "}
+        <code>#eigener-schluessel</code>; the application takes it out of the address at once, and after a reload it no
+        longer holds.
       </p>
       <p>
         <strong>Where to.</strong> To exactly one recipient, the one the facilitator chose: Mistral AI (
-        <code>api.eu.mistral.ai</code>), OpenAI (<code>api.openai.com</code>) or Anthropic (
-        <code>api.anthropic.com</code>). The facilitator’s browser sends straight there, not through {app}’s server. The
-        application loads no code from there; its security policy (Content-Security-Policy) allows the browser exactly
-        these three addresses besides the application itself. The part of the program for this way the browser fetches
-        from the application itself at the first run; this request carries nothing of the wall.
+        <code>api.eu.mistral.ai</code>), OVHcloud (<code>oai.endpoints.kepler.ai.cloud.ovh.net</code>), OpenAI (
+        <code>api.openai.com</code>) or Anthropic (<code>api.anthropic.com</code>), or an address the facilitator enters
+        themselves (“Own address”), that is, whoever runs that address. The facilitator’s browser sends straight there,
+        not through {app}’s server. The application loads no code from there; its security policy
+        (Content-Security-Policy) allows the browser requests to every https address besides the application itself, so
+        that an address of one’s own can be reached. The part of the program for this way the browser fetches from the
+        application itself at the first run; this request carries nothing of the wall.
       </p>
       <p>
         <strong>Which requests.</strong> First the browser asks the provider by itself whether it takes requests from
@@ -434,9 +437,9 @@ export function PrivacyEn() {
       </p>
       <p>
         <strong>What stays in the browser.</strong> Nothing is stored, not in the storage of the browser either (section
-        4). The key, the chosen provider and the addition from the address lie only in the working memory of the tab; a
-        reload or closing the tab removes them, “Remove key” the key. The key is never in an address, a log or an error
-        message, and it never goes to the server of {app}.
+        4). The key, the chosen provider, an address of one’s own with the name of its model and the addition from the
+        address lie only in the working memory of the tab; a reload or closing the tab removes them, “Remove key” the
+        key. The key is never in an address, a log or an error message, and it never goes to the server of {app}.
       </p>
       <p>
         <strong>Cancelling.</strong> “Cancel” ends the open requests, and so does the limit of 120 seconds after which
@@ -448,8 +451,8 @@ export function PrivacyEn() {
         application only on a click, in a new tab and without a referrer.
       </p>
       <p>
-        <strong>What the provider does with it</strong>, by its own statements, read on 23 November 2026; the
-        application states the same when the provider is chosen:
+        <strong>What the provider does with it</strong>, by its own statements, read on 23 November 2026 (OVHcloud on 28
+        November 2026); the application states the same when the provider is chosen:
       </p>
       <ul>
         <li>
@@ -459,6 +462,17 @@ export function PrivacyEn() {
           without retention (“zero data retention”). Whether Mistral trains on them depends on a setting of the account;
           what holds for paid use while nobody changes it Mistral does not say plainly. Details:{" "}
           <Out href="https://legal.mistral.ai/terms/privacy-policy">Mistral’s privacy policy</Out>.
+        </li>
+        <li>
+          <strong>OVHcloud</strong> (France) runs the model DeepSeek V4.1 Flash there, whose weights DeepSeek published;
+          nothing goes to DeepSeek itself. By OVHcloud’s conditions for “AI Endpoints” the models run in data centres in
+          the EU. Inputs and answers are processed only for the duration of the request and are neither stored nor
+          backed up; the logs of the interface hold no content, but the key used and the IP address. They are not used
+          for training. Details:{" "}
+          <Out href="https://contract.eu.ovhapis.com/1.0/pdf/Conditions_particulieres_OVH_Stack-gb.pdf">
+            OVHcloud’s special conditions (appendix “AI Endpoints”)
+          </Out>
+          .
         </li>
         <li>
           <strong>OpenAI</strong> promises no place. OpenAI keeps abuse-monitoring logs, which may contain inputs and
@@ -477,14 +491,21 @@ export function PrivacyEn() {
           </Out>
           .
         </li>
+        <li>
+          <strong>An address of one’s own</strong>: what happens to the notes there, where it computes, how long
+          anything stays and whether it is used for training is up to whoever runs the address; the application does not
+          know them and says so when the address is entered. The requests are the same as above, with the schema of the
+          answer in the instructions.
+        </li>
       </ul>
       <p>
         <strong>Who is responsible.</strong> The facilitator sends the notes under their own contract with the provider,
         through their own account there. In the operator’s understanding the provider acts for the facilitator in this
         processing, not for the operator: the operator has no contract with these providers, receives nothing from them
         and does not see what goes there and back. He is responsible for the application that makes the request, that
-        is, for what it sends and what it does not (above). Legal basis for that as in section 3.7: grouping is a
-        function of the wall that the facilitator starts.
+        is, for what it sends and what it does not (above). An address of one’s own the facilitator chooses alone; the
+        operator does not learn who runs it. Legal basis for that as in section 3.7: grouping is a function of the wall
+        that the facilitator starts.
       </p>
 
       <h3>3.6 The link is the key: please read</h3>
@@ -605,11 +626,12 @@ export function PrivacyEn() {
       </p>
       <p>
         Only when the facilitator groups with an AI key of their own is there a second recipient: the one provider they
-        chose, <strong>Mistral AI</strong> (France), <strong>OpenAI</strong> (USA) or <strong>Anthropic</strong> (USA).
-        The facilitator’s browser sends the wall’s question (or the method’s) and the texts of the notes straight to it,
-        under the facilitator’s contract with this provider, not under one of the operator’s (section 3.5). Whether the
-        provider transfers the data to a third country, and on which basis, is a matter of that contract; the operator
-        does not know it.
+        chose, <strong>Mistral AI</strong> (France), <strong>OVHcloud</strong> (France), <strong>OpenAI</strong> (USA)
+        or <strong>Anthropic</strong> (USA), or whoever runs an address they entered themselves. The facilitator’s
+        browser sends the wall’s question (or the method’s) and the texts of the notes straight to it, under the
+        facilitator’s contract with this provider, not under one of the operator’s (section 3.5). Whether the provider
+        transfers the data to a third country, and on which basis, is a matter of that contract; the operator does not
+        know it.
       </p>
       <p>
         Nobody else. The operator passes no data on to further third parties, sells nothing and hands out the content of

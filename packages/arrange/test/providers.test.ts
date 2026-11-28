@@ -18,6 +18,12 @@ import {
   offered,
   OPENAI,
   openaiCall,
+  OVH,
+  ovhCall,
+  customCall,
+  customModelFault,
+  customName,
+  customUrl,
   providerOf,
   PROVIDERS,
   readAnthropicMessage,
@@ -63,10 +69,11 @@ const SCHEMA = {
 const everything = (value: unknown) => JSON.stringify(value);
 
 describe("the list of providers", () => {
-  it("is Mistral, OpenAI and Anthropic, each called at one address of its own origin", () => {
-    expect(PROVIDERS.map((provider) => provider.id)).toEqual(["mistral", "openai", "anthropic"]);
+  it("is Mistral, OVHcloud, OpenAI and Anthropic, each called at one address of its own origin", () => {
+    expect(PROVIDERS.map((provider) => provider.id)).toEqual(["mistral", "ovh", "openai", "anthropic"]);
     expect(PROVIDERS.map((provider) => provider.url)).toEqual([
       "https://api.eu.mistral.ai/v1/chat/completions",
+      "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
       "https://api.openai.com/v1/chat/completions",
       "https://api.anthropic.com/v1/messages",
     ]);
@@ -79,12 +86,13 @@ describe("the list of providers", () => {
       ).toContain(provider.model);
       expect(providerOf(provider.id)).toBe(provider);
     }
-    expect(new Set(PROVIDERS.map((provider) => provider.keyEnv)).size).toBe(3);
+    expect(new Set(PROVIDERS.map((provider) => provider.keyEnv)).size).toBe(4);
   });
 
   it("names the models the reports name; Anthropic's is one value among three", () => {
     expect(PROVIDERS.map((provider) => provider.model)).toEqual([
       "mistral-small-2603",
+      "DeepSeek-V4.1-Flash-1017",
       "gpt-6-luna",
       "claude-opus-5-5",
     ]);
@@ -98,8 +106,9 @@ describe("the list of providers", () => {
   });
 
   it("offers nobody a provider whose model is not measured, unless the tab was told to", () => {
-    // no model of the three is measured yet (PLAN.md 7.2, no. 20): this line changes with the first measurement
-    expect(PROVIDERS.map((provider) => provider.measured)).toEqual([false, false, false]);
+    // no model of the list is measured at its provider yet (PLAN.md 7.2, no. 20): this line changes with the first
+    // measurement
+    expect(PROVIDERS.map((provider) => provider.measured)).toEqual([false, false, false, false]);
     expect(offered(false)).toEqual([]);
     expect(offered(true)).toEqual(PROVIDERS);
     const one = [{ ...MISTRAL, measured: true }, OPENAI];
@@ -115,9 +124,11 @@ describe("the list of providers", () => {
   });
 
   it("reckons a wall of 250 notes from the list prices: 15,000 tokens read, 1,500 written, 1,500 more thought", () => {
-    const cents = (id: string, provider: typeof MISTRAL | typeof OPENAI | typeof ANTHROPIC) =>
+    const cents = (id: string, provider: typeof MISTRAL | typeof OVH | typeof OPENAI | typeof ANTHROPIC) =>
       Math.round(centsPerWall(modelOf(provider, id)) * 1000) / 1000;
     expect(cents("mistral-small-2603", MISTRAL)).toBe(0.347);
+    // OVHcloud's model thinks unless told not to: its thinking is reckoned in
+    expect(cents("DeepSeek-V4.1-Flash-1017", OVH)).toBe(0.84);
     expect(cents("gpt-6-luna", OPENAI)).toBe(0.225);
     expect(cents("claude-opus-5-5", ANTHROPIC)).toBe(12);
     expect(cents("claude-sonnet-5-5", ANTHROPIC)).toBe(6);
@@ -243,6 +254,92 @@ describe("the request to Anthropic", () => {
   });
 });
 
+describe("the request to OVHcloud", () => {
+  it("is this address, these two headers and this body, exactly: room for the model's thinking", () => {
+    expect(ovhCall(ASSIGN, KEY, modelOf(OVH))).toEqual({
+      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+      headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
+      body: {
+        model: "DeepSeek-V4.1-Flash-1017",
+        messages: [
+          { role: "system", content: SYSTEM },
+          { role: "user", content: USER },
+        ],
+        temperature: 0,
+        max_tokens: 70 + THINKING_RESERVE,
+        response_format: { type: "json_schema", json_schema: { name: "answer", strict: true, schema: SCHEMA } },
+        reasoning_effort: "none",
+      },
+    });
+  });
+
+  it("says what the app says about it: in the EU, nothing kept, no training", () => {
+    expect(OVH.facts).toEqual({
+      place: "eu",
+      keptDays: 0,
+      keptLongerWhenFlagged: false,
+      training: "no",
+      refusesBrowserWithoutRetention: false,
+    });
+  });
+});
+
+describe("„Eigene Adresse“: an address the moderation typed", () => {
+  it("is called as typed, with /chat/completions added where a base address was given", () => {
+    expect(customUrl("https://oai.example.eu/v1")).toEqual({ url: "https://oai.example.eu/v1/chat/completions" });
+    expect(customUrl(" https://oai.example.eu/v1/ ")).toEqual({ url: "https://oai.example.eu/v1/chat/completions" });
+    expect(customUrl("https://oai.example.eu/v1/chat/completions")).toEqual({
+      url: "https://oai.example.eu/v1/chat/completions",
+    });
+    // a query stays (some hosts take their version there), a fragment goes
+    expect(customUrl("https://host.example/openai/v1?api-version=1#x")).toEqual({
+      url: "https://host.example/openai/v1/chat/completions?api-version=1",
+    });
+    expect(customUrl("https://host.example")).toEqual({ url: "https://host.example/chat/completions" });
+  });
+
+  it("is refused empty, in the clear, with a name and password in it, or as no address at all", () => {
+    expect(customUrl("  ")).toEqual({ fault: "missing" });
+    expect(customUrl("http://host.example/v1")).toEqual({ fault: "insecure" });
+    expect(customUrl("https://user:secret@host.example/v1")).toEqual({ fault: "malformed" });
+    expect(customUrl("host.example/v1")).toEqual({ fault: "malformed" });
+    expect(customUrl("javascript:alert(1)")).toEqual({ fault: "malformed" });
+    expect(customUrl("https://host .example")).toEqual({ fault: "malformed" });
+    expect(customUrl(`https://host.example/${"a".repeat(500)}`)).toEqual({ fault: "malformed" });
+  });
+
+  it("names its model as typed, one run of visible characters, and the address by its host", () => {
+    expect(customModelFault("DeepSeek-V4.1-Flash-1017")).toBeUndefined();
+    expect(customModelFault("deepseek-ai/DeepSeek-V3")).toBeUndefined();
+    expect(customModelFault(" ")).toBe("missing");
+    expect(customModelFault("deep seek")).toBe("malformed");
+    expect(customName("https://oai.example.eu:8443/v1/chat/completions")).toBe("oai.example.eu:8443");
+  });
+
+  it("asks in the most widely understood shape: json_object with the schema in the prompt, room for thinking", () => {
+    const target = { url: "https://oai.example.eu/v1/chat/completions", model: "some-model" };
+    expect(customCall(ASSIGN, KEY, target)).toEqual({
+      url: "https://oai.example.eu/v1/chat/completions",
+      headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
+      body: {
+        model: "some-model",
+        messages: [
+          { role: "system", content: `${SYSTEM}\nThe JSON follows this JSON schema: ${JSON.stringify(SCHEMA)}` },
+          { role: "user", content: USER },
+        ],
+        temperature: 0,
+        max_tokens: 70 + THINKING_RESERVE,
+        response_format: { type: "json_object" },
+      },
+    });
+  });
+
+  it("reads the answer of such an address as OpenAI's shape", () => {
+    expect(readChatCompletion("custom", 200, chat({ content: '{"1":"A"}' }))).toMatchObject({ ok: true });
+    expect(readChatCompletion("custom", 403, null)).toEqual({ ok: false, why: "KEY_REFUSED" });
+  });
+});
+
 describe("the request to DeepSeek, measured only", () => {
   it("is this address, these two headers and this body, exactly: the schema in the system prompt", () => {
     expect(deepseekCall(ASSIGN, KEY, modelOf(DEEPSEEK))).toEqual({
@@ -281,6 +378,8 @@ describe("the key", () => {
       mistralCall(ASSIGN, KEY, modelOf(MISTRAL)),
       openaiCall(ASSIGN, KEY, modelOf(OPENAI)),
       deepseekCall(ASSIGN, KEY, modelOf(DEEPSEEK)),
+      ovhCall(ASSIGN, KEY, modelOf(OVH)),
+      customCall(ASSIGN, KEY, { url: "https://oai.example.eu/v1/chat/completions", model: "m" }),
     ]) {
       expect(call.headers.Authorization).toBe(`Bearer ${KEY}`);
       expect(call.url).not.toContain(KEY);

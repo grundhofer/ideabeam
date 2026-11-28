@@ -5,10 +5,10 @@
 // provider it belongs to (lib/key-run.ts). No request to the app's own server and no frame of a wall's socket ever
 // carries it (tests/own-key.spec.ts reads every one of them).
 import { create } from "zustand";
-import type { ProviderId } from "@ideabeam/arrange";
+import type { CustomTarget, ProviderId } from "@ideabeam/arrange";
 
-/** A key and the provider it is for. */
-export type OwnKey = { provider: ProviderId; key: string };
+/** A key and whom it is for: a provider of the list, or an address the moderation typed with its model there. */
+export type OwnKey = { provider: ProviderId; key: string } | ({ provider: "custom"; key: string } & CustomTarget);
 
 type Key = {
   /** The switch that is no part of the interface (lib/key-switch.ts): this tab also offers the providers whose
