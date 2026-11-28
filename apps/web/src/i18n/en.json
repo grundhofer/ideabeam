@@ -1020,7 +1020,7 @@
     "thinList": "Fewer than {{min}}\u00a0notes in: {{names}}.",
     "full_one": "The field is filled.",
     "full_other": "All {{count}}\u00a0fields are filled.",
-    "hidden": "Which fields are empty, the wall shows once the notes are revealed.",
+    "hidden": "The wall shows which fields are empty once the notes are revealed.",
     "arrange": "Sort into fields",
     "arrangeHint": "The AI puts the notes that lie in no field into the fields they fit. For that the notes go to the AI with the fields' titles and hints, as with grouping.",
     "count_one": "1\u00a0field",

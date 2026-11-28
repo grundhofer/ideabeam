@@ -973,8 +973,8 @@ function OnWall({ wallId }: { wallId: string }) {
   // ones by name, then the thin ones; while notes are hidden from this browser it cannot tell, and says so
   const untitledWord = t("group.untitled");
   const fieldViews = useMemo(
-    () => fieldsOf(state.template, { notes, groups }, untitledWord),
-    [state.template, notes, groups, untitledWord],
+    () => fieldsOf(state.template, { notes, groups }, untitledWord, lang),
+    [state.template, notes, groups, untitledWord, lang],
   );
   const fieldMarksOf = useMemo(() => (fieldViews.length === 0 ? undefined : fieldMarks(fieldViews)), [fieldViews]);
   const gaps = (() => {

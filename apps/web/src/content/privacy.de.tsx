@@ -181,9 +181,11 @@ export function PrivacyDe() {
           Sprache selbst wird nicht gespeichert. Wählt die Moderation eine <strong>Vorlage</strong> (beim Anlegen oder
           später unter „Mehr“), beginnt die Wand mit deren Feldern als solchen Gruppen, und die Wand speichert in einer
           Zeile, welche Vorlage sie hat, in welcher Sprache (der des Browsers der Moderation) und welche Gruppe für
-          welches Feld steht. Eine neue Vorlage überschreibt diese Zeile; leere Felder der alten Vorlage werden dabei
-          gelöscht. Welche Felder leer sind, rechnet jeder Browser aus dem, was er ohnehin hat; gespeichert wird es
-          nicht.
+          welches Feld steht. Eine neue Vorlage überschreibt diese Zeile; „Ohne Vorlage“ behält sie, vermerkt darin aber
+          keine Vorlage mehr. Leere Felder der alten Vorlage, die noch deren Titel tragen, werden dabei nur gelöscht,
+          solange alle Zettel für alle sichtbar sind. Umbenannte Felder, Felder mit Zetteln und, solange Zettel verdeckt
+          sind, alle Felder bleiben als Gruppen gespeichert. Dieselbe Vorlage noch einmal legt nur die gelöschten Felder
+          neu an. Welche Felder leer sind, rechnet jeder Browser aus dem, was er ohnehin hat; gespeichert wird es nicht.
         </li>
         <li>
           <strong>Stimmen:</strong> in einem Schritt, in dem gewählt wird, je Person ein Stimmzettel: welche Optionen

@@ -19,6 +19,7 @@ import {
   type NoteMove,
   type Proposal,
   type WallContent,
+  type TemplateLanguage,
   type WallTemplate,
 } from "@ideabeam/shared";
 import { boxOf } from "./surface/notes";
@@ -58,8 +59,14 @@ export type FieldView = {
 };
 
 /** The fields of the wall as this browser shows them, in the template's order; a field whose group is gone is none.
- *  `untitled`: the word for a group without a title. */
-export function fieldsOf(template: WallTemplate | null, content: WallContent, untitled: string): FieldView[] {
+ *  `untitled`: the word for a group without a title. The prompt is the catalogue's and stands in `lang`, the
+ *  language of this browser's words around it; the title is the group's, as the wall has it. */
+export function fieldsOf(
+  template: WallTemplate | null,
+  content: WallContent,
+  untitled: string,
+  lang: TemplateLanguage,
+): FieldView[] {
   if (template === null) return [];
   const byId = new Map(content.groups.map((group) => [group.id, group]));
   return fieldGaps(template, content.groups, content.notes).map((gap) => {
@@ -67,7 +74,7 @@ export function fieldsOf(template: WallTemplate | null, content: WallContent, un
     return {
       groupId: gap.groupId,
       title: title.trim() === "" ? untitled : title,
-      prompt: fieldPrompt(template, gap.key),
+      prompt: fieldPrompt({ id: template.id, language: lang }, gap.key),
       notes: gap.notes,
       fill: gap.fill,
     };

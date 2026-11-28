@@ -205,6 +205,41 @@ describe("the moderation's change of the template", () => {
     expect(none.groups.map((group) => group.title)).toEqual(["Hindernisse", "Was wir haben"]);
   });
 
+  it("makes only the deleted field anew for the same template, in its own language; the fields that stand stay", async () => {
+    const { wallId, adminToken } = await createWall({ ...FREE, template: { id: "ziel", language: "de" } });
+    const anna = await join(wallId, "Anna", { adminToken });
+    const [goal, obstacles] = anna.sync.groups;
+    const kept = await write(anna.socket, "Mehr Kundschaft");
+    expect(
+      await ask(anna.socket, {
+        type: "notes.move",
+        moves: [{ noteId: kept, x: (goal?.x ?? 0) + 16, y: (goal?.y ?? 0) + 56, groupId: goal?.id }],
+      }),
+    ).toBe("ack");
+    expect(await ask(anna.socket, { type: "group.delete", groupId: obstacles?.id })).toBe("ack");
+    // the moderation's browser speaks English now: the template stays German
+    const rows = await rowsWritten(wallId, async () => {
+      expect(await ask(anna.socket, { type: "admin.template.set", template: { id: "ziel", language: "en" } })).toBe(
+        "ack",
+      );
+    });
+    const told = (await anna.socket.waitFor((event) => event.type === "template.changed")) as TemplateChanged;
+    expect(told.removed).toEqual([]);
+    expect(told.groups.map((group) => group.title)).toEqual(["Hindernisse"]);
+    expect(told.template?.language).toBe("de");
+    expect(told.template?.fields.map((field) => field.groupId)).toEqual([
+      goal?.id,
+      told.groups[0]?.id,
+      anna.sync.groups[2]?.id,
+      anna.sync.groups[3]?.id,
+    ]);
+    // rows: the template's row and the one field made
+    expect(rows).toBe(1 + 1);
+    const again = await resync(anna.socket);
+    expect(again.groups).toHaveLength(4);
+    expect(again.template).toEqual(told.template);
+  });
+
   it("takes no old field away while the notes are hidden: which stays would tell who wrote where", async () => {
     const { wallId, adminToken } = await createWall({ template: { id: "retro", language: "de" } });
     const anna = await join(wallId, "Anna", { adminToken });

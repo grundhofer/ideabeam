@@ -187,11 +187,36 @@ describe("the moderation's change of the template", () => {
     expect(decision.removed).toEqual([]);
   });
 
-  it("changes nothing for the same template again, and makes it anew where a field was deleted", () => {
+  it("changes nothing for the same template again, in whatever language the moderation asks", () => {
     const same = base({ current: ZIEL.template, groups: ZIEL.groups, request: { id: "ziel", language: "de" } });
     expect(decideTemplateSet(same).kind).toBe("unchanged");
-    const deleted = decideTemplateSet({ ...same, groups: ZIEL.groups.slice(1) });
-    expect(deleted.kind).toBe("changed");
+    expect(decideTemplateSet({ ...same, request: { id: "ziel", language: "en" } }).kind).toBe("unchanged");
+  });
+
+  it("makes only the deleted field anew for the same template, and the fields that stand stay fields", () => {
+    // „Hindernisse“ was deleted, „Ziel“ holds notes and „Ressourcen“ was renamed: both stay fields as they are
+    const groups = ZIEL.groups
+      .filter((group) => group.id !== id("2"))
+      .map((group) => (group.id === id("3") ? { ...group, title: "Was wir haben" } : group));
+    const members = (groupId: string) => (groupId === id("1") ? 3 : 0);
+    const decision = decideTemplateSet(
+      base({ current: ZIEL.template, groups, members, request: { id: "ziel", language: "en" }, top: () => 900 }),
+    );
+    if (decision.kind !== "changed") throw new Error(decision.kind);
+    expect(decision.removed).toEqual([]);
+    expect(decision.made).toHaveLength(1);
+    // in the language the template was made in, with the id handed in for its place in the template
+    expect(decision.made[0]).toMatchObject({ id: id("6"), title: "Hindernisse", locked: true, y: 900 });
+    expect(decision.template).toEqual({
+      id: "ziel",
+      language: "de",
+      fields: [
+        { key: "goal", groupId: id("1") },
+        { key: "obstacles", groupId: id("6") },
+        { key: "resources", groupId: id("3") },
+        { key: "next", groupId: id("4") },
+      ],
+    });
   });
 
   it("takes the old fields away that are empty and still titled as the template titled them, where nothing is hidden", () => {
@@ -514,5 +539,13 @@ describe("the export of a wall with a template", () => {
       ].map(([letter, field]) => stored(letter ?? "", id(field ?? ""))),
     });
     expect(full).toContain("_All 4 fields are filled._");
+  });
+
+  it("gives the template's name, description and prompts in the export's language, the fields' titles as the wall has them", () => {
+    const text = wallMarkdown({ ...input, language: "en", notes: [] });
+    expect(text).toContain("**Template: Goal, obstacles, resources, next steps**");
+    expect(text).not.toContain("Vom Ziel zum ersten Schritt");
+    expect(text).toMatch(/## Ziel\n\n_Empty field\. What belongs here: [A-Z][^_]*\?_/u);
+    expect(text).not.toContain("Was wollen wir erreichen");
   });
 });

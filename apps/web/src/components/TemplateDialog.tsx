@@ -40,7 +40,7 @@ export function TemplateDialog({ open, lang, current, hidden, onSave, onClose }:
         open && <TemplateChoice id="app-template-wall" lang={lang} value={choice} onChange={setChoice} bare />
       }
       onClose={(value) => {
-        // the same template again makes the fields anew where some were deleted; with all of them there it changes nothing
+        // the same template again makes only the deleted fields anew; with all of them there it changes nothing
         if (value === "save") onSave(choice);
         onClose();
       }}

@@ -17,7 +17,8 @@ import { TEMPLATES, templateBoxes, type TemplateRequest, type WallTemplate } fro
 //    named. The fields of the template before that hold no note and still carry its title are taken away with it,
 //    but only where every note of the wall is seen by everybody: while notes are hidden, an empty field that stays
 //    and a field that goes would tell who wrote into which. A field that holds notes, or was renamed, stays as a
-//    group like any other.
+//    group like any other. The same template again keeps its fields as they stand, in the language they were made
+//    in, and makes only those whose group was deleted: a field that holds notes or was renamed stays a field.
 //  - **`admin.fields.apply`** („In Felder ordnen“): notes that lie in no locked group go into the template's fields.
 //    To the wall it is an arrangement without new groups (`arrange.applied`): one layout row however many notes, a
 //    row for each field whose frame grew, and the row of what the wall remembers of the run, so that
@@ -100,19 +101,13 @@ export function decideTemplateSet(input: TemplateSetInput): TemplateDecision {
   if (request !== null && input.ownFields) return { kind: "refused", code: "INVALID" };
   const byId = new Map(groups.map((group) => [group.id, group]));
   const standing = current?.fields.filter((field) => byId.has(field.groupId)) ?? [];
-  // the same template again, in the same language, with all its fields on the wall; or none, and none there
+  // none, and none there
   if (request === null && current === null) return { kind: "unchanged" };
-  if (
-    request !== null &&
-    current !== null &&
-    request.id === current.id &&
-    request.language === current.language &&
-    standing.length === current.fields.length
-  ) {
-    return { kind: "unchanged" };
-  }
   if (request !== null && input.ids.length < TEMPLATES[request.id].fields.length)
     return { kind: "refused", code: "INVALID" };
+  // the same template again: its fields stay as they stand, in the language they were made in (whatever language
+  // the moderation's browser speaks now); only the fields whose group is gone are made anew, below the wall
+  if (request !== null && current !== null && request.id === current.id) return sameTemplateAgain(input, current);
   // the old fields that go: empty, still titled as the template titled them, and only where nothing is hidden
   const removed =
     current === null || !input.seenByAll
@@ -134,6 +129,42 @@ export function decideTemplateSet(input: TemplateSetInput): TemplateDecision {
   if (groups.length - removed.length + (made?.groups.length ?? 0) > MAX_GROUPS)
     return { kind: "refused", code: "LIMIT" };
   return { kind: "changed", template: made?.template ?? null, made: made?.groups ?? [], removed };
+}
+
+/** `admin.template.set` with the wall's own template: nothing where all its fields stand; otherwise a group for each
+ *  field whose group is gone, in the template's order and language, while the fields that stand keep their groups. */
+function sameTemplateAgain(input: TemplateSetInput, current: WallTemplate): TemplateDecision {
+  const { groups } = input;
+  const present = new Set(groups.map((group) => group.id));
+  const keys = TEMPLATES[current.id].fields;
+  const kept = new Map(
+    current.fields.filter((field) => present.has(field.groupId)).map((field) => [field.key, field.groupId]),
+  );
+  const missing = keys.filter((key) => !kept.has(key));
+  if (missing.length === 0) return { kind: "unchanged" };
+  if (groups.length + missing.length > MAX_GROUPS) return { kind: "refused", code: "LIMIT" };
+  const boxes = templateBoxes(current.id, input.top(groups));
+  const firstOrd = Math.max(0, ...groups.map((group) => group.ord)) + 1;
+  const made = missing.map((key, at): Group => ({
+    id: input.ids[keys.indexOf(key)] ?? "",
+    title: fieldTitle(current, key),
+    titleSource: "person",
+    locked: true,
+    // packed in the template's grid from its first place on, as a template of so many fields would stand
+    ...(boxes[at] ?? { x: 0, y: 0, w: 832, h: 720 }),
+    ord: firstOrd + at,
+  }));
+  const madeIds = new Map(missing.map((key, at) => [key, made[at]?.id ?? ""]));
+  return {
+    kind: "changed",
+    template: {
+      id: current.id,
+      language: current.language,
+      fields: keys.map((key) => ({ key, groupId: kept.get(key) ?? madeIds.get(key) ?? "" })),
+    },
+    made,
+    removed: [],
+  };
 }
 
 /** How many numbers a change of the template takes (protocol.ts, `seq`): the rows it writes, the template's row, one

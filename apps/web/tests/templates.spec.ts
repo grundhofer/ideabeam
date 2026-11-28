@@ -269,6 +269,43 @@ test("while the notes are hidden, the gaps wait for the revealing, and a method 
   );
 });
 
+test("in English on a German template's wall: the catalogue's words in English, the fields as the wall has them, and the same template again changes nothing", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("sb-lang", "en"));
+  await templateWall(page, "ziel", "still-sammeln");
+  await expect(gaps(page)).toHaveText("The wall shows which fields are empty once the notes are revealed.");
+  await templateWall(page, "retro");
+  await expect(page.locator(".app-group[data-group] .app-group__title")).toHaveText([
+    "Gut",
+    "Schlecht",
+    "Idee",
+    "Danke",
+  ]);
+  await expect((await fieldOf(page, "Gut")).locator(".app-group__prompt")).toHaveText(
+    "What went well and should stay?",
+  );
+  await expect(frame(page, "Gut")).toHaveAttribute(
+    "aria-label",
+    /^Field “Gut”, .+\. Empty\. What belongs here: What went well and should stay\?$/u,
+  );
+  await expect(gaps(page)).toHaveText("4 of 4\u00a0fields empty: Gut, Schlecht, Idee, Danke.");
+  // „Apply“ with the wall's own template, from an English browser: no second set of fields, no English one
+  const { row } = await openMore(page);
+  await row("Template").click();
+  const dialog = page.locator("#app-dlg-template");
+  await expect(dialog.getByRole("radio", { name: "Retrospective: good, bad, idea, thanks" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".app-group[data-group] .app-group__title")).toHaveText([
+    "Gut",
+    "Schlecht",
+    "Idee",
+    "Danke",
+  ]);
+});
+
 test("the words of the templates load with `/neu` and the wall, never at the app's start; „None of these“ only with a run with the moderation's own key", () => {
   // as tests/worker.spec.ts reads the built files for the words of the methods
   const assets = new URL("../dist/client/assets/", import.meta.url).pathname;

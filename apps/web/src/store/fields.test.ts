@@ -147,7 +147,7 @@ type Fill = Extract<ClientCommand, { type: "admin.fields.apply" }>;
 
 test("the fields as the wall shows them: title, prompt and how full, in the template's order", () => {
   const content = { notes: [note(1, "x", { groupId: GOOD?.id ?? null })], groups: RETRO.groups };
-  const views = fieldsOf(RETRO.template, content, "Ohne Titel");
+  const views = fieldsOf(RETRO.template, content, "Ohne Titel", "de");
   expect(views.map((view) => [view.title, view.fill])).toEqual([
     ["Gut", "thin"],
     ["Schlecht", "empty"],
@@ -155,7 +155,11 @@ test("the fields as the wall shows them: title, prompt and how full, in the temp
     ["Danke", "empty"],
   ]);
   expect(views[1]?.prompt).toBe("Was lief nicht gut oder hat gestört?");
-  expect(fieldsOf(null, content, "Ohne Titel")).toEqual([]);
+  expect(fieldsOf(null, content, "Ohne Titel", "de")).toEqual([]);
+  // the prompt is the catalogue's and comes in this browser's language; the title is the wall's group's
+  const english = fieldsOf(RETRO.template, content, "Untitled", "en");
+  expect(english[1]?.title).toBe("Schlecht");
+  expect(english[1]?.prompt).toBe("What did not go well or got in the way?");
   const t = i18n.getFixedT("de");
   const marks = fieldMarks(views);
   expect(fillWord(t, marks.get(GOOD?.id ?? "")!)).toBe("Wenig");

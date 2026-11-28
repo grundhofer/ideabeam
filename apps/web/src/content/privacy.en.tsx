@@ -164,8 +164,11 @@ export function PrivacyEn() {
           the language itself is not stored. If the facilitator chooses a <strong>template</strong> (when creating the
           wall or later under “More”), the wall begins with its fields as such groups, and the wall stores in one row
           which template it has, in which language (that of the facilitator’s browser) and which group stands for which
-          field. A new template overwrites this row; empty fields of the old template are deleted then. Which fields are
-          empty, every browser works out from what it has anyway; it is not stored.
+          field. A new template overwrites this row; “No template” keeps it but records no template in it any more.
+          Empty fields of the old template that still carry its titles are deleted then only while every note is visible
+          to everybody. Renamed fields, fields with notes and, while notes are hidden, all fields stay stored as groups.
+          The same template again only creates the deleted fields anew. Every browser works out from what it has anyway
+          which fields are empty; it is not stored.
         </li>
         <li>
           <strong>Votes:</strong> in a step in which people vote, one ballot per person: which options (groups or notes)

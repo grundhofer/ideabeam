@@ -10,7 +10,8 @@ import { fieldGaps, THIN_BELOW, type WallTemplate } from "./template.js";
 // every group (a field is a group); what the template adds is a line with its name and description above the
 // fields, a line that names the fields still empty and thin, and, in an empty field, the line that it is empty and
 // what belongs there. While notes are hidden a person's file holds their own notes, and a field that looks empty
-// to them may not be: then no line about the gaps.
+// to them may not be: then no line about the gaps. The template's name, description and prompts are the catalogue's
+// words and stand in the export's language; the fields' titles are the groups' and stand as the wall has them.
 
 const WORDS = {
   de: {
@@ -43,7 +44,8 @@ export function templateLines(
   escape: (text: string) => string,
 ): string[] {
   const words = WORDS[language];
-  const texts = templateTexts(template.language, template.id);
+  // the template's name and description are the catalogue's words, not the wall's: in the export's language
+  const texts = templateTexts(language, template.id);
   const lines = [`**${words.template}: ${escape(texts.name)}** ${escape(texts.short)}`, ""];
   if (writing) return lines;
   const titles = new Map(groups.map((group) => [group.id, group.title]));
@@ -68,5 +70,5 @@ export function emptyFieldLine(
 ): string | null {
   const field = template?.fields.find((one) => one.groupId === groupId);
   if (template === null || template === undefined || field === undefined) return null;
-  return WORDS[language].empty(escape(fieldPrompt(template, field.key)));
+  return WORDS[language].empty(escape(fieldPrompt({ id: template.id, language }, field.key)));
 }

@@ -1085,7 +1085,8 @@ führende Sitzung nummeriert beim Zusammenführen).
   Wand sagt es im Stand: „5 von 7 Feldern leer: Problem, Lösung, … Weniger als 2 Zettel in: Kundschaft, Kosten.“, für
   die Moderation in der Schrift des Stands, für alle anderen als ruhige Zeile; solange einem Browser Zettel verdeckt
   sind: „Welche Felder leer sind, zeigt die Wand nach dem Aufdecken.“ Auf der Fläche steht am Kopf eines Felds „Leer“
-  oder „Wenig“ als Wort, in einem leeren Feld sein Hinweis; die Liste sagt dasselbe. Der Name des Felds für einen
+  oder „Wenig“ als Wort, in einem leeren Feld sein Hinweis (in der Sprache des Browsers, er ist Text der Vorlage);
+  die Liste sagt dasselbe. Der Name des Felds für einen
   Bildschirmleser enthält beides. Gerechnet wird im Browser aus dem, was er hat: keine Zeile.
 - **„In Felder ordnen“** (Taste unter der Zeile der Lücken, für die Moderation, wo „Ordnen“ angeboten wird und Zettel
   außerhalb der Felder liegen): `packages/arrange` fragt ohne Themen-Aufruf mit der Zuordnungsanfrage von „Ordnen“, die
@@ -1096,8 +1097,10 @@ führende Sitzung nummeriert beim Zusammenführen).
   „Verwerfen“ und „Rückgängig“ wie bei „Ordnen“; ein zu kleiner Feldrahmen wächst mit.
 - **Wechsel der Vorlage** unter „Mehr“ → „Vorlage“ (`admin.template.set`, `template.changed`): Die neuen Felder kommen
   unter alles; leere Felder der alten Vorlage, die noch ihren Titel tragen, verschwinden, aber nur, wenn alle alles
-  sehen (sonst verriete es, wer wohin geschrieben hat); „Ohne Vorlage“ nimmt sie weg.
-- **Export:** Name und Kurzbeschreibung der Vorlage, die Zeile der Lücken (nicht, solange Zettel verdeckt sind), je
+  sehen (sonst verriete es, wer wohin geschrieben hat); „Ohne Vorlage“ nimmt sie weg. Dieselbe Vorlage noch einmal
+  legt nur die gelöschten Felder neu an (in der Sprache der Vorlage, gleich welche Sprache der Browser spricht); die
+  stehenden Felder bleiben Felder, auch mit Zetteln oder umbenannt.
+- **Export:** Name und Kurzbeschreibung der Vorlage (wie die Hinweise in der Sprache des Exports), die Zeile der Lücken (nicht, solange Zettel verdeckt sind), je
   Feld die Zettel, ein leeres Feld als „Leeres Feld. Hierher gehört: …“.
 - **Kosten:** eine Wand mit Vorlage schreibt beim Anlegen 1 + Anzahl der Felder Zeilen mehr (4 Felder: 5, 7 Felder:
   8); ein Wechsel der Vorlage 1 + neue Felder + weggefallene Felder; „In Felder ordnen“ beim Anwenden die Layout-Zeile,
