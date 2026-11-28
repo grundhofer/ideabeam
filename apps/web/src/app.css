@@ -1412,3 +1412,158 @@
   letter-spacing: var(--sb-type-body-strong-tracking);
   overflow-wrap: anywhere;
 }
+
+/* The note categories (components/CategoryParts.tsx, PLAN.md 7.2, no. 38): always a sign and a word, in the grey of a
+   meta line; no colour tells a category apart (sebaro, core rules 4 and 20). The sign is an icon of sebaro's set at
+   16 px. */
+.app-category {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sb-space-1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  color: var(--sb-color-text-muted);
+  font: var(--sb-type-caption);
+  letter-spacing: var(--sb-type-caption-tracking);
+  white-space: nowrap;
+}
+.app-category > .sb-icon {
+  flex: none;
+}
+.app-category__word {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* on a note: in its near bottom corner, in the room between its text and its edge, out of the text's flow, as
+   „Deiner“ stands in the far one; so a note is as tall with a category as without (its height is reckoned from its
+   text alone). A long word ends in „…“ before it reaches „Deiner“ (no sebaro token: the room „Deiner“ takes, in
+   rem, so it grows with the text); a screen reader reads it whole */
+.app-note__category {
+  position: absolute;
+  inset-block-end: var(--sb-space-0);
+  inset-inline-start: var(--sb-space-3);
+  max-inline-size: calc(100% - 6rem);
+  line-height: var(--sb-space-4);
+}
+/* in the list: the category and „Deiner“ in the row's meta line, one after the other */
+.app-list__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sb-space-0) var(--sb-space-3);
+}
+/* the choice of a note's category under its text: the select with its label, the sign of the category chosen beside
+   it (a select's options show none) */
+.app-category-pick {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sb-space-2);
+  min-inline-size: 0;
+}
+.app-category-pick > .sb-field {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.app-category-pick__sign {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  block-size: var(--sb-size-target-touch);
+  color: var(--sb-color-text-muted);
+}
+/* on the surface the choice stands in the field of the note, under the text */
+.app-note__pick {
+  margin-block-start: var(--sb-space-3);
+}
+/* the filter: chips on a line of their own at the end of the wall's bar, each with its count in tabular figures */
+.app-category-filter {
+  flex: 1 1 100%;
+  justify-content: flex-end;
+}
+.app-category-filter__sign {
+  display: inline-flex;
+  color: var(--sb-color-text-muted);
+}
+.app-category-filter__count {
+  color: var(--sb-color-text-muted);
+}
+@media (max-width: 39.99rem) {
+  .app-category-filter {
+    justify-content: flex-start;
+  }
+}
+/* the categories as a form (CategoryEditor.tsx): the templates as text actions, then a row per category, its sign,
+   its word and the choice of its sign side by side, the key that removes it at the end; on a phone the word takes
+   its own line */
+.app-categories {
+  display: grid;
+  gap: var(--sb-space-3);
+  min-inline-size: 0;
+  margin: var(--sb-space-0);
+  padding: var(--sb-space-0);
+  border: 0;
+}
+.app-categories > legend {
+  padding: var(--sb-space-0);
+}
+/* „Kategorie hinzufügen“ at the start, under the rows */
+.app-categories > button {
+  justify-self: start;
+}
+.app-categories__help,
+.app-categories__empty {
+  margin: var(--sb-space-0);
+}
+.app-categories__templates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sb-space-0) var(--sb-space-4);
+}
+.app-categories__templates-label {
+  flex: 1 1 100%;
+  margin: var(--sb-space-0);
+  color: var(--sb-color-text-muted);
+  font: var(--sb-type-caption);
+  letter-spacing: var(--sb-type-caption-tracking);
+}
+.app-categories__rows {
+  display: grid;
+  gap: var(--sb-space-3);
+  margin: var(--sb-space-0);
+  padding: var(--sb-space-0);
+  list-style: none;
+}
+.app-categories__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--sb-space-2) var(--sb-space-3);
+  padding-block-end: var(--sb-space-3);
+  border-block-end: var(--sb-border-width-hairline) solid var(--sb-color-border);
+}
+.app-categories__row > .sb-field:nth-of-type(2) {
+  grid-column: 2;
+}
+.app-categories__sign {
+  display: inline-flex;
+  align-items: center;
+  block-size: var(--sb-size-target-touch);
+  color: var(--sb-color-text-muted);
+}
+.app-categories__remove {
+  grid-column: 3;
+  grid-row: 1;
+}
+@media (min-width: 40rem) {
+  .app-categories__row {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 14rem) auto;
+  }
+  .app-categories__row > .sb-field:nth-of-type(2) {
+    grid-column: 3;
+  }
+  .app-categories__remove {
+    grid-column: 4;
+  }
+}

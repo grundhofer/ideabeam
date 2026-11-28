@@ -16,6 +16,10 @@
 // What the list cannot show is where things lie. A note written here gets a free place outside every frame, a
 // group made here a frame beside everything, a note moved into a group a free place in its frame: the same
 // arithmetic the surface uses, without a view (lib/surface/groups.ts).
+//
+// A note's category (PLAN.md 7.2, no. 38) stands under its text as sign and word, beside „Deiner“; it is chosen under
+// the text when a note is written or changed. Under a filter („Nur zeigen“) the list holds the notes of one category;
+// a heading counts what it shows, and a new note gets the filter's category.
 import { memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -26,6 +30,8 @@ import {
   mayDeleteNote,
   mayEditNote,
   NOTE_TEXT_MAX,
+  inCategory,
+  type Category,
   type Note,
 } from "@ideabeam/shared";
 import { changing, looseFrame, looseSpot, movedToAnywhere } from "../lib/surface/groups";
@@ -34,15 +40,19 @@ import { Field } from "../sebaro/react/Field";
 import { Icon } from "../sebaro/react/Icon";
 import { MenuButton, type MenuEntry } from "../sebaro/react/Menu";
 import { DeleteGroupAsk, DeleteNoteAsk, MoveAsk, quoted, titleOf, toldOfMove } from "./Asks";
+import { CategoryMark, CategoryPick } from "./CategoryParts";
 import { HiddenNotes } from "./HiddenNotes";
 import type { WallProps } from "./Surface";
 
 // The count of characters shows once the text comes near the limit, as on the surface.
 const LENGTH_FROM = NOTE_TEXT_MAX - 50;
+const NO_CATEGORIES: readonly Category[] = [];
 
 /** What is being written in the list: a note's text or a group's title, of a new one (`id` null) or of one that
  *  exists. One at a time. */
-type Editing = { kind: "note"; id: string | null; text: string } | { kind: "group"; id: string | null; title: string };
+type Editing =
+  | { kind: "note"; id: string | null; text: string; category: string | null }
+  | { kind: "group"; id: string | null; title: string };
 /** What the list asks before it changes the wall. */
 type Asking =
   { about: "note"; id: string; text: string } | { about: "group"; id: string } | { about: "move"; id: string };
@@ -50,8 +60,12 @@ type Asking =
 type NoteEditorProps = {
   /** the text as it stands: empty for a new note */
   before: string;
-  /** the writing ends: the text to save, or null: it is left as it was */
-  onDone(text: string | null): void;
+  /** the category as it stands, or null: none */
+  category: string | null;
+  /** the wall's categories: with any, a choice of one stands under the text */
+  categories: readonly Category[];
+  /** the writing ends: the text and the category to save, or null: it is left as it was */
+  onDone(text: string | null, category: string | null): void;
 };
 
 /** Brings a field of the list into the window whole, with its label and its two actions: above the action zone,
@@ -64,9 +78,10 @@ function shown(form: HTMLFormElement | null) {
 
 /** A note's text as a field in the note's row: its label above it, „Abbrechen“ and „Sichern“ under it. Enter saves,
  *  Shift and Enter is a new line, Escape leaves, as on the surface. */
-function NoteEditor({ before, onDone }: NoteEditorProps) {
+function NoteEditor({ before, category: was, categories, onDone }: NoteEditorProps) {
   const { t } = useTranslation();
   const [text, setText] = useState(before);
+  const [category, setCategory] = useState(was);
   const field = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = field.current;
@@ -80,11 +95,11 @@ function NoteEditor({ before, onDone }: NoteEditorProps) {
     if (event.nativeEvent.isComposing) return;
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      onDone(text);
+      onDone(text, category);
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      onDone(null);
+      onDone(null, was);
     }
   };
 
@@ -93,7 +108,7 @@ function NoteEditor({ before, onDone }: NoteEditorProps) {
       className="app-list__editor"
       onSubmit={(event) => {
         event.preventDefault();
-        onDone(text);
+        onDone(text, category);
       }}
     >
       <Field
@@ -115,8 +130,18 @@ function NoteEditor({ before, onDone }: NoteEditorProps) {
           />
         )}
       </Field>
+      {/* the note's category: Tab from the text, the arrow keys choose, Enter saves, Escape leaves */}
+      {categories.length > 0 && (
+        <CategoryPick
+          id="app-list-category"
+          categories={categories}
+          value={category}
+          onChange={setCategory}
+          onKeyDown={(event) => onKeyDown(event)}
+        />
+      )}
       <div className="app-list__actions">
-        <button className="sb-text-action" type="button" onClick={() => onDone(null)}>
+        <button className="sb-text-action" type="button" onClick={() => onDone(null, was)}>
           {t("common.cancel")}
         </button>
         <button className="sb-secondary-action" type="submit">
@@ -199,7 +224,7 @@ const headingId = (groupId: string | null) => `app-list-h-${groupId ?? "none"}`;
 
 export const WallList = memo(function WallList({
   ref,
-  notes,
+  notes: allNotes,
   groups,
   hidden,
   you,
@@ -211,8 +236,17 @@ export const WallList = memo(function WallList({
   paused = false,
   areas = null,
   ownArea = null,
+  categories = NO_CATEGORIES,
+  filter = null,
 }: WallProps) {
   const { t } = useTranslation();
+  // The notes listed: under a filter those of its category alone. Where a note or a frame finds its place, every note
+  // of the wall counts (`allNotes`).
+  const notes = useMemo(
+    () => (filter === null ? allNotes : allNotes.filter((note) => inCategory(note, filter))),
+    [allNotes, filter],
+  );
+  const categoryById = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories]);
   const root = useRef<HTMLElement>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
@@ -261,7 +295,7 @@ export const WallList = memo(function WallList({
     if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus();
   };
 
-  const byId = useMemo(() => new Map(notes.map((note) => [note.id, note])), [notes]);
+  const byId = useMemo(() => new Map(allNotes.map((note) => [note.id, note])), [allNotes]);
 
   // the notes under their headings: by group, and those without one (a group that is gone counts as none)
   const { inGroup, loose } = useMemo(() => {
@@ -304,9 +338,15 @@ export const WallList = memo(function WallList({
   useImperativeHandle(ref, () => ({
     compose() {
       if (paused) return;
-      if (notes.length >= MAX_NOTES) return onRefuse({ code: "LIMIT", command: "note.create" });
+      if (allNotes.length >= MAX_NOTES) return onRefuse({ code: "LIMIT", command: "note.create" });
       opener.current = document.activeElement;
-      begin({ kind: "note", id: null, text: "" });
+      // under a filter a new note gets its category, so it stays in the list; else none
+      begin({
+        kind: "note",
+        id: null,
+        text: "",
+        category: filter !== null && categoryById.has(filter) ? filter : null,
+      });
     },
     group() {
       if (paused) return;
@@ -322,14 +362,15 @@ export const WallList = memo(function WallList({
   }));
 
   /** A note's text was written: a new note gets a free place outside every frame; one that exists gets its text. */
-  const saveNote = (id: string | null, written: string | null) => {
+  const saveNote = (id: string | null, written: string | null, category: string | null) => {
     setEditing(null);
     const text = written?.trim() ?? "";
     if (id !== null) {
       // back on the row the writing began in
       focusNext.current = rowMenu(id);
-      if (text !== "" && text !== byId.get(id)?.text)
-        send({ type: "note.update", opId: generateHexId(), noteId: id, text });
+      const before = byId.get(id);
+      if (text !== "" && (text !== before?.text || category !== (before?.category ?? null)))
+        send({ type: "note.update", opId: generateHexId(), noteId: id, text, category });
       return;
     }
     if (text === "") return backToOpener();
@@ -337,12 +378,20 @@ export const WallList = memo(function WallList({
     // in a step of teams: in the person's own team's area
     const spot =
       ownArea === null
-        ? looseSpot(sizeOf(text), notes, groups)
-        : freeSpot(sizeOf(text), notes.map(boxOf), ownArea, {
+        ? looseSpot(sizeOf(text), allNotes, groups)
+        : freeSpot(sizeOf(text), allNotes.map(boxOf), ownArea, {
             x: ownArea.x + 16 + sizeOf(text).w / 2,
             y: ownArea.y + 48 + sizeOf(text).h / 2,
           });
-    send({ type: "note.create", opId: generateHexId(), noteId, text, x: spot.x, y: spot.y });
+    send({
+      type: "note.create",
+      opId: generateHexId(),
+      noteId,
+      text,
+      x: spot.x,
+      y: spot.y,
+      ...(category === null ? {} : { category }),
+    });
     focusNext.current = rowMenu(noteId);
   };
 
@@ -364,7 +413,7 @@ export const WallList = memo(function WallList({
       opId: generateHexId(),
       groupId,
       title: written.trim(),
-      ...looseFrame(notes, groups),
+      ...looseFrame(allNotes, groups),
     });
     say(t("group.made"));
     focusNext.current = groupMenu(groupId);
@@ -376,7 +425,7 @@ export const WallList = memo(function WallList({
     const note = byId.get(id);
     const target = to === null ? null : groups.find((group) => group.id === to);
     if (note === undefined || target === undefined) return;
-    const { moves, frame } = movedToAnywhere([note], target, notes, groups);
+    const { moves, frame } = movedToAnywhere([note], target, allNotes, groups);
     const real = changing(moves, byId);
     if (real.length === 0) return;
     if (target !== null && frame !== null) {
@@ -393,14 +442,30 @@ export const WallList = memo(function WallList({
     if (editing?.kind === "note" && editing.id === note.id) {
       return (
         <li className="sb-list-row app-list__row" key={note.id} data-note={note.id}>
-          <NoteEditor before={editing.text} onDone={(text) => saveNote(note.id, text)} />
+          <NoteEditor
+            before={editing.text}
+            category={editing.category}
+            categories={categories}
+            onDone={(text, category) => saveNote(note.id, text, category)}
+          />
         </li>
       );
     }
 
     const entries: MenuEntry[] = [
       ...(mayEditNote(note)
-        ? [{ label: t("note.edit"), onPress: () => begin({ kind: "note", id: note.id, text: note.text }) }]
+        ? [
+            {
+              label: t("note.edit"),
+              onPress: () =>
+                begin({
+                  kind: "note",
+                  id: note.id,
+                  text: note.text,
+                  category: note.category !== undefined && categoryById.has(note.category) ? note.category : null,
+                }),
+            },
+          ]
         : []),
       ...(groups.length > 0
         ? [{ label: t("note.move"), onPress: () => setAsking({ about: "move", id: note.id }) }]
@@ -416,12 +481,19 @@ export const WallList = memo(function WallList({
         : []),
     ];
     const more = t("note.more", { text: quoted(note.text) });
+    const category = note.category === undefined ? undefined : categoryById.get(note.category);
     return (
       <li className="sb-list-row app-list__row" key={note.id} data-note={note.id}>
         <div className="sb-list-row__main">
           {/* the text with the breaks its writer made. Nobody sees who wrote it; one's own note says that it is */}
           <p className="sb-list-row__title app-list__text">{note.text}</p>
-          {note.mine && <p className="sb-list-row__meta app-list__own">{t("note.own")}</p>}
+          {/* its category, as sign and word, and „Deiner“ in the same meta line */}
+          {(category !== undefined || note.mine) && (
+            <p className="sb-list-row__meta app-list__meta">
+              {category !== undefined && <CategoryMark category={category} />}
+              {note.mine && <span className="app-list__own">{t("note.own")}</span>}
+            </p>
+          )}
         </div>
         {/* while the wall is paused (the moderation waits for a proposal or looks at one) a row has no menu: the
             list shows, and changes nothing */}
@@ -446,7 +518,7 @@ export const WallList = memo(function WallList({
   const namingNew = editing?.kind === "group" && editing.id === null;
   const askedNote = asking?.about === "move" ? byId.get(asking.id) : undefined;
   const askedGroup = asking?.about === "group" ? groups.find((group) => group.id === asking.id) : undefined;
-  const none = notes.length === 0 && groups.length === 0 && editing === null;
+  const none = allNotes.length === 0 && groups.length === 0 && editing === null;
 
   return (
     <section ref={root} className="app-list" aria-label={t("list.label")} tabIndex={-1}>
@@ -468,6 +540,9 @@ export const WallList = memo(function WallList({
       {groups.map((group, index) => {
         const title = titleOf(t, group);
         const rows = inGroup.get(group.id) ?? [];
+        // under a filter a group without a note of its category is left out: it would say it had none
+        if (filter !== null && rows.length === 0 && !(editing?.kind === "group" && editing.id === group.id))
+          return null;
         const more = t("group.more", { title });
         const heading = headingId(group.id);
         return (
@@ -560,7 +635,12 @@ export const WallList = memo(function WallList({
             {outside.map(noteRow)}
             {writingNew && (
               <li className="sb-list-row app-list__row">
-                <NoteEditor before="" onDone={(text) => saveNote(null, text)} />
+                <NoteEditor
+                  before=""
+                  category={editing.category}
+                  categories={categories}
+                  onDone={(text, category) => saveNote(null, text, category)}
+                />
               </li>
             )}
           </ul>

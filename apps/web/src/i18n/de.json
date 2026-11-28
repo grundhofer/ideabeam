@@ -989,5 +989,62 @@
       "addKey": "Ergebnis hinzufügen",
       "hint": "Ziel, Zielwert, Verantwortliche und Prüftermin stehen in der Datei so, wie ihr sie schreibt."
     }
+  },
+  "category": {
+    "label": "Kategorie",
+    "prefix": "Kategorie:",
+    "none": "Ohne Kategorie",
+    "legend": "Kategorien",
+    "filter": "Nur zeigen",
+    "all": "Alle",
+    "count": "{{word}}, {{count}}\u00a0Zettel",
+    "countAll": "Alle, {{count}}\u00a0Zettel",
+    "saidFilter": "Gezeigt: nur „{{word}}“, {{count}}\u00a0Zettel.",
+    "saidAll": "Gezeigt: alle Zettel.",
+    "open": "Kategorien",
+    "title": "Kategorien",
+    "text": "Bis zu {{max}} Kategorien, jede ein Wort mit Zeichen. Wer einen Zettel schreibt, gibt ihm eine davon oder keine.",
+    "save": "Übernehmen",
+    "saved": "Die Kategorien sind geändert.",
+    "newHelp": "Wer schreibt, gibt jedem Zettel eine davon oder keine. Später unter „Mehr“ änderbar.",
+    "empty": "Noch keine Kategorien. Wähle eine Vorlage oder füge eine hinzu.",
+    "word": "Wort {{n}}",
+    "sign": "Zeichen {{n}}",
+    "remove": "Kategorie {{n}} entfernen",
+    "add": "Kategorie hinzufügen",
+    "presets": "Vorlage übernehmen",
+    "preset": {
+      "ideas": "Idee · Problem · Frage",
+      "retro": "Gut · Schlecht · Idee",
+      "startStop": "Anfangen · Aufhören · Weitermachen"
+    },
+    "words": {
+      "idea": "Idee",
+      "problem": "Problem",
+      "question": "Frage",
+      "good": "Gut",
+      "bad": "Schlecht",
+      "start": "Anfangen",
+      "stop": "Aufhören",
+      "continue": "Weitermachen"
+    },
+    "twice": "„{{word}}“ steht zweimal. Jede Kategorie braucht ein eigenes Wort.",
+    "removeTitle": "Kategorien entfernen?",
+    "removeText_one": "1\u00a0Zettel trägt {{words}} und verliert die Kategorie. Sein Text bleibt.",
+    "removeText_other": "{{count}}\u00a0Zettel tragen {{words}} und verlieren die Kategorie. Ihr Text bleibt.",
+    "removeHidden": "Verdeckte Zettel der anderen, die sie tragen, verlieren sie auch.",
+    "removeConfirm": "Entfernen",
+    "signs": {
+      "flash": "Blitz",
+      "help": "Fragezeichen",
+      "warning": "Warndreieck",
+      "thumbs-up": "Daumen hoch",
+      "star": "Stern",
+      "heart": "Herz",
+      "target": "Zielscheibe",
+      "flask": "Kolben",
+      "quote": "Anführungszeichen",
+      "pin": "Stecknadel"
+    }
   }
 }

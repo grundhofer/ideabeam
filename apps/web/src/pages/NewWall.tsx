@@ -7,7 +7,9 @@
 // the focus there. While the wall is made the action shows its own progress; a failure stands as a sentence right
 // before it and the field keeps its value: also when the day's walls are taken, where the sentence names the time
 // it goes on. Leaving with a question typed asks first. A method that estimates („Schätzen – Diskutieren – Schätzen“,
-// stage M3) asks for the unit of its number under the choice, as an optional field: „Tage“, „€“, „%“.
+// stage M3) asks for the unit of its number under the choice, as an optional field: „Tage“, „€“, „%“. Last, and
+// optional, the wall's note categories (components/CategoryEditor.tsx, PLAN.md 7.2, no. 38): none unless the
+// moderation adds some or takes a template.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useBlocker, useNavigate } from "react-router";
@@ -19,9 +21,11 @@ import {
   newItem,
   type AgendaItem,
 } from "../components/AgendaBuilder";
+import { CategoryEditor } from "../components/CategoryEditor";
 import { View } from "../components/View";
 import { useLang } from "../i18n";
 import { createWall, type Made } from "../lib/api";
+import { categoryFaults, tidyCategories, type CategoryDraft, type CategoryFault } from "../lib/categories";
 import { clock } from "../lib/format";
 import { checkText, QUESTION_MAX, tidy, type TextFault } from "../lib/input";
 import { Dialog } from "../sebaro/react/Dialog";
@@ -54,6 +58,9 @@ export default function NewWall() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Exclude<Made, { ok: true }> | null>(null);
   const [asking, setAsking] = useState(false);
+  // the wall's note categories: none unless some are added
+  const [categories, setCategories] = useState<CategoryDraft[]>([]);
+  const [categoryFault, setCategoryFault] = useState<Record<string, CategoryFault>>({});
   const done = useRef(false);
 
   const dirty = question.trim() !== "";
@@ -103,6 +110,13 @@ export default function NewWall() {
       document.getElementById(`app-agenda-${part}-${key}`)?.focus();
       return;
     }
+    const wrong = categoryFaults(categories);
+    setCategoryFault(wrong ?? {});
+    if (wrong !== null) {
+      const first = categories.findIndex((draft) => wrong[draft.id] !== undefined);
+      document.getElementById(`app-categories-new-word-${first + 1}`)?.focus();
+      return;
+    }
     setBusy(true);
     setFailure(null);
     const request: AgendaItemRequest[] = items.map((item) => ({
@@ -112,7 +126,7 @@ export default function NewWall() {
       ...(CATALOGUE[item.methodId].fields === undefined ? {} : { language: lang }),
       ...(!single && tidy(item.prompt) !== "" ? { prompt: tidy(item.prompt) } : {}),
     }));
-    const made = await createWall(tidy(question), request);
+    const made = await createWall(tidy(question), request, undefined, undefined, tidyCategories(categories));
     setBusy(false);
     if (!made.ok) {
       setFailure(made);
@@ -196,6 +210,18 @@ export default function NewWall() {
                 setActive(nextActive);
               }}
               afterChoice={estimates && unitField}
+            />
+          </div>
+          <div className="sb-form-grid__wide">
+            <CategoryEditor
+              id="app-categories-new"
+              drafts={categories}
+              faults={categoryFault}
+              help={t("category.newHelp")}
+              onChange={(next) => {
+                setCategories(next);
+                setCategoryFault({});
+              }}
             />
           </div>
           <div className="sb-form-grid__actions">

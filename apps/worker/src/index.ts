@@ -97,8 +97,15 @@ app.post("/api/walls", smallBody, createLimit(), async (c) => {
   }
   const { wallId, stub } = newWall(c.env);
   const adminToken = generateSecret();
-  const { question, hidden, agenda } = parsed.data;
-  await stub.initialize({ wallId, question, adminToken, hidden, ...(agenda === undefined ? {} : { agenda }) });
+  const { question, hidden, agenda, categories } = parsed.data;
+  await stub.initialize({
+    wallId,
+    question,
+    adminToken,
+    hidden,
+    ...(agenda === undefined ? {} : { agenda }),
+    ...(categories === undefined ? {} : { categories }),
+  });
   return c.json({ wallId, adminToken } satisfies CreateWallResponse);
 });
 

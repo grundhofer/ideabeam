@@ -8,6 +8,7 @@ import {
   MAX_AGENDA_ITEMS,
   resolvedAgendaSchema,
 } from "./domain/agenda.js";
+import { categoriesSchema } from "./domain/categories.js";
 import { MAX_STEPS } from "./domain/method.js";
 import { teamViewSchema } from "./domain/teams.js";
 import { turnViewSchema } from "./domain/turns.js";
@@ -44,12 +45,14 @@ z.config({ jitless: true });
 // the vote's round and its result), roles of teams (in the agenda), and the record of a decision and of a measurable
 // result in `note.action` (`why`, `open`, `target`, `goal`). Stage M7 brought the agenda of several methods: each
 // item's prompt in the agenda, and the moderation's change of the items not reached yet (`admin.agenda.set`,
-// `agenda.changed`).
+// `agenda.changed`). The note categories (domain/categories.ts) brought the wall's categories in `sync` and
+// `categories.changed`, the moderation's `admin.categories.set`, and a note's `category` in its frames and in
+// `note.create` and `note.update`.
 
 // The version of these frames. A deploy disconnects every socket, and a tab that reconnects still runs the old
 // script: the worker names its version in every `sync`, and a browser that reads another one asks for a reload
 // instead of guessing. Raised with every change a running tab cannot read (PLAN.md 3.4).
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 
 // The admin's capability, minted with the wall and kept in the creating browser: 128 bits of hex. Anything else
 // cannot be one and is refused before it is compared.
@@ -175,6 +178,8 @@ export const noteSchema = z.object({
   step: z.optional(z.int().check(z.minimum(1))),
   /** An action the moderation agreed on (stage M5): who does it and by when. Left out: none agreed. */
   action: z.optional(noteActionSchema),
+  /** The category its writer gave it, one of the wall's (domain/categories.ts). Left out: none. */
+  category: z.optional(hexIdSchema),
 });
 export type Note = z.infer<typeof noteSchema>;
 
@@ -351,10 +356,12 @@ export type WallInfo = z.infer<typeof wallInfoSchema>;
 // `agenda`: the method the wall runs (domain/agenda.ts). Left out, `hidden` says it, as it did before there were
 // methods: hidden writing (left out, too) is „Still sammeln, bündeln, verdeckt wählen“, a wall that shows every note
 // at once („hidden: false“) is „Freie Wand“. With an agenda, `hidden` is not read.
+// `categories`: the wall's note categories from its start (domain/categories.ts); left out, none.
 export const createWallRequestSchema = z.object({
   question: questionSchema,
   hidden: z._default(z.boolean(), true),
   agenda: z.optional(agendaRequestSchema),
+  categories: z.optional(categoriesSchema),
 });
 export const createWallResponseSchema = z.object({ wallId: wallIdSchema, adminToken: adminTokenSchema });
 export type CreateWallResponse = z.infer<typeof createWallResponseSchema>;
@@ -384,7 +391,8 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
   // their text, and the moderation can still delete them.
   z.object({ type: z.literal("me.erase"), opId: hexIdSchema }),
 
-  // A note, at the place the browser chose for it. Whoever sends it is its author.
+  // A note, at the place the browser chose for it, and with one of the wall's categories or none. Whoever sends it is
+  // its author.
   z.object({
     type: z.literal("note.create"),
     opId: hexIdSchema,
@@ -392,9 +400,17 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
     text: noteTextSchema,
     x: coordSchema,
     y: coordSchema,
+    category: z.optional(hexIdSchema),
   }),
-  // A note's text: its author's alone.
-  z.object({ type: z.literal("note.update"), opId: hexIdSchema, noteId: hexIdSchema, text: noteTextSchema }),
+  // A note's text and its category: its author's alone. `category` left out: the note keeps the one it has; null:
+  // none any more.
+  z.object({
+    type: z.literal("note.update"),
+    opId: hexIdSchema,
+    noteId: hexIdSchema,
+    text: noteTextSchema,
+    category: z.optional(z.nullable(hexIdSchema)),
+  }),
   // Its author's, or an admin's.
   z.object({ type: z.literal("note.delete"), opId: hexIdSchema, noteId: hexIdSchema }),
   // One movement, one frame (PLAN.md 3.4): sent when a drag ends, never while it lasts, and for a whole selection
@@ -462,6 +478,9 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
     opId: hexIdSchema,
     items: z.array(agendaItemRequestSchema).check(z.minLength(1), z.maxLength(MAX_AGENDA_ITEMS)),
   }),
+  // The moderation's, in any step: the wall's note categories, the whole list (domain/categories.ts). Absolute: sent a
+  // second time it finds them so. A category left out is taken away, and the notes that carried it carry none.
+  z.object({ type: z.literal("admin.categories.set"), opId: hexIdSchema, categories: categoriesSchema }),
   // The moderation's controls of the writing's clock. Each names the revision of the clock it was made for
   // (`rev`): one that arrives a second time, or after somebody else's control, is refused (`STALE`) and does not
   // act again. `start` sets the time and lets it run, also over a clock that runs already.
@@ -568,6 +587,9 @@ export type StepCommand = Extract<ClientCommand, { type: "admin.step.go" }>;
 /** The moderation's change of the agenda (stage M7). */
 export type AgendaCommand = Extract<ClientCommand, { type: "admin.agenda.set" }>;
 
+/** The moderation's change of the wall's note categories. */
+export type CategoriesCommand = Extract<ClientCommand, { type: "admin.categories.set" }>;
+
 /** The moderation's „Nächster Zettel“. */
 export type TurnCommand = Extract<ClientCommand, { type: "admin.turn.next" }>;
 
@@ -664,6 +686,8 @@ export const serverEventSchema = z.discriminatedUnion("type", [
     notes: z.array(noteSchema),
     /** In the order they were made. */
     groups: z.array(groupSchema),
+    /** The wall's note categories, in the moderation's order (domain/categories.ts). */
+    categories: categoriesSchema,
     /** The run that arranged the wall last, while it can be taken back (`admin.arrange.undo`): the `opId` of its
      *  `admin.arrange.apply`. null: there is nothing to take back. */
     arrangeRun: z.nullable(hexIdSchema),
@@ -713,12 +737,14 @@ export const serverEventSchema = z.discriminatedUnion("type", [
   // What a command changed, told to everyone on the wall who may read it, its sender included and before the
   // `ack`. While the notes are hidden that is the writer alone; everyone else gets `wall.occupancy`.
   z.object({ type: z.literal("note.created"), seq: z.int(), note: noteSchema }),
+  // the note's text and its category after the change (left out: none)
   z.object({
     type: z.literal("note.updated"),
     seq: z.int(),
     noteId: hexIdSchema,
     text: noteTextSchema,
     updatedAt: z.int(),
+    category: z.optional(hexIdSchema),
   }),
   z.object({ type: z.literal("note.deleted"), seq: z.int(), noteId: hexIdSchema }),
   // An action agreed on, or no longer (stage M5).
@@ -827,6 +853,9 @@ export const serverEventSchema = z.discriminatedUnion("type", [
     agenda: resolvedAgendaSchema,
     manual: z.array(z.int().check(z.minimum(0))),
   }),
+  // The moderation changed the wall's note categories: the whole list as it stands now. A note that carried a
+  // category taken away carries none from now on; no second frame says so.
+  z.object({ type: z.literal("categories.changed"), seq: z.int(), categories: categoriesSchema }),
   // To every socket of the person who voted, before the `ack`: the ballot as stored, and how many have voted now.
   z.object({
     type: z.literal("ballot.stored"),

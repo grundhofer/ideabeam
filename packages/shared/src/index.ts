@@ -7,6 +7,7 @@ export * from "./session-key.js";
 export * from "./domain/agenda.js";
 export * from "./domain/arrange.js";
 export * from "./domain/budget.js";
+export * from "./domain/categories.js";
 export * from "./domain/clock.js";
 export * from "./domain/export.js";
 export * from "./domain/flow.js";

@@ -162,7 +162,7 @@ dafür nicht nötig ist, wartet.
 | Rechen-Helfer | Ein anderes Gerät im Raum rechnet für die Moderation. Nur noch für die Reserve im Browser von Belang |
 | Sprachzettel | whisper-base 77 MB, deutsche Wortfehlerrate laut Whisper-Paper 18 bis 25 %. Erst Prototyp |
 | Foto echter Post-its | Handschrift ist bei telefontauglichen Modellgrößen unzuverlässig. Erst Prototyp. Das Foto darf das Gerät nie verlassen |
-| Zettel-Farben | Entschieden: v0.1 ohne. Später höchstens eine Kategorie als Zeichen und Wort, passend zu sebaro |
+| Zettel-Farben | Entschieden: v0.1 ohne. Später höchstens eine Kategorie als Zeichen und Wort, passend zu sebaro. **Gebaut am 28.11.2026 als „Zettel-Kategorien“** (7.2, Nr. 38; Abschnitt 6, „Zettel-Kategorien“): Zeichen und Wort, keine Farbe |
 
 ### 2.4 Bewusst nicht
 
@@ -254,8 +254,9 @@ selbst aus dem WallRoom. Sonst wäre die Route eine offene Gratis-KI für jeden,
 meta          key, value          Name, Frage, Phase, verdeckt ja/nein, Sprache, Löschfrist,
                                   Schema-Version, laufende Nummer (seq)
 participants  id, name, role, session_key, online, demoted, joined_at, last_seen
-notes         id, author_id, text, x0, y0, created_at, updated_at
+notes         id, author_id, text, x0, y0, created_at, updated_at, (step, action: Methoden M5), category
 groups        id, title, title_source ('ki' | 'person'), locked, x, y, w, h, ord
+meta 'categories'                 { seq, categories: [{ id, word, sign }] } (7.2, Nr. 38): eine Zeile
 layout        k, v                'pos' = JSON { zettelId: [x, y, gruppeId] }
                                   'pos.prev' = Stand vor dem letzten Ordnen (für „Rückgängig“)
 votes, actions                    erst v0.2
@@ -421,7 +422,8 @@ Rahmen ohne Füllung, verdeckte Karte mit Zeichen und Wort, keine Farbe je Perso
 
 **Entschiedene sebaro-Abweichung:** Die Ordnen-Bewegung darf bis 600 ms dauern, gestaffelt, bei reduzierter
 Bewegung als Sprung. Kernregel 23 erlaubt 200 ms. Die Ausnahme kommt nach dem Muster `design-exception.md` in die
-Produktdoku. Zettel-Farben gibt es in v0.1 nicht, dort gilt die Regel.
+Produktdoku. Zettel-Farben gibt es in v0.1 nicht, dort gilt die Regel. Seit dem 28.11.2026 gibt es Zettel-Kategorien
+als Zeichen und Wort, ohne Farbe (7.2, Nr. 38).
 
 ### 3.8 Lizenz
 
@@ -1062,6 +1064,39 @@ Nicht geprüft: alles bei Cloudflare. Ob die eigene Domain anhängt, ob die Vors
 (gleicher Worker-Name, also dieselben Durable Objects), ob www umleitet. Die Deploy-Skripte liefen nur bis zu ihren
 Ablehnungen, nie bis `wrangler deploy`. Mehr in `apps/web/CHECKS.md`.
 
+### Zettel-Kategorien (28.11.2026)
+
+Auf dein Wort vom 28.11.2026 (7.2, Nr. 38), auf dem Zweig `zettel-kategorien`, nicht gepusht, nicht deployt.
+
+- **Was es tut.** Die Moderation gibt einer Wand bis zu 6 Kategorien, jede ein Wort und ein Zeichen aus einer festen
+  Auswahl von zehn Icons des sebaro-Satzes (Blitz, Fragezeichen, Warndreieck, Daumen hoch, Stern, Herz, Zielscheibe,
+  Kolben, Anführungszeichen, Stecknadel). Auf `/neu` freiwillig, später unter „Mehr“ → „Kategorien“, in jedem
+  Schritt. Drei Vorlagen: „Idee · Problem · Frage“, „Gut · Schlecht · Idee“, „Anfangen · Aufhören · Weitermachen“,
+  in der Sprache des Browsers, danach Text der Wand. Jeder Zettel trägt eine oder keine: gewählt im Feld des Zettels
+  (Fläche und Liste) über eine Auswahl unter dem Text, mit Tab erreichbar. Der Zettel zeigt Zeichen und Wort in der
+  Ecke gegenüber „Deiner“; ein Vorleseprogramm liest „Kategorie: Idee“. Ein Filter („Nur zeigen“) über der Wand
+  zeigt nur die Zettel einer Kategorie, jede Taste mit ihrer Anzahl; ein neuer Zettel unter dem Filter bekommt
+  dessen Kategorie.
+- **Umbenennen und Wegnehmen.** Ein umbenannter Zettel behält die Kategorie (sie hat eine Kennung). Eine
+  weggenommene ist unbekannt; ihre Zettel tragen keine mehr. Der Dialog fragt vorher und nennt, wie viele Zettel sie
+  tragen (die dieser Browser sieht; beim verdeckten Schreiben sagt er, dass verdeckte Zettel der anderen sie auch
+  verlieren).
+- **Verdecktes Schreiben.** Die Kategorie gehört zum Zettel und läuft durch denselben Filter je Empfänger: Wer den
+  Zettel nicht sieht, erfährt auch die Kategorie nicht, in keinem Rahmen und keinem Export. Die Zählung im Filter
+  zählt nur die Zettel, die der Browser hält.
+- **Protokoll 13:** `admin.categories.set` (die ganze Liste), `categories.changed`, `categories` im `sync`,
+  `category` an Zettel, `note.create`, `note.update` (weggelassen: bleibt; null: keine) und `note.updated`.
+- **Zeilen.** Ein Zettel mit Kategorie ist seine eine Zeile wie ohne; eine Änderung der Kategorie ist das
+  `note.update` des Zettels, eine Zeile. Die Kategorien der Wand: eine Zeile je Änderung. Wegnehmen schreibt keine
+  Zeile eines Zettels. Eine Wand eines älteren Builds (Schema 5) bekommt die Spalte `category` mit ihren ersten
+  Kategorien, in derselben Transaktion: einmal zwei Zeilen statt einer. Neue Wände haben Schema 6.
+- **Export:** eine Zeile mit den Kategorien der Wand unter der Methode, und bei jedem Zettel `**Idee:**` vor dem
+  Text. **„Ordnen“** bekommt keine Kategorie; die Prompts sind unverändert.
+- **Geprüft:** Regeln, Worker in workerd (Protokoll, Filter verdeckter Zettel, Zeilen, alte Wand), App-Einheiten,
+  Ende-zu-Ende (Vorlage auf `/neu`, Schreiben und Ändern nur per Tastatur, Filter auf Fläche und Liste, der Dialog
+  mit Umbenennen und Rückfrage, Export, verdecktes Schreiben aus den Frames gelesen) und sechs neue Sichten in
+  `tests/screens.spec.ts`. Nicht geprüft: ein Screenreader von Hand, Safari und Firefox, ein Telefon in der Hand.
+
 ---
 
 ## 7 Risiken und offene Fragen
@@ -1127,6 +1162,7 @@ Ablehnungen, nie bis `wrangler deploy`. Mehr in `apps/web/CHECKS.md`.
 | 33 | **Öffentliches Repository** (26.11.), Umsetzung von Nr. 28 | – | Das private Repository öffentlich zu schalten, hätte die alte Historie nicht entfernt: Die Pull Requests von Dependabot halten alte Commits auf GitHub fest. Deshalb wird es zu `ideabeam-archiv` (privat), und `grundhofer/ideabeam` entsteht neu, öffentlich, mit einem Commit; Autor ist die Noreply-Adresse von GitHub |
 | 34 | **DeepSeek anbieten** (28.11.). DeepSeek V4.1 Flash ordnet mit ARI 0,79 bis 0,92 (docs/messung-4b-deepseek.md). DeepSeeks eigene API verbietet einen Schlüssel im Browser und speichert in China | Weglassen; das Modell bei OVHcloud (EU) fest anbieten; eine eigene Adresse eintragbar machen | DeepSeek direkt: weglassen. OVHcloud als fester Anbieter (nicht gemessen, bis ein Lauf mit einem OVH-Schlüssel vorliegt). „Eigene Adresse“: jede Moderation darf eine https-Adresse im Format von OpenAI mit Modell eintragen; dafür erlaubt die Content-Security-Policy jede https-Adresse (docs/sebaro-luecken.md, A4) |
 | 35 | **Messen vor dem Anbieten** (28.11.) | – | „wir messen jetzt nicht mehr. bau bitte einfach weiter!“ Alle Anbieter der Liste stehen jeder Moderation offen, ohne Messung; der Schalter `#eigener-schluessel` und der Satz „noch nicht gemessen“ entfallen. Ersetzt Nr. 20 |
+| 38 | **Zettel-Kategorien** (28.11.), eines von drei Vorhaben aus 2.3; Nr. 6 sagte „Später höchstens eine Kategorie als Zeichen und Wort, passend zu sebaro“ | – | „mach 1-3 sofort in voller ausbaustufe“. Gebaut (Abschnitt 6, „Zettel-Kategorien“): bis zu 6 Kategorien je Wand, jede ein Wort (bis 24 Zeichen) und ein Zeichen aus sebaros Icon-Satz, ohne Farbe; gesetzt auf `/neu` oder unter „Mehr“ → „Kategorien“, mit drei Vorlagen; jeder Zettel trägt eine oder keine, gewählt beim Schreiben und Ändern; Filter mit Anzahl je Kategorie; Export nennt sie; „Ordnen“ bekommt sie nicht. Selbst entschieden: keine Farbe neben dem Zeichen (Kernregeln 4 und 20), nur die schreibende Person setzt die Kategorie ihres Zettels, auch auf Wänden mit Methode (PLAN-METHODEN.md 7) |
 
 ### 7.3 Noch offen
 

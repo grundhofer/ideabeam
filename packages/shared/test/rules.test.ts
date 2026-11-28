@@ -582,6 +582,7 @@ describe("what the rules ask about the wall", () => {
       groups: () => (asked.push("groups"), inner.groups()),
       members: (groupId) => (asked.push("members"), inner.members(groupId)),
       arranged: () => (asked.push("arranged"), inner.arranged()),
+      categories: () => (asked.push("categories"), inner.categories()),
     };
     return { reader, asked };
   }

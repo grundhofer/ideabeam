@@ -58,6 +58,7 @@ import {
   visit,
   writeNote,
 } from "./app";
+import { enterCategories } from "./categories-app";
 import { checkScreens, type Screen } from "./sebaro-checks";
 
 // overlays fade in (200 ms, also under reduced motion): check them once every animation has ended
@@ -1866,3 +1867,93 @@ const qrScreen: Screen = {
 };
 checkScreens([qrScreen], { only: "narrow", viewCheck: "src/sebaro/checks/sb-colour-count.js" });
 checkScreens([qrScreen], { only: "wide" });
+
+// The note categories (PLAN.md 7.2, no. 38): `/neu` with a template taken, the wall whose notes carry categories as
+// its surface and as its list with a filter chosen, a note being written with its category, and „Mehr“ →
+// „Kategorien“ with the question before one is taken away that notes carry. Each in light at 390 px and in dark at
+// 1440 px; the form, the surface and the dialog also at 200 %.
+const categoryScreens: Screen[] = [
+  {
+    name: "neu-kategorien",
+    largeText: true,
+    path: "/neu",
+    heading: "Neue Wand",
+    view: view("neu"),
+    overlay: null,
+    prepare: then(
+      (page) => page.fill("#app-f-question", QUESTION),
+      press("Idee · Problem · Frage"),
+      (page) => expect(page.getByLabel("Wort 3")).toHaveValue("Frage"),
+    ),
+  },
+  {
+    name: "wand-kategorien",
+    largeText: true,
+    path: "/",
+    heading: QUESTION,
+    view: '[data-sb-view="wand"][data-sb-view-type="tool"]',
+    overlay: null,
+    prepare: then(
+      (page) => enterCategories(page),
+      (page) => expect(page.locator(".app-note .app-category")).toHaveCount(4),
+      (page) => expect(page.getByRole("group", { name: "Nur zeigen" }).getByRole("button")).toHaveCount(4),
+    ),
+  },
+  {
+    // the list with the filter on „Idee“: its two notes, each with its sign and word
+    name: "wand-kategorien-liste",
+    path: "/",
+    heading: QUESTION,
+    view: '[data-sb-view="wand"][data-sb-view-type="list"]',
+    overlay: null,
+    prepare: then(
+      (page) => enterCategories(page, { view: "list" }),
+      (page) => page.getByRole("button", { name: "Idee, 2\u00a0Zettel" }).click(),
+      (page) => expect(page.locator(".app-list__row")).toHaveCount(2),
+    ),
+  },
+  {
+    // a new note being written on the surface: the choice of its category under its text. On an empty wall: the view
+    // goes to life size for the field, and the surface cuts the notes beside it, which the check of cut text cannot
+    // tell from a fault
+    name: "wand-kategorien-schreiben",
+    path: "/",
+    heading: QUESTION,
+    view: '[data-sb-view="wand"][data-sb-view-type="tool"]',
+    overlay: null,
+    prepare: then(
+      (page) => enterCategories(page, { notes: [] }),
+      press("Neuer Zettel"),
+      (page) => page.getByRole("textbox", { name: "Text des Zettels" }).fill("Ein Bot für die Ticketvergabe"),
+      (page) => page.getByRole("combobox", { name: "Kategorie" }).selectOption({ label: "Idee" }),
+    ),
+  },
+  {
+    name: "wand-kategorien-dialog",
+    largeText: true,
+    path: "/",
+    heading: QUESTION,
+    overlay: "app-dlg-categories",
+    prepare: then(
+      (page) => enterCategories(page),
+      press("Mehr"),
+      item("Kategorien"),
+      (page) => expect(page.locator("#app-dlg-categories").getByRole("textbox")).toHaveCount(3),
+    ),
+  },
+  {
+    name: "wand-kategorien-entfernen",
+    path: "/",
+    heading: QUESTION,
+    overlay: "app-dlg-categories",
+    prepare: then(
+      (page) => enterCategories(page),
+      press("Mehr"),
+      item("Kategorien"),
+      (page) => page.getByRole("button", { name: "Kategorie 2 entfernen" }).click(),
+      (page) => page.locator("#app-dlg-categories").getByRole("button", { name: "Übernehmen" }).click(),
+      (page) => expect(page.locator("#app-dlg-categories")).toContainText("Kategorien entfernen?"),
+    ),
+  },
+];
+checkScreens(categoryScreens, { viewCheck: "src/sebaro/checks/sb-colour-count.js" });

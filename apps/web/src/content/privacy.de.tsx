@@ -11,7 +11,7 @@
 // browser, section 3.6), state d3cc22a, read again end to end against the code on 2026-11-25. Stage M1 of the methods
 // (PLAN-METHODEN.md): the wall's method with its steps and the step it stands in, section 3.1; stage M2: the hidden
 // vote, its ballots per person and its result, sections 3.1 and 3.3; stage M3: estimates as ballots with a number,
-// the unit of a method that estimates, the summary of a round, sections 3.1 and 3.3. Arranging in the
+// the unit of a method that estimates, the summary of a round, sections 3.1 and 3.3; the note categories (PLAN.md 7.2, no. 38): the wall's and a note's, section 3.1, and that none goes to an AI, sections 3.4 and 3.5. Arranging in the
 // browser (4c) is not built: section 3.4 names it as a plan. Who is responsible for a run with a key of one's own
 // (section 3.5, „Wer verantwortlich ist“, and section 6) is the operator's understanding and an open point for a legal
 // review. It is a draft until the operator has read it (operator.ts, NOTICE_REVIEWED), and no lawyer has reviewed it.
@@ -150,6 +150,15 @@ export function PrivacyDe() {
           Gruppe, zu der er gehört, und die Zeitpunkte, zu denen er angelegt und sein Text zuletzt geändert wurde; bei
           einer Wand, die verdeckt reihum aufdeckt oder nach dem Aufdecken noch einmal verdeckt schreiben lässt, auch
           der Schritt, in dem er geschrieben wurde. Wer einen Zettel verschoben hat, wird nicht gespeichert.
+        </li>
+        <li>
+          <strong>Kategorien:</strong> gibt die Moderation der Wand Kategorien (bis zu sechs, beim Anlegen der Wand oder
+          später), speichert die Wand für jede ein Wort (höchstens 24 Zeichen), wie die Moderation es eintippt, und ein
+          Zeichen aus einer festen Auswahl. Bei einem Zettel speichert sie, welche Kategorie die Person, die ihn
+          geschrieben hat, ihm gegeben hat, oder keine. Die Kategorie eines Zettels sieht, wer den Zettel sieht: Solange
+          verdeckt geschrieben wird, nur die Person, die ihn geschrieben hat. Nimmt die Moderation eine Kategorie weg,
+          tragen die Zettel sie nicht mehr. Die Datei von „Als Markdown sichern“ nennt die Kategorien der Wand und bei
+          jedem Zettel seine.
         </li>
         <li>
           <strong>Aktionen:</strong> in einer Methode, die Aktionen festlegt (etwa „Rückblick nach Ziel und Daten“ oder
@@ -292,12 +301,13 @@ export function PrivacyDe() {
         dieselben wie beim Tagesbudget (Abschnitt 2.2).
       </p>
       <p>
-        Die Frage, die Fragen der Methoden, der Anzeigename, die Texte der Zettel und die Titel der Gruppen sind freier
-        Text: Schreiben Sie nichts hinein, was nicht alle auf der Wand lesen sollen, und keine Angaben über Gesundheit
-        oder andere besonders schützenswerte Dinge. Der Betreiber wertet nichts davon aus; die Anwendung enthält keine
-        Auswertung je Person und, von den zwei Zählern abgesehen (Wände eines Tages, Abschnitt 2.2; Ordnen der letzten
-        24 Stunden, Abschnitt 3.4), keine Statistik über mehrere Wände. Was beim Ordnen an einen KI-Dienst geht, steht
-        in Abschnitt 3.4, mit einem eigenen Schlüssel der Moderation in Abschnitt 3.5.
+        Die Frage, die Fragen der Methoden, der Anzeigename, die Texte der Zettel, die Wörter der Kategorien und die
+        Titel der Gruppen sind freier Text: Schreiben Sie nichts hinein, was nicht alle auf der Wand lesen sollen, und
+        keine Angaben über Gesundheit oder andere besonders schützenswerte Dinge. Der Betreiber wertet nichts davon aus;
+        die Anwendung enthält keine Auswertung je Person und, von den zwei Zählern abgesehen (Wände eines Tages,
+        Abschnitt 2.2; Ordnen der letzten 24 Stunden, Abschnitt 3.4), keine Statistik über mehrere Wände. Was beim
+        Ordnen an einen KI-Dienst geht, steht in Abschnitt 3.4, mit einem eigenen Schlüssel der Moderation in Abschnitt
+        3.5.
       </p>
 
       <h3>3.2 Wo</h3>
@@ -370,8 +380,9 @@ export function PrivacyDe() {
         gehen. Gerechnet wird mit einem Sprachmodell, das Cloudflare in diesem Dienst anbietet (derzeit „Gemma“ von
         Google); welches, ist eine Einstellung der Anwendung und kann wechseln. <strong>Nicht mit geht</strong>, wer
         einen Zettel geschrieben hat, kein Name, keine Kennung eines Zettels oder einer Person, nicht, wo ein Zettel
-        liegt, und nicht die Adresse der Wand: Im Text an das Modell sind die Zettel nur durchnummeriert. Ein Zettel
-        kann aber selbst etwas über Personen sagen; was darin steht, geht mit (Abschnitt 3.1, freier Text).
+        liegt, nicht seine Kategorie und nicht die Adresse der Wand: Im Text an das Modell sind die Zettel nur
+        durchnummeriert. Ein Zettel kann aber selbst etwas über Personen sagen; was darin steht, geht mit (Abschnitt
+        3.1, freier Text).
       </p>
       <p>
         <strong>Wo, und was Cloudflare damit tut.</strong> Wo Workers AI rechnet, lässt sich nicht auf die EU festlegen:
@@ -452,9 +463,9 @@ export function PrivacyDe() {
       </p>
       <p>
         <strong>Nicht mit geht</strong>, wer einen Zettel geschrieben hat, kein Name, keine Kennung eines Zettels oder
-        einer Person, nicht, wo ein Zettel liegt, keine Gruppe, nicht die Adresse oder Kennung der Wand, weder der
-        Moderationsschlüssel noch ein Sitzungsschlüssel. Was in einem Zettel selbst steht, geht mit (Abschnitt 3.1,
-        freier Text).
+        einer Person, nicht, wo ein Zettel liegt, keine Gruppe, keine Kategorie, nicht die Adresse oder Kennung der
+        Wand, weder der Moderationsschlüssel noch ein Sitzungsschlüssel. Was in einem Zettel selbst steht, geht mit
+        (Abschnitt 3.1, freier Text).
       </p>
       <p>
         <strong>Was der Server von {app} davon erfährt.</strong> Vom Ordnen selbst nichts: Er wird nicht gefragt, und es

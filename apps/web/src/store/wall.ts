@@ -14,6 +14,8 @@ import {
   type AutoCommand,
   type Ballot,
   type BallotCommand,
+  type CategoriesCommand,
+  type Category,
   type ClockCommand,
   type ContentCommand,
   type CountCommand,
@@ -39,7 +41,15 @@ export type Refusal = "NAME_TAKEN" | "WALL_FULL";
  *  everybody's ballot, which shows as stored once the wall has stored it (stage M2); the moderation's teams and the
  *  switch of a step's moving on by itself (stage M4). */
 type FlowCommand =
-  StepCommand | ClockCommand | BallotCommand | CountCommand | TeamsCommand | AutoCommand | TurnCommand | AgendaCommand;
+  | StepCommand
+  | ClockCommand
+  | BallotCommand
+  | CountCommand
+  | TeamsCommand
+  | AutoCommand
+  | TurnCommand
+  | AgendaCommand
+  | CategoriesCommand;
 
 /** A change of this browser that the wall did not take, and so is taken back: the reason, and the kind of command
  *  it was (null: neither a change of the wall's content nor a step of its flow). Beside the wall's own reasons:
@@ -149,6 +159,9 @@ type Live = {
   /** The moderation's agenda, whole (stage M7): the methods begun as they are, then those after them as the
    *  moderation wants them. Nothing shows before the wall has said so, to everyone at once. */
   setAgenda(items: AgendaItemRequest[]): void;
+  /** The moderation's note categories, whole (PLAN.md 7.2, no. 38). Nothing shows before the wall has said so, to
+   *  everyone at once. */
+  setCategories(categories: Category[]): void;
   /** The reason of the last reject has been read. */
   dismissRejected(): void;
 };
@@ -416,6 +429,9 @@ export const useWall = create<Live>()((set, get) => {
     },
     setAgenda(items) {
       ask({ type: "admin.agenda.set", opId: generateHexId(), items });
+    },
+    setCategories(categories) {
+      ask({ type: "admin.categories.set", opId: generateHexId(), categories });
     },
     nextTurn() {
       const { step, turns } = get().state;
