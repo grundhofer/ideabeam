@@ -140,6 +140,10 @@
   .app-wall-head {
     gap: var(--sb-space-2);
   }
+  /* „Hell oder Dunkel“ stays under „Mehr“ alone: the one line has no room for its words */
+  .app-wall-head .app-wall-theme {
+    display: none;
+  }
   .app-wall-head > .sb-lockup > .sb-wordmark,
   .app-copy-key > .app-copy-key__word,
   .app-tool > .app-tool__word {

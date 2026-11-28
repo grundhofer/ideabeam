@@ -122,6 +122,11 @@ export function View(props: Props) {
             </div>
           </div>
           <div className="sb-top-bar__actions">
+            {/* the owner's word (2026-11-28): „Hell oder Dunkel“ visible on the wall too, not only under „Mehr“;
+                on a phone it stays under „Mehr“ alone (app.css) */}
+            <button className="sb-theme-button app-wall-theme" type="button">
+              {t("more.theme")}
+            </button>
             {tools}
             <More first={more?.first} last={more?.last} />
           </div>
@@ -129,6 +134,9 @@ export function View(props: Props) {
       ) : (
         <SiteHeader />
       )}
+      {/* says the result of „Hell oder Dunkel“ in the wall's head (theme-button.js); outside the head, which has the
+          status line of „Mehr“ */}
+      {wall && <p className="sb-visually-hidden" role="status" data-sb-theme-status />}
       <main
         className={wide ? "app-main app-main--wide" : "app-main"}
         id="inhalt"

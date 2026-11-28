@@ -189,6 +189,28 @@ test("a wall's „Mehr“: „Hell oder Dunkel“ switches, says so and is store
   await expect(sentence(page)).toHaveText("Hidden writing: no notes yet. 1 person is here.");
 });
 
+test("a wall's head shows „Hell oder Dunkel“ beside „Link kopieren“; on a phone it is under „Mehr“ alone", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await enter(page);
+  const key = page.locator("[data-sb-web-app-head] .sb-theme-button");
+  await expect(key).toBeVisible();
+  await tabTo(page, key);
+  await page.keyboard.press("Enter");
+  const dark = (await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches)) ? "light" : "dark";
+  await expect(page.locator("html")).toHaveAttribute("data-theme", dark);
+  await expect(page.locator("[data-sb-theme-status]")).toHaveText(dark === "dark" ? "Dunkel ist an." : "Hell ist an.");
+  // „Mehr“ knows the choice
+  await more(page).click();
+  await expect(row(page, dark === "dark" ? "Dunkel" : "Hell")).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await key.click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(key).toBeHidden();
+});
+
 test("the command palette opens with ⌘K or Strg+K, finds by typing and gives the focus back", async ({ page }) => {
   await page.goto("/");
   await themeButton(page).focus();

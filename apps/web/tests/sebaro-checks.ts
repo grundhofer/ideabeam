@@ -141,16 +141,17 @@ type ViewCount = {
 export async function viewFaults(page: Page, script: string) {
   const views = await page.evaluate<ViewCount[]>(`${readFileSync(script, "utf8")}
     [...document.querySelectorAll("[data-sb-view]")].map((view) => ({ view: view.dataset.sbView, ...sbColourCount(view) }))`);
-  return views.filter((v) => !v.pass).map((v) => `${v.view}: ` + [
+  return views.filter((v) => !v.pass).map((v) => [v.view, [
     v.primary !== v.expected && `${v.primary} primary action fills, ${v.expected} expected`,
     v.framePrimary !== null && v.framePrimary > 1 && `${v.framePrimary} primary actions in the app frame`,
     ...v.outlinedAreas.filter((a) => a.outlined > 1).map((a) => `${a.outlined} outlined actions in the area ${a.area}`),
-    v.headerThemeButtons > 0 && "a theme button in the head of the web app",
+    // the wall's head has its one „Hell oder Dunkel“: a decided deviation (docs/sebaro-luecken.md A23, NAV-06)
+    v.headerThemeButtons > (v.view === "wand" ? 1 : 0) && "a theme button in the head of the web app",
     v.viewTypeErrors.length > 0 && `view type ${v.viewType}: ${v.viewTypeErrors.join(", ")}`,
     v.unknown.length > 0 && `colours without a role: ${v.unknown.join(", ")}`,
     v.textOnColour > 0 && `${v.textOnColour} texts on a coloured fill`,
     v.areaErrors.length > 0 && `product area: ${v.areaErrors.join(", ")}`,
-  ].filter(Boolean).join("; "));
+  ].filter(Boolean).join("; ")] as const).filter(([, faults]) => faults !== "").map(([view, faults]) => `${view}: ${faults}`);
 }
 
 /** The ids of every open overlay: modal and non-modal dialogs, open popovers, toasts on screen. */
