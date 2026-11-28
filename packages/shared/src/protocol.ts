@@ -9,6 +9,7 @@ import {
   resolvedAgendaSchema,
 } from "./domain/agenda.js";
 import { MAX_STEPS } from "./domain/method.js";
+import { SHEET_IDEAS, SHEET_ROUNDS_MAX } from "./domain/sheets.js";
 import { teamViewSchema } from "./domain/teams.js";
 import { turnViewSchema } from "./domain/turns.js";
 import { ballotSchema, voteResultSchema, voteRoundSchema } from "./domain/vote.js";
@@ -44,12 +45,14 @@ z.config({ jitless: true });
 // the vote's round and its result), roles of teams (in the agenda), and the record of a decision and of a measurable
 // result in `note.action` (`why`, `open`, `target`, `goal`). Stage M7 brought the agenda of several methods: each
 // item's prompt in the agenda, and the moderation's change of the items not reached yet (`admin.agenda.set`,
-// `agenda.changed`).
+// `agenda.changed`). „Brainwriting 6-3-5“ (PLAN.md 7.2, no. 37, domain/sheets.ts) brought sheets passed on in rounds:
+// `sheet.write`, `admin.round.next`, and to the browsers `sheet.changed` (the receiver's own sheet) and `sheet.count`
+// (numbers), the sheet in `sync` and `step.changed`, and the sheet and row of a note once it is revealed.
 
 // The version of these frames. A deploy disconnects every socket, and a tab that reconnects still runs the old
 // script: the worker names its version in every `sync`, and a browser that reads another one asks for a reload
 // instead of guessing. Raised with every change a running tab cannot read (PLAN.md 3.4).
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 
 // The admin's capability, minted with the wall and kept in the creating browser: 128 bits of hex. Anything else
 // cannot be one and is refused before it is compared.
@@ -175,8 +178,38 @@ export const noteSchema = z.object({
   step: z.optional(z.int().check(z.minimum(1))),
   /** An action the moderation agreed on (stage M5): who does it and by when. Left out: none agreed. */
   action: z.optional(noteActionSchema),
+  /** The sheet an idea of „Brainwriting 6-3-5“ was written on, by its number, and the row (the round it was written
+   *  in), both from 1 (domain/sheets.ts): the surface and the list can show the sheets, the export lists them. Never
+   *  who had the sheet. Left out: no idea of a sheet. A browser gets such a note only once it is shown to everybody. */
+  sheet: z.optional(
+    z.object({ n: z.int().check(z.minimum(1)), row: z.int().check(z.minimum(1), z.maximum(SHEET_ROUNDS_MAX)) }),
+  ),
 });
 export type Note = z.infer<typeof noteSchema>;
+
+/** What one person is told of the sheets of „Brainwriting 6-3-5“ (domain/sheets.ts, `sheetViewFor`): the round and how
+ *  many rounds there are, how many seats write in this round and how many have written in it, the person's group, and
+ *  the sheet in front of them: its number, its earlier rows (the ideas of whoever had it before, texts alone, without
+ *  names) and their own ideas of this round. Nothing of any other sheet, to the moderation neither. `sheet` null: no
+ *  seat, or (`rest`) the sheet in front of them is one they wrote on before, and they rest in this round. */
+export const sheetViewSchema = z.object({
+  step: z.int().check(z.minimum(0)),
+  round: z.int().check(z.minimum(0)),
+  rounds: z.int().check(z.minimum(1), z.maximum(SHEET_ROUNDS_MAX)),
+  written: z.int().check(z.minimum(0)),
+  writers: z.int().check(z.minimum(0)),
+  group: z.nullable(z.int().check(z.minimum(0))),
+  groups: z.int().check(z.minimum(0)),
+  rest: z.boolean(),
+  sheet: z.nullable(
+    z.object({
+      n: z.int().check(z.minimum(1)),
+      rows: z.array(z.object({ row: z.int().check(z.minimum(1)), ideas: z.array(noteTextSchema) })),
+      mine: z.array(z.object({ id: hexIdSchema, text: noteTextSchema })).check(z.maxLength(SHEET_IDEAS)),
+    }),
+  ),
+});
+export type SheetView = z.infer<typeof sheetViewSchema>;
 
 /** Who gave a group its title: the AI when it arranged (`ki`, PLAN.md 4.3), or a person. */
 export const titleSourceSchema = z.enum(["ki", "person"]);
@@ -517,6 +550,28 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
     step: z.int().check(z.minimum(0), z.maximum(MAX_STEPS - 1)),
     shown: z.int().check(z.minimum(0), z.maximum(MAX_NOTES)),
   }),
+  // Everybody's, in a step of writing rounds („Brainwriting 6-3-5“, domain/sheets.ts): „Fertig für diese Runde“, the
+  // sender's whole ideas of the round, up to three, written on the sheet in front of them, each with an id the browser
+  // minted. Absolute: sent again, it finds them so; an idea it leaves out is taken away. `step` and `round` are where
+  // it was made: made for a round the wall has left, it is refused (`STALE`).
+  z.object({
+    type: z.literal("sheet.write"),
+    opId: hexIdSchema,
+    step: z.int().check(z.minimum(0), z.maximum(MAX_STEPS - 1)),
+    round: z.int().check(z.minimum(0), z.maximum(SHEET_ROUNDS_MAX - 1)),
+    ideas: z.array(z.object({ noteId: hexIdSchema, text: noteTextSchema })).check(
+      z.maxLength(SHEET_IDEAS),
+      z.refine((ideas) => new Set(ideas.map((idea) => idea.noteId)).size === ideas.length),
+    ),
+  }),
+  // The moderation's „Nächste Runde“ in a step of writing rounds: the sheets pass on. `round` is the round the browser
+  // knew: sent a second time, it finds the wall a round further and changes nothing.
+  z.object({
+    type: z.literal("admin.round.next"),
+    opId: hexIdSchema,
+    step: z.int().check(z.minimum(0), z.maximum(MAX_STEPS - 1)),
+    round: z.int().check(z.minimum(0), z.maximum(SHEET_ROUNDS_MAX - 1)),
+  }),
   // The moderation's: counts the vote of the step the wall is in, and everybody gets the result at once. Once.
   z.object({
     type: z.literal("admin.step.count"),
@@ -567,6 +622,12 @@ export type StepCommand = Extract<ClientCommand, { type: "admin.step.go" }>;
 
 /** The moderation's change of the agenda (stage M7). */
 export type AgendaCommand = Extract<ClientCommand, { type: "admin.agenda.set" }>;
+
+/** A person's ideas of a round on the sheet in front of them („Brainwriting 6-3-5“). */
+export type SheetCommand = Extract<ClientCommand, { type: "sheet.write" }>;
+
+/** The moderation's „Nächste Runde“. */
+export type RoundCommand = Extract<ClientCommand, { type: "admin.round.next" }>;
 
 /** The moderation's „Nächster Zettel“. */
 export type TurnCommand = Extract<ClientCommand, { type: "admin.turn.next" }>;
@@ -684,6 +745,9 @@ export const serverEventSchema = z.discriminatedUnion("type", [
     /** The steps that reveal by turn which the wall has entered: how many notes are shown and how many are left
      *  (domain/turns.ts). Never the order. */
     turns: z.array(turnViewSchema),
+    /** In a step of writing rounds („Brainwriting 6-3-5“): the sheet in front of this person and the counts; null in
+     *  every other step. */
+    sheet: z.nullable(sheetViewSchema),
   }),
   // The answer to a command that was taken. `seq` is the number its change got; a command that found its work
   // done changed nothing, and its answer names the number the wall stands at.
@@ -797,6 +861,30 @@ export const serverEventSchema = z.discriminatedUnion("type", [
     serverNow: z.optional(z.number()),
     /** Into a step that reveals by turn: how many notes are shown and how many are left (stage M5). */
     turn: z.optional(turnViewSchema),
+    /** Into a step of writing rounds: the sheet in front of this person and the counts („Brainwriting 6-3-5“). */
+    sheet: z.optional(sheetViewSchema),
+  }),
+  // „Brainwriting 6-3-5“: the sheets passed on (a new round, its clock with the worker's time), somebody came late and
+  // was seated, or the receiver wrote their ideas of the round. Each browser gets its own sheet; `hidden`, how many
+  // notes are hidden from it now (every idea is, until the rounds are over).
+  z.object({
+    type: z.literal("sheet.changed"),
+    seq: z.int(),
+    sheet: sheetViewSchema,
+    hidden: z.int().check(z.minimum(0)),
+    clock: z.optional(clockSchema),
+    serverNow: z.optional(z.number()),
+  }),
+  // To everybody else, when somebody wrote their ideas of a round, or came late: the numbers and nothing else.
+  z.object({
+    type: z.literal("sheet.count"),
+    seq: z.int(),
+    step: z.int().check(z.minimum(0)),
+    round: z.int().check(z.minimum(0)),
+    rounds: z.int().check(z.minimum(1), z.maximum(SHEET_ROUNDS_MAX)),
+    written: z.int().check(z.minimum(0)),
+    writers: z.int().check(z.minimum(0)),
+    hidden: z.int().check(z.minimum(0)),
   }),
   // „Nächster Zettel“ (stage M5): the note shown now, to everybody who did not have it (its writer had it), and the
   // step's turns as they stand; `hidden`, how many notes are hidden from this browser now.

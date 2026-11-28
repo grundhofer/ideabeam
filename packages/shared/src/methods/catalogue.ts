@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { Method, MethodId, Step } from "../domain/method.js";
+import { SHEET_MINUTES_DEFAULT } from "../domain/sheets.js";
 
 // The catalogue of methods as code data (docs/architektur-methoden.md 1). The words of each method, in German and
 // English, stand in methods/texts.ts; a test holds both against this list, and a method without its name and short
@@ -97,6 +98,19 @@ import type { Method, MethodId, Step } from "../domain/method.js";
 //    direction are presented; goals in private; revealed and bundled; everybody chooses up to three (`approval`);
 //    small groups write measurable results; they present; the moderation records each result with who answers for
 //    it, its target, the goal it belongs to and the date to check it (`result`).
+//
+// „Brainwriting 6-3-5“ (PLAN.md 7.2, no. 37, the owner's word of 2026-11-28: „mach 1-3 sofort in voller ausbaustufe“;
+// PLAN.md 2.3 had named it for later): the moderation presents the question and the flow (nobody writes); writing
+// rounds on sheets in groups of at most six (`sheets`, domain/sheets.ts): each round everybody writes up to three
+// ideas on the sheet in front of them, seeing only that sheet's earlier rows, without names, and the sheets pass on;
+// as many rounds as the largest group has seats, five minutes each (the moderation may choose 2 to 10 on `/neu`), moved
+// on by themselves through the one alarm; every sheet is revealed at once; bundled (with „Ordnen“ or by hand); a
+// hidden vote with points as in „Still sammeln“; the result. Why it is in the catalogue (docs/recherche-methoden.md,
+// „Mündliches Brainstorming ist widerlegte Folklore, schriftliche Formate funktionieren“, and docs/belege-pruefung.md):
+// writing first beats talking in a group (Mullen, Johnson & Salas 1991, meta-analysis; Diehl & Stroebe 1987), and
+// reading the ideas received with attention before writing on made groups of four produce more ideas than nominal
+// groups (Paulus & Yang 2000). For 6-3-5 itself no controlled study was found: it borrows its standing from the
+// general finding on brainwriting. The app shows none of this (PLAN-METHODEN.md 7, question 5).
 //
 // A step's capabilities (what may be done in it) follow from its type and visibility (domain/agenda.ts).
 
@@ -639,6 +653,28 @@ export const CATALOGUE: Readonly<Record<MethodId, Method>> = {
     minutes: 45,
     groupSize: [3, 15],
   },
+  brainwriting: {
+    id: "brainwriting",
+    version: 1,
+    purpose: "collect",
+    steps: [
+      step("intro", "present", "presentation", "all", 2, "none"),
+      {
+        ...step("rounds", "write", "group", "hidden", SHEET_MINUTES_DEFAULT, "notes"),
+        advance: "auto",
+        sheets: true,
+      },
+      step("reveal", "reveal", "plenary", "all", 2, "none"),
+      step("cluster", "cluster", "plenary", "all", 8, "groups"),
+      step("vote", "vote", "individual", "aggregate", 4, "ranking", {
+        vote: { kind: "dots", perPerson: null, maxPerOption: null },
+      }),
+      step("discuss", "discuss", "plenary", "all", 5, "none"),
+    ],
+    // two to present, six rounds of five, two to reveal, eight to bundle, four to vote, five to talk
+    minutes: 50,
+    groupSize: [3, 30],
+  },
   free: {
     id: "free",
     version: 1,
@@ -664,6 +700,7 @@ export const CATALOGUE: Readonly<Record<MethodId, Method>> = {
 export const METHOD_ORDER: readonly MethodId[] = [
   "still-sammeln",
   "eins-zwei-vier",
+  "brainwriting",
   "ideenrunde",
   "kriterien",
   "nutzen-aufwand",

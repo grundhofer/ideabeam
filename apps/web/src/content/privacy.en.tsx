@@ -4,7 +4,8 @@
 // on any frame; state 68a1204; stage 4a, arranging by Workers AI on the server: state c63573e, recipe 588552c, counter
 // a0796b5; stage 4b, the facilitator's own key, section 3.5: state 60284aa; stage 5, step A, “Save as Markdown” and the
 // QR code, sections 2.1, 3.1, 3.6, 4 and 7: state d3cc22a, read again against the code on 2026-11-25; stage M2 of the
-// methods, the hidden vote, sections 3.1 and 3.3; stage M3, estimates, sections 3.1 and 3.3), and a draft
+// methods, the hidden vote, sections 3.1 and 3.3; stage M3, estimates, sections 3.1 and 3.3; “Brainwriting 6-3-5”,
+// the groups, seats and sheets and the sheet and row of an idea, sections 3.1 and 3.3), and a draft
 // until the operator has read it. Who is responsible for a run with a key of one's own (section 3.5, “Who is responsible”, and section 6) is the
 // operator's understanding and an open point for a legal review. The German version is the one the operator reads
 // and releases; where the two differ, it is the German one that was meant.
@@ -204,6 +205,19 @@ export function PrivacyEn() {
           never who was in them. In a method with several rounds (such as “What? So what? Now what?”) the small groups
           stay the same from round to round.
         </li>
+        <li>
+          <strong>Sheets:</strong> in “Brainwriting 6-3-5” the groups of at most six people: which IDs of people sit in
+          which group in which seat, in front of which seat each sheet lies now, the current round, and a random number
+          with which the application formed the groups. The application forms the groups at random from everybody
+          connected when the writing rounds begin; whoever comes later gets a seat in the smallest group and a blank
+          sheet. Every idea is a note like any other (above), with the number of its sheet and the round it was written
+          in. <strong>Groups and seats stay stored as long as the wall exists</strong> (section 3.3). During the rounds
+          the server sends each person only the sheet that lies in front of them now: the ideas of the rows before,
+          without names, and their own of the current round; nothing of any other sheet, to the facilitator neither, who
+          sees only how many have written in this round. In a small group it is easy to guess who had a sheet before.
+          After the rounds the next step shows every idea to everybody, without names, with the number of its sheet and
+          its round; the file of “Save as Markdown” lists the sheets so.
+        </li>
       </ul>
       <p>
         For every note, every group and the layout of the notes the wall also keeps the running number of the last
@@ -291,7 +305,8 @@ export function PrivacyEn() {
           lies 29 to 30 days after the last join. If nobody joins, the wall deletes itself 30 days after it was created.
           The application then deletes the whole storage of the wall, with all notes, groups, ballots, teams, actions
           and results. Until then the ballots stay stored per person (the answers and reasons of the consent round too),
-          and so do the team assignment, the “Who” and “By when” of the actions and the fields of decisions and
+          and so do the team assignment, the groups and seats of “Brainwriting 6-3-5”, the “Who” and “By when” of the
+          actions and the fields of decisions and
           measurable results. After that the link leads to “Unknown wall”, as for a wall that never existed.
         </li>
         <li>

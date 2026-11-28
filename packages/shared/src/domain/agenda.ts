@@ -12,6 +12,7 @@ import {
   type Step,
   type StepVisibility,
 } from "./method.js";
+import { roundSeconds, SHEET_MINUTES_MAX, SHEET_MINUTES_MIN } from "./sheets.js";
 import { estimateUnitSchema } from "./vote.js";
 
 // A wall's agenda (docs/architektur-methoden.md 1): the methods it runs, one after the other, flattened into the
@@ -36,12 +37,16 @@ export const promptSchema = z.string().check(z.trim(), z.minLength(1), z.maxLeng
  *  of a method that estimates count („Tage“, „€“), as the moderation typed it on `/neu` (stage M3); it goes into the
  *  vote of every step of the method that estimates, and means nothing to a method without one. `language` (stage
  *  M6): the language of the moderation's browser, for the titles of the fields a method begins with (`Method.fields`,
- *  „Annahmen prüfen“). Left out: German. `prompt` (stage M7): what this method asks; left out, the wall's question. */
+ *  „Annahmen prüfen“). Left out: German. `prompt` (stage M7): what this method asks; left out, the wall's question.
+ *  `minutes` („Brainwriting 6-3-5“): the time of one writing round, 2 to 10 minutes, as the moderation chose it on
+ *  `/neu` or in „Ablauf“; it goes into the method's step of writing rounds and means nothing to another method. Left
+ *  out: the catalogue's five. */
 export const agendaItemRequestSchema = z.strictObject({
   methodId: methodIdSchema,
   unit: z.optional(estimateUnitSchema),
   language: z.optional(z.enum(["de", "en"])),
   prompt: z.optional(promptSchema),
+  minutes: z.optional(z.int().check(z.minimum(SHEET_MINUTES_MIN), z.maximum(SHEET_MINUTES_MAX))),
 });
 export type AgendaItemRequest = z.infer<typeof agendaItemRequestSchema>;
 
@@ -86,10 +91,12 @@ function resolveItems(
       ...(prompt === undefined ? {} : { prompt }),
       ...(language !== undefined && CATALOGUE[methodId].fields !== undefined ? { language } : {}),
     })),
-    steps: items.flatMap(({ methodId, unit }, at) =>
+    steps: items.flatMap(({ methodId, unit, minutes }, at) =>
       CATALOGUE[methodId].steps.map((step): ResolvedStep => ({
         ...step,
         ...(step.vote?.kind === "estimate" && unit !== undefined ? { vote: { ...step.vote, unit } } : {}),
+        // the time of a writing round the moderation chose („Brainwriting 6-3-5“)
+        ...(step.sheets === true && minutes !== undefined ? { durationSec: roundSeconds(minutes) } : {}),
         item: first + at,
       })),
     ),
@@ -150,20 +157,42 @@ export function reachedItems(agenda: ResolvedAgenda, reach: number): number {
 export function requestOf(agenda: ResolvedAgenda): AgendaItemRequest[] {
   return agenda.items.map((item, at) => {
     const unit = agenda.steps.find((step) => step.item === at && step.vote?.kind === "estimate")?.vote;
+    const minutes = roundMinutesOf(agenda.steps, item.methodId, at);
     return {
       methodId: item.methodId,
       ...(unit?.kind === "estimate" && unit.unit !== null && unit.unit !== undefined ? { unit: unit.unit } : {}),
+      ...(minutes === null ? {} : { minutes }),
       ...(item.language === undefined ? {} : { language: item.language }),
       ...(item.prompt === undefined ? {} : { prompt: item.prompt }),
     };
   });
 }
 
-/** Whether two items name the same method with the same prompt and unit (the language of a field's title is the
- *  browser's, and changes nothing once the fields are made). */
+/** The minutes of a writing round an item's step of writing rounds has where they are not the catalogue's
+ *  („Brainwriting 6-3-5“), or null. */
+function roundMinutesOf(steps: readonly ResolvedStep[], methodId: MethodId, item: number): number | null {
+  const stored = steps.find((step) => step.item === item && step.sheets === true);
+  const catalogue = CATALOGUE[methodId].steps.find((step) => step.sheets === true);
+  if (stored === undefined || catalogue === undefined || stored.durationSec === catalogue.durationSec) return null;
+  return stored.durationSec === null ? null : Math.round(stored.durationSec / 60);
+}
+
+/** The minutes of a writing round an item asks for, the catalogue's where it names none; null for a method without
+ *  writing rounds. */
+function minutesOf(item: AgendaItemRequest): number | null {
+  const catalogue = CATALOGUE[item.methodId].steps.find((step) => step.sheets === true);
+  if (catalogue === undefined) return null;
+  return item.minutes ?? Math.round((catalogue.durationSec ?? 0) / 60);
+}
+
+/** Whether two items name the same method with the same prompt, unit and time of a writing round (the language of a
+ *  field's title is the browser's, and changes nothing once the fields are made). */
 function sameItem(a: AgendaItemRequest, b: AgendaItemRequest): boolean {
   return (
-    a.methodId === b.methodId && (a.prompt ?? null) === (b.prompt ?? null) && (a.unit ?? null) === (b.unit ?? null)
+    a.methodId === b.methodId &&
+    (a.prompt ?? null) === (b.prompt ?? null) &&
+    (a.unit ?? null) === (b.unit ?? null) &&
+    minutesOf(a) === minutesOf(b)
   );
 }
 
@@ -235,7 +264,10 @@ export function methodOfStep(agenda: ResolvedAgenda, step: number): MethodId {
  *    (`admin.turn.next`, domain/turns.ts). Nothing is written, deleted or grouped in it: the order is frozen, and a
  *    note written or deleted meanwhile would shift it. Notes are moved, the shown ones by everybody.
  *  - `decide` (stage M5): the moderation gives an action its „Wer“ and „Bis wann“ (`note.action`, domain/rules.ts):
- *    a step of type `decide`. */
+ *    a step of type `decide`.
+ *  - `sheet` („Brainwriting 6-3-5“): everybody writes their ideas of the round on the sheet in front of them
+ *    (`sheet.write`), and the moderation moves the rounds on (`admin.round.next`, domain/sheets.ts). No note is
+ *    written, moved or grouped on the surface: the ideas stand on the sheets until the next step shows them. */
 export interface Capabilities {
   write: boolean;
   move: boolean;
@@ -245,15 +277,30 @@ export interface Capabilities {
   ballot: boolean;
   turn: boolean;
   decide: boolean;
+  sheet: boolean;
 }
 
 const NOTE_STEPS = new Set<Step["type"]>(["impulse", "write", "reveal", "cluster", "discuss"]);
 const SORT_STEPS = new Set<Step["type"]>(["reveal", "cluster", "discuss"]);
 
 export function capabilities(
-  step: Pick<Step, "type" | "visibility" | "vote" | "noteKind"> & Partial<Pick<Step, "advance" | "turns">>,
+  step: Pick<Step, "type" | "visibility" | "vote" | "noteKind"> & Partial<Pick<Step, "advance" | "turns" | "sheets">>,
 ): Capabilities {
   const turn = step.turns === true;
+  // writing rounds on sheets: the ideas go onto the sheets, nothing onto the surface
+  if (step.sheets === true) {
+    return {
+      write: false,
+      move: false,
+      group: false,
+      arrange: false,
+      clock: true,
+      ballot: false,
+      turn: false,
+      decide: false,
+      sheet: true,
+    };
+  }
   const notes = NOTE_STEPS.has(step.type) || step.noteKind !== undefined;
   // groups need the notes to be seen: while they are hidden, nobody sorts what nobody can read
   const sorts = SORT_STEPS.has(step.type) && levelOf(step.visibility) === "all" && !turn;
@@ -266,6 +313,7 @@ export function capabilities(
     ballot: step.vote !== undefined,
     turn,
     decide: step.type === "decide",
+    sheet: false,
   };
 }
 
@@ -322,9 +370,10 @@ export function noteLevel(
  *  takes notes. A step that shows only what is counted (`aggregate`) begins none: a note written there, beside a
  *  vote, belongs to the round it stands in. */
 export function startsWriting(
-  step: Pick<Step, "type" | "visibility" | "vote" | "noteKind"> & Partial<Pick<Step, "advance" | "turns">>,
+  step: Pick<Step, "type" | "visibility" | "vote" | "noteKind"> & Partial<Pick<Step, "advance" | "turns" | "sheets">>,
 ): boolean {
-  return (step.visibility === "hidden" || step.visibility === "team") && capabilities(step).write;
+  const can = capabilities(step);
+  return (step.visibility === "hidden" || step.visibility === "team") && (can.write || can.sheet);
 }
 
 /** Whether the notes of an agenda keep the step they were written in (stage M5): where a round of writing begins
@@ -466,7 +515,10 @@ export type AgendaProblem =
   | { kind: "actionShape"; step: number }
   /** a score's `criteriaFrom` names no earlier step of its method, the step is no score, its vote names criteria of
    *  its own, or the criteria notes are not seen by everybody when it begins (stage M6) */
-  | { kind: "criteriaShape"; step: number };
+  | { kind: "criteriaShape"; step: number }
+  /** a step of writing rounds on sheets that is no hidden step of writing which moves its rounds on by its time, has
+   *  teams, or comes last („Brainwriting 6-3-5“) */
+  | { kind: "sheetShape"; step: number };
 
 export function checkAgenda(agenda: Pick<ResolvedAgenda, "steps">): AgendaProblem[] {
   const problems: AgendaProblem[] = [];
@@ -540,6 +592,18 @@ export function checkAgenda(agenda: Pick<ResolvedAgenda, "steps">): AgendaProble
     }
     if (step.advance === "auto" && (step.durationSec === null || at === agenda.steps.length - 1)) {
       problems.push({ kind: "autoShape", step: at });
+    }
+    if (
+      step.sheets === true &&
+      (step.type !== "write" ||
+        step.visibility !== "hidden" ||
+        step.advance !== "auto" ||
+        step.team !== undefined ||
+        step.vote !== undefined ||
+        step.noteKind !== undefined ||
+        step.turns === true)
+    ) {
+      problems.push({ kind: "sheetShape", step: at });
     }
   });
   return problems;

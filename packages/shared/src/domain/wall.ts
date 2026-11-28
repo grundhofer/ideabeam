@@ -11,6 +11,7 @@ import type {
   NoteMove,
   Participant,
   ServerEvent,
+  SheetView,
   WallInfo,
 } from "../protocol.js";
 import type { ResolvedAgenda } from "./agenda.js";
@@ -75,6 +76,9 @@ export interface WallState extends WallContent {
   manual: number[];
   /** The steps that reveal by turn which the wall has entered: how many notes are shown and left (stage M5). */
   turns: TurnView[];
+  /** In a step of writing rounds („Brainwriting 6-3-5“): the sheet in front of this person and the counts
+   *  (domain/sheets.ts); null in every other step. */
+  sheet: SheetView | null;
   // `notes` and `groups` are what the worker has told: the wall as it is stored. What a browser shows is `shown()`.
   /** The number of the last stored change this browser has heard of (protocol.ts, `seq`). */
   seq: number;
@@ -106,6 +110,7 @@ export const initialWallState: WallState = {
   teams: null,
   manual: [],
   turns: [],
+  sheet: null,
   notes: [],
   groups: [],
   seq: 0,
@@ -138,6 +143,7 @@ export function applyServerEvent(state: WallState, event: ServerEvent): WallStat
         teams: event.teams,
         manual: event.manual,
         turns: event.turns,
+        sheet: event.sheet,
         notes: event.notes,
         groups: event.groups,
         seq: event.seq,
@@ -247,6 +253,27 @@ export function applyServerEvent(state: WallState, event: ServerEvent): WallStat
         ballot: event.ballot ?? null,
         // into a step that reveals by turn: its turns as they stand
         turns: event.turn === undefined ? state.turns : withTurn(state.turns, event.turn),
+        // into a step of writing rounds: the sheet in front of this person; out of it, none
+        sheet: event.sheet ?? null,
+        ...numbered(state, event.seq),
+      };
+    // „Brainwriting 6-3-5“: a new round (its clock with it), a latecomer's seat, or this person's own ideas
+    case "sheet.changed":
+      return {
+        ...state,
+        sheet: event.sheet,
+        hidden: event.hidden,
+        ...(event.clock === undefined ? {} : { clock: event.clock }),
+        ...numbered(state, event.seq),
+      };
+    // somebody else wrote their ideas of the round, or came late: the numbers
+    case "sheet.count":
+      return {
+        ...state,
+        hidden: event.hidden,
+        ...(state.sheet !== null && state.sheet.step === event.step && state.sheet.round === event.round
+          ? { sheet: { ...state.sheet, rounds: event.rounds, written: event.written, writers: event.writers } }
+          : {}),
         ...numbered(state, event.seq),
       };
     case "ballot.stored":

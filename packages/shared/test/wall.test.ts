@@ -80,6 +80,7 @@ const sync: Sync = {
   teams: null,
   manual: [],
   turns: [],
+  sheet: null,
 };
 
 /** A wall this browser is on as Ben, with what it holds and the number it stands at. */

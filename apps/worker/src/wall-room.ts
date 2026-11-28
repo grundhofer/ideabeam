@@ -16,6 +16,9 @@ import {
   decideBallot,
   decideClock,
   decideCount,
+  decideRoundNext,
+  decideSheetAuto,
+  decideSheetWrite,
   decideStep,
   decideTeamsSet,
   decideTurn,
@@ -24,7 +27,15 @@ import {
   fieldBoxes,
   fieldName,
   fieldsTop,
+  formSheets,
   itemSpan,
+  layoutSheets,
+  MAX_NOTES,
+  seatLatecomer,
+  sheetRoundOf,
+  sheetSpot,
+  sheetViewFor,
+  withSheetRound,
   displayNameKey,
   eventFor,
   exportFileName,
@@ -85,6 +96,11 @@ import {
   type NoteAction,
   type RejectCode,
   type ResolvedAgenda,
+  type RoundCommand,
+  type RoundDecision,
+  type SheetCommand,
+  type SheetPlace,
+  type SheetRound,
   type Seen,
   type ServerEvent,
   type Sight,
@@ -135,13 +151,21 @@ const BUCKET_REFILL_PER_SEC = 2;
 const RESYNC_COST = 10;
 
 // Raised with every change of what a wall stores; migrate() brings a wall of an older build up to it.
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
+// Schema 6 („Brainwriting 6-3-5“, PLAN.md 7.2, no. 37): a note's row holds the sheet an idea was written on and its
+// row (`sheet`, `sheet_row`, NULL for every other note). Only a wall made by this build has the two columns, as with
+// schema 5; a wall of an older build gets them, and the two of schema 5 where it lacks them, in the transaction of the
+// moderation's change of the agenda that adds the method (handleAgenda(), sheetColumns()). Nothing else alters a
+// table on a visit.
+const NOTES_SHEETS = 6;
 // Schema 5 (stage M5 of the methods): a note's row holds the step it was written in and the action agreed on for it
 // (`step`, `action`). Only a wall made by this build has the two columns: no wall is altered on a visit, which would
 // write rows where a look should write none, and a wall of an older build runs one of the methods before M5, whose
 // notes all count from step 0 and none of which is an action. Such a wall stays at schema 4 (`NOTES_PLAIN`) and its
 // rows are read and written without the two columns (noteSteps()).
 const NOTES_PLAIN = 4;
+// The first schema whose notes keep their step and their action (noteSteps()).
+const NOTES_STEPS = 5;
 // The oldest schema this build reads as it stands, without a row written: a wall of schema 3 has no agenda row and
 // its flow row in the old shape, and both are read as they are (readFlow()). Its next step move or control of the
 // clock writes them in the shape of schema 4 (writeFlow()).
@@ -187,7 +211,8 @@ const WALL_TABLES = [
     joined_at INTEGER NOT NULL
   ) WITHOUT ROWID`,
 ];
-// schema 5: the step a note was written in, and the action agreed on for it (JSON, or null)
+// schema 5: the step a note was written in, and the action agreed on for it (JSON, or null); schema 6: the sheet and
+// the row of an idea of „Brainwriting 6-3-5“ (or null)
 const NOTES_TABLE = `CREATE TABLE IF NOT EXISTS notes (
     id TEXT PRIMARY KEY,
     author_id TEXT NOT NULL,
@@ -198,7 +223,9 @@ const NOTES_TABLE = `CREATE TABLE IF NOT EXISTS notes (
     updated_at INTEGER NOT NULL,
     seq INTEGER NOT NULL,
     step INTEGER NOT NULL DEFAULT 0,
-    action TEXT
+    action TEXT,
+    sheet INTEGER,
+    sheet_row INTEGER
   ) WITHOUT ROWID`;
 const CONTENT_TABLES = [
   NOTES_TABLE,
@@ -237,6 +264,7 @@ const BALLOT_TABLE = `CREATE TABLE IF NOT EXISTS ballots (
 
 const NOTE_COLUMNS_PLAIN = "id, author_id, text, x0, y0, created_at, updated_at, seq";
 const NOTE_COLUMNS = `${NOTE_COLUMNS_PLAIN}, step, action`;
+const NOTE_COLUMNS_SHEETS = `${NOTE_COLUMNS}, sheet, sheet_row`;
 const GROUP_COLUMNS = "id, title, title_source, locked, x, y, w, h, ord, seq";
 
 export interface WallCreation {
@@ -276,6 +304,9 @@ interface NoteRow {
   /** schema 5 */
   step?: number;
   action?: string | null;
+  /** schema 6 */
+  sheet?: number | null;
+  sheet_row?: number | null;
 }
 
 interface GroupRow {
@@ -582,6 +613,12 @@ export class WallRoom extends DurableObject<Env> {
       case "admin.turn.next":
         this.handleTurn(ws, participant, command);
         return;
+      case "sheet.write":
+        this.handleSheetWrite(ws, participant, command);
+        return;
+      case "admin.round.next":
+        await this.handleRoundNext(ws, participant, command);
+        return;
       case "admin.clock.start":
       case "admin.clock.pause":
       case "admin.clock.resume":
@@ -687,10 +724,14 @@ export class WallRoom extends DurableObject<Env> {
     // In a step of teams, somebody who is in none joins the smallest (stage M4): before the snapshot, which then
     // holds their team; the others hear of it after it.
     const late = this.placeLatecomer(participant.id, now);
+    // in a step of writing rounds, somebody who has no seat sits down with a blank sheet („Brainwriting 6-3-5“):
+    // before the snapshot, which then holds their sheet; the others hear the new numbers after it
+    const seated = this.seatLatecomer(participant.id);
     this.sendSync(ws, participant.id);
     const notice = joinNotice({ before: existing, after: participant, wasOnline });
     if (notice !== null) this.broadcast(notice, ws);
     if (late !== null) this.tellTeams(late.before, late.after, ws);
+    if (seated !== null) this.tellSheetCounts(seated, ws);
     await this.keepWall(now);
   }
 
@@ -1098,8 +1139,10 @@ export class WallRoom extends DurableObject<Env> {
     const seq = this.currentSeq();
     const to = decision.flow.step;
     const before = this.readTeams();
-    // into a step of teams the wall's groups are read first: areas formed anew keep clear of them (`bandTop`)
-    const early = state.agenda.steps[to]?.team === undefined ? null : this.readContent();
+    // into a step of teams the wall's groups are read first: areas formed anew keep clear of them (`bandTop`); into a
+    // step of writing rounds its ideas, for each person's sheet
+    const sheeting = state.agenda.steps[to]?.sheets === true;
+    const early = state.agenda.steps[to]?.team === undefined && !sheeting ? null : this.readContent();
     const formed = enterTeams(
       before,
       state.agenda.steps[to] ?? {},
@@ -1117,7 +1160,7 @@ export class WallRoom extends DurableObject<Env> {
     // into a step that reveals by turn, a step entered again included: its order, and which of its notes are still
     // there (stage M5)
     const turning = state.agenda.steps[to]?.turns === true;
-    const content = widens || decision.opens || turning ? (early ?? this.readContent()) : null;
+    const content = widens || decision.opens || turning || sheeting ? (early ?? this.readContent()) : null;
     // what is seen of the notes before the move and after it (stage M5: per note where it differs)
     const was: Sight = { level: sightOf(state.agenda, state.flow), teams: before };
     // Teams formed anew: every note written alone goes into its writer's team's area (`layoutIntoAreas`), one
@@ -1166,6 +1209,11 @@ export class WallRoom extends DurableObject<Env> {
       );
       turns = withTurnRound(turns, { step: to, order: revealOrder(unseen, randomSeed()), shown: 0 });
     }
+    // Into a step of writing rounds for the first time („Brainwriting 6-3-5“): the people present are split into
+    // groups and every one gets a sheet, in the same row (domain/sheets.ts, `formSheets`).
+    const sheets: SheetRound[] | undefined = decision.sheets
+      ? withSheetRound(state.flow.sheets, formSheets(to, [...this.onlineIds()], randomSeed()))
+      : state.flow.sheets;
     const flow: Flow = {
       v: 2,
       ...decision.flow,
@@ -1173,21 +1221,51 @@ export class WallRoom extends DurableObject<Env> {
       ...(votes === undefined ? {} : { votes }),
       ...(state.flow.manual === undefined ? {} : { manual: state.flow.manual }),
       ...(turns === undefined ? {} : { turns }),
+      ...(sheets === undefined ? {} : { sheets }),
     };
     const will: Sight = { level: sightOf(state.agenda, flow), teams };
+    // The ideas of the sheets that everybody sees from now on („Brainwriting 6-3-5“): a column for every sheet, below
+    // what the wall holds (`layoutSheets`), one movement in the layout row, written with the flow. What the browsers
+    // get below lies there.
+    const sheetMoves =
+      content === null
+        ? []
+        : (() => {
+            const shownNow = content.notes.filter(
+              (note) =>
+                note.sheet !== undefined && levelFor(was.level, note) !== "all" && levelFor(will.level, note) === "all",
+            );
+            if (shownNow.length === 0) return [];
+            const others = content.notes.filter((note) => note.sheet === undefined);
+            const top = fieldsTop(
+              content.groups,
+              others.map((note) => ({ y: note.y + estimateNoteHeight(note.text) })),
+              0,
+            );
+            return layoutSheets(shownNow, top);
+          })();
+    if (content !== null && sheetMoves.length > 0) {
+      const to = new Map(sheetMoves.map((move) => [move.noteId, move]));
+      content.notes = content.notes.map((note) => {
+        const move = to.get(note.id);
+        return move === undefined ? note : { ...note, x: move.x, y: move.y, groupId: null };
+      });
+    }
+    const placed = [...moves, ...sheetMoves];
+    const sheetRound = sheeting ? sheetRoundOf(sheets, to) : null;
     const turnRound = turnRoundOf(turns, to);
     const ids = turnRound === null || content === null ? null : new Set(content.notes.map((note) => note.id));
     const turn = turnRound === null || ids === null ? null : turnViewOf(turnRound, (id) => ids.has(id));
     this.writeFlow(
       state,
       flow,
-      formed === null
+      formed === null && placed.length === 0
         ? undefined
         : () => {
-            this.setMeta("teams", JSON.stringify(teams));
-            if (moves.length === 0) return;
+            if (formed !== null) this.setMeta("teams", JSON.stringify(teams));
+            if (placed.length === 0) return;
             const { positions } = this.readPositions();
-            for (const move of moves) positions[move.noteId] = [move.x, move.y, null];
+            for (const move of placed) positions[move.noteId] = [move.x, move.y, null];
             this.writePositions(positions, changedSeq);
           },
     );
@@ -1221,6 +1299,9 @@ export class WallRoom extends DurableObject<Env> {
           ...(movedFor(viewer).length === 0 ? {} : { moves: movedFor(viewer) }),
           ...(started ? { clock: decision.flow.clock, serverNow: now } : {}),
           ...(turn === null ? {} : { turn }),
+          ...(sheetRound === null || content === null
+            ? {}
+            : { sheet: sheetViewFor(sheetRound, ideasOf(content.notes, to), viewer) }),
         };
         frame = JSON.stringify(event);
         changedFor.set(viewer, frame);
@@ -1311,10 +1392,13 @@ export class WallRoom extends DurableObject<Env> {
     if (decision.manual.length === 0) delete flow.manual;
     else flow.manual = decision.manual;
     // the agenda row, and the flow beside it with the number of the change (a wall of schema 3 never gets here
-    // without its agenda: its first step move wrote it)
-    this.writeFlow({ ...state, agenda: decision.agenda, legacy: false }, flow, () =>
-      this.setMeta("agenda", JSON.stringify(decision.agenda)),
-    );
+    // without its agenda: its first step move wrote it); a wall of an older build that is given „Brainwriting 6-3-5“
+    // gets the columns of the sheets in the same transaction
+    const sheetsAdded = decision.agenda.steps.some((step) => step.sheets === true) && !this.sheetColumns();
+    this.writeFlow({ ...state, agenda: decision.agenda, legacy: false }, flow, () => {
+      if (sheetsAdded) this.addSheetColumns();
+      this.setMeta("agenda", JSON.stringify(decision.agenda));
+    });
     await this.armAlarm(decision.agenda, flow);
     const frame = JSON.stringify({
       type: "agenda.changed",
@@ -1609,6 +1693,223 @@ export class WallRoom extends DurableObject<Env> {
     this.ack(ws, command.opId, seq);
   }
 
+  // ───────────────────────── the sheets of „Brainwriting 6-3-5“ ─────────────────────────
+
+  /** A person's „Fertig für diese Runde“ (`sheet.write`): the rules decide (packages/shared, domain/sheets.ts,
+   *  `decideSheetWrite`), this stores the ideas and tells. A row for every idea made, changed or taken away (up to
+   *  three; an idea is never moved before the rounds are over, so the layout row is not written), in one transaction
+   *  with the mark of the wall's day where the day begins; one number for the whole command, as a delete's two rows
+   *  have one. The sender's sockets get their sheet as it stands (`sheet.changed`), everybody else the numbers alone
+   *  (`sheet.count`): no idea leaves for anybody else, the moderation included. The same ideas again write nothing and
+   *  tell nobody. A change of the wall: the brake of its day counts it and may refuse it. */
+  private handleSheetWrite(ws: WebSocket, participant: Participant, command: SheetCommand): void {
+    const now = Date.now();
+    const state = this.readFlow();
+    const content = this.readContent();
+    const ids = new Set(content.notes.map((note) => note.id));
+    const decision = decideSheetWrite(
+      state.flow,
+      state.agenda.steps,
+      command,
+      participant.id,
+      ideasOf(content.notes, state.flow.step),
+      (id) => ids.has(id),
+      { count: content.notes.length, max: MAX_NOTES },
+    );
+    if (decision.kind === "refused") {
+      this.reject(ws, command.opId, decision.code);
+      return;
+    }
+    const seq = this.currentSeq();
+    if (decision.kind === "unchanged") {
+      this.ack(ws, command.opId, seq);
+      return;
+    }
+    const brake = wallBrake(this.readDayMark(), seq, now, this.dailyRows);
+    if (!brake.allowed) {
+      this.send(ws, { type: "reject", opId: command.opId, code: "DAY_SPENT", resetsAt: brake.resetsAt });
+      return;
+    }
+    const next = seq + 1;
+    const spot = sheetSpot(decision.place, 0);
+    this.ctx.storage.transactionSync(() => {
+      if (brake.fresh) this.setMeta("day", JSON.stringify(brake.mark));
+      // the ideas in the order of the fields: each a millisecond after the one before, so the order is kept
+      decision.create.forEach((idea, at) => {
+        this.sql.exec(
+          `INSERT INTO notes (${NOTE_COLUMNS_SHEETS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+          idea.noteId,
+          participant.id,
+          idea.text,
+          spot.x,
+          spot.y,
+          now + at,
+          now + at,
+          next,
+          state.flow.step,
+          decision.place.n,
+          decision.place.row,
+        );
+      });
+      for (const idea of decision.update) {
+        this.sql.exec(
+          "UPDATE notes SET text = ?, updated_at = ?, seq = ? WHERE id = ?",
+          idea.text,
+          now,
+          next,
+          idea.noteId,
+        );
+      }
+      for (const noteId of decision.remove) this.sql.exec("DELETE FROM notes WHERE id = ?", noteId);
+    });
+    const after = this.readContent().notes;
+    const round = sheetRoundOf(state.flow.sheets, state.flow.step) as SheetRound;
+    const ideas = ideasOf(after, state.flow.step);
+    const own = sheetViewFor(round, ideas, participant.id);
+    // every idea is hidden from everybody until the rounds are over: each count moves by the ideas made and taken away
+    const moved = decision.create.length - decision.remove.length;
+    const sight: Sight = { level: sightOf(state.agenda, state.flow), teams: this.readTeams() };
+    this.deliver(next, (viewer, attachment) => {
+      const hidden =
+        attachment.hidden === undefined ? hiddenAt(after, sight, viewer) : Math.max(0, attachment.hidden + moved);
+      const event: ServerEvent =
+        viewer === participant.id
+          ? { type: "sheet.changed", seq: next, sheet: own, hidden }
+          : {
+              type: "sheet.count",
+              seq: next,
+              step: own.step,
+              round: own.round,
+              rounds: own.rounds,
+              written: own.written,
+              writers: own.writers,
+              hidden,
+            };
+      return { frames: [JSON.stringify(event)], hidden };
+    });
+    this.ack(ws, command.opId, next);
+  }
+
+  /** The moderation's „Nächste Runde“ (`admin.round.next`): the rules decide (`decideRoundNext`), moveRound() stores
+   *  and tells. Never refused by the brake, like every move of the moderation's. */
+  private async handleRoundNext(ws: WebSocket, participant: Participant, command: RoundCommand): Promise<void> {
+    const now = Date.now();
+    const state = this.readFlow();
+    const decision = decideRoundNext(state.flow, state.agenda.steps, command, participant, now);
+    if (decision.kind === "refused") {
+      this.reject(ws, command.opId, decision.code);
+      return;
+    }
+    if (decision.kind === "unchanged") {
+      this.ack(ws, command.opId, this.currentSeq());
+      return;
+    }
+    const seq = await this.moveRound(state, decision, now);
+    this.ack(ws, command.opId, seq);
+  }
+
+  /** The sheets pass on, by the moderation's „Nächste Runde“ or by the alarm when the round's time is up: one row, the
+   *  flow with the sheets one round on and the new round's clock; the alarm follows (armAlarm()). Every browser gets
+   *  the sheet that lies in front of its person now, with the clock and the worker's time (`sheet.changed`). Returns
+   *  the change's number. */
+  private async moveRound(
+    state: FlowState,
+    decision: Extract<RoundDecision, { kind: "changed" }>,
+    now: number,
+  ): Promise<number> {
+    const seq = this.currentSeq() + 1;
+    const flow: Flow = {
+      ...state.flow,
+      clock: decision.clock,
+      sheets: withSheetRound(state.flow.sheets, decision.round),
+      seq,
+    };
+    this.writeFlow(state, flow);
+    await this.armAlarm(state.agenda, flow);
+    const { notes } = this.readContent();
+    const ideas = ideasOf(notes, flow.step);
+    const sight: Sight = { level: sightOf(state.agenda, flow), teams: this.readTeams() };
+    const told = new Map<string, { frame: string; hidden: number }>();
+    this.deliver(seq, (viewer, attachment) => {
+      let one = told.get(viewer);
+      if (one === undefined) {
+        const hidden = attachment.hidden ?? hiddenAt(notes, sight, viewer);
+        const event: ServerEvent = {
+          type: "sheet.changed",
+          seq,
+          sheet: sheetViewFor(decision.round, ideas, viewer),
+          hidden,
+          clock: decision.clock,
+          serverNow: now,
+        };
+        one = { frame: JSON.stringify(event), hidden };
+        told.set(viewer, one);
+      }
+      return { frames: [one.frame], hidden: one.hidden };
+    });
+    return seq;
+  }
+
+  /** Somebody joined in a step of writing rounds and has no seat: they sit down with a blank sheet (`seatLatecomer`,
+   *  domain/sheets.ts), one row written, the flow. The sheets after it and the change's number, or null: nothing
+   *  changed. The caller tells the others (tellSheetCounts()) once the person has their snapshot. */
+  private seatLatecomer(participantId: string): { round: SheetRound; seq: number } | null {
+    const state = this.readFlow();
+    if (state.agenda.steps[state.flow.step]?.sheets !== true) return null;
+    const round = sheetRoundOf(state.flow.sheets, state.flow.step);
+    const seated = round === null ? null : seatLatecomer(round, participantId);
+    if (seated === null) return null;
+    const seq = this.currentSeq() + 1;
+    this.writeFlow(state, { ...state.flow, sheets: withSheetRound(state.flow.sheets, seated), seq });
+    return { round: seated, seq };
+  }
+
+  /** Tells every browser but `exclude` the numbers of the sheets after a latecomer sat down (`sheet.count`): how many
+   *  write in the round, and how many rounds there are now. */
+  private tellSheetCounts(seated: { round: SheetRound; seq: number }, exclude: WebSocket): void {
+    const { notes } = this.readContent();
+    const ideas = ideasOf(notes, seated.round.step);
+    const view = sheetViewFor(seated.round, ideas, "");
+    const { flow, agenda } = this.readFlow();
+    const sight: Sight = { level: sightOf(agenda, flow), teams: this.readTeams() };
+    this.deliver(
+      seated.seq,
+      (viewer, attachment) => {
+        const hidden = attachment.hidden ?? hiddenAt(notes, sight, viewer);
+        const event: ServerEvent = {
+          type: "sheet.count",
+          seq: seated.seq,
+          step: view.step,
+          round: view.round,
+          rounds: view.rounds,
+          written: view.written,
+          writers: view.writers,
+          hidden,
+        };
+        return { frames: [JSON.stringify(event)], hidden };
+      },
+      exclude,
+    );
+  }
+
+  /** Whether the wall's notes hold the sheet and the row of an idea (schema 6). One row read. */
+  private sheetColumns(): boolean {
+    return Number(this.getMeta("schemaVersion") ?? "0") >= NOTES_SHEETS;
+  }
+
+  /** Gives the notes of a wall of an older build the columns of the sheets, and of schema 5 where it lacks them
+   *  (every note of it counts from step 0 and is no action, which the defaults say), and makes it a wall of schema 6.
+   *  Called in the transaction of the change of the agenda that adds „Brainwriting 6-3-5“, never on a visit. */
+  private addSheetColumns(): void {
+    if (!this.noteSteps()) {
+      this.sql.exec("ALTER TABLE notes ADD COLUMN step INTEGER NOT NULL DEFAULT 0");
+      this.sql.exec("ALTER TABLE notes ADD COLUMN action TEXT");
+    }
+    this.sql.exec("ALTER TABLE notes ADD COLUMN sheet INTEGER");
+    this.sql.exec("ALTER TABLE notes ADD COLUMN sheet_row INTEGER");
+    this.setMeta("schemaVersion", String(NOTES_SHEETS));
+  }
+
   /** Whether the wall has stored a ballot ever: the table is made with the first one. */
   private hasBallots(): boolean {
     return this.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ballots'").toArray().length > 0;
@@ -1743,6 +2044,12 @@ export class WallRoom extends DurableObject<Env> {
       return;
     }
     const state = this.readFlow();
+    // a round of writing whose time is up („Brainwriting 6-3-5“): the sheets pass on
+    const round = decideSheetAuto(state.flow, state.agenda.steps, now);
+    if (round !== null) {
+      await this.moveRound(state, round, now);
+      return;
+    }
     const decision = decideAuto(state.flow, state.agenda, now);
     // the step's time is up: the wall moves on as if the moderation had pressed „Weiter“, and arms the next alarm
     if (decision?.kind === "changed") {
@@ -1815,7 +2122,7 @@ export class WallRoom extends DurableObject<Env> {
   /** Whether the wall's notes keep the step they were written in and their action (schema 5): a wall made by this
    *  build. One row read. */
   private noteSteps(): boolean {
-    return Number(this.getMeta("schemaVersion") ?? "0") >= SCHEMA_VERSION;
+    return Number(this.getMeta("schemaVersion") ?? "0") >= NOTES_STEPS;
   }
 
   /** The ids of the wall's notes: what tells a turn's note that is gone from one that is there. */
@@ -1868,6 +2175,8 @@ export class WallRoom extends DurableObject<Env> {
     // a step that votes: one's own ballot in it and how many have voted, never anybody else's ballot; and the
     // results of what is counted
     const round = roundOf(flow.votes, flow.step);
+    // a step of writing rounds: the sheet in front of this person, and the counts, nothing of any other sheet
+    const sheets = agenda.steps[flow.step]?.sheets === true ? sheetRoundOf(flow.sheets, flow.step) : null;
     return {
       type: "sync",
       protocolVersion: PROTOCOL_VERSION,
@@ -1895,6 +2204,7 @@ export class WallRoom extends DurableObject<Env> {
       manual: flow.manual ?? [],
       // the steps that reveal by turn: how many are shown and left, never the order
       turns: (flow.turns ?? []).map((round) => turnViewOf(round, (id) => content.notes.some((note) => note.id === id))),
+      sheet: sheets === null ? null : sheetViewFor(sheets, ideasOf(content.notes, flow.step), participantId),
     };
   }
 
@@ -1903,7 +2213,7 @@ export class WallRoom extends DurableObject<Env> {
   private readContent(): { notes: StoredNote[]; groups: Group[]; seq: number } {
     const layout = this.readPositions();
     let seq = layout.seq;
-    const columns = this.noteSteps() ? NOTE_COLUMNS : NOTE_COLUMNS_PLAIN;
+    const columns = this.sheetColumns() ? NOTE_COLUMNS_SHEETS : this.noteSteps() ? NOTE_COLUMNS : NOTE_COLUMNS_PLAIN;
     const notes = this.sql
       .exec(`SELECT ${columns} FROM notes ORDER BY created_at, id`)
       .toArray()
@@ -1918,6 +2228,7 @@ export class WallRoom extends DurableObject<Env> {
           createdAt: Number(row.created_at),
           updatedAt: Number(row.updated_at),
           ...stepAndAction(row),
+          ...sheetOf(row),
         };
       });
     const groups = this.readGroups();
@@ -2123,6 +2434,18 @@ function stepAndAction(row: { step?: unknown; action?: unknown }): { step?: numb
   const step = Number(row.step ?? 0);
   const action = typeof row.action === "string" ? (JSON.parse(row.action) as NoteAction) : null;
   return { ...(step > 0 ? { step } : {}), ...(action === null ? {} : { action }) };
+}
+
+/** The sheet and the row of an idea of „Brainwriting 6-3-5“ as a frame carries them: only where there is one
+ *  (schema 6). */
+function sheetOf(row: { sheet?: unknown; sheet_row?: unknown }): { sheet?: SheetPlace } {
+  if (row.sheet === null || row.sheet === undefined || row.sheet_row === null || row.sheet_row === undefined) return {};
+  return { sheet: { n: Number(row.sheet), row: Number(row.sheet_row) } };
+}
+
+/** The ideas on the sheets of step `step`: the notes written in it that stand on a sheet. */
+function ideasOf(notes: readonly StoredNote[], step: number): StoredNote[] {
+  return notes.filter((note) => note.sheet !== undefined && (note.step ?? 0) === step);
 }
 
 /** Where a note lies: where it was moved to last, or where it was made, in no group. */

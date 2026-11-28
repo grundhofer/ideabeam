@@ -16,6 +16,7 @@ import {
 } from "./agenda.js";
 import { NO_CLOCK, stoppedClock } from "./clock.js";
 import type { Actor } from "./rules.js";
+import { roundsOf, sheetRoundOf, type SheetRound } from "./sheets.js";
 import { shownByTurn, turnRoundOf, type TurnRound } from "./turns.js";
 import type { Seen } from "./visibility.js";
 import { openRound, roundOf, type VoteRound } from "./vote.js";
@@ -52,6 +53,10 @@ export interface Flow {
    *  when it first entered each, with how many are shown. Note ids: this never leaves the worker. Left out while there
    *  is none. */
   turns?: TurnRound[];
+  /** The sheets of the steps of writing rounds the wall has entered („Brainwriting 6-3-5“, domain/sheets.ts): the
+   *  groups with their seats, where each sheet lies and the round, formed when the wall first entered each. Ids of
+   *  participants: this never leaves the worker. Left out while there is none. */
+  sheets?: SheetRound[];
 }
 
 /** The row as the builds before methods wrote it (schema 3): the phase and the clock. */
@@ -87,6 +92,7 @@ export function readStoredFlow(stored: unknown, agenda: ResolvedAgenda | null): 
       ...(Array.isArray(value.votes) && value.votes.length > 0 ? { votes: value.votes } : {}),
       ...(Array.isArray(value.manual) && value.manual.length > 0 ? { manual: value.manual } : {}),
       ...(Array.isArray(value.turns) && value.turns.length > 0 ? { turns: value.turns } : {}),
+      ...(Array.isArray(value.sheets) && value.sheets.length > 0 ? { sheets: value.sheets } : {}),
     };
     return { flow, legacy: agenda === null ? agendaOf("still-sammeln") : null };
   }
@@ -153,6 +159,7 @@ export const NO_STEP: StepContext = {
     ballot: false,
     turn: false,
     decide: false,
+    sheet: false,
   },
 };
 
@@ -220,13 +227,15 @@ export type StepDecision =
    *  notes it did not have (`notes.revealed`) before the step. `opens`: the step moved to votes and the wall enters
    *  it for the first time: its options are frozen now (domain/vote.ts, `openRound`), in the same row. `turns`: the
    *  step moved to reveals by turn and the wall enters it for the first time: its order is frozen now
-   *  (domain/turns.ts), in the same row. */
+   *  (domain/turns.ts), in the same row. `sheets`: the step moved to is one of writing rounds and the wall enters it
+   *  for the first time: its groups and sheets are formed now (domain/sheets.ts), in the same row. */
   | {
       kind: "changed";
       flow: Pick<Flow, "step" | "reach" | "clock">;
       widens: boolean;
       opens: boolean;
       turns: boolean;
+      sheets: boolean;
     };
 
 /** What the moderation's `admin.step.go` makes of a wall's flow (docs/architektur-methoden.md 4): forward, back or
@@ -257,6 +266,7 @@ export function decideStep(
     widens: stepWidens(agenda, flow, command.to),
     opens: agenda.steps[command.to]?.vote !== undefined && roundOf(flow.votes, command.to) === null,
     turns: agenda.steps[command.to]?.turns === true && turnRoundOf(flow.turns, command.to) === null,
+    sheets: agenda.steps[command.to]?.sheets === true && sheetRoundOf(flow.sheets, command.to) === null,
   };
 }
 
@@ -281,14 +291,20 @@ export function stepReveals(agenda: Pick<ResolvedAgenda, "steps">, flow: Pick<Fl
 
 /** When the step the wall is in moves on by itself, or null: it does not (it waits for „Weiter“, its clock is not
  *  running, the moderation switched its moving on off, or it is the last step). The moment is the end of the
- *  step's clock: pausing the clock stops it, „5 Minuten mehr“ moves it (stage M4). */
+ *  step's clock: pausing the clock stops it, „5 Minuten mehr“ moves it (stage M4). A step of writing rounds
+ *  („Brainwriting 6-3-5“) moves its rounds on so, never itself: its last round waits for „Weiter“
+ *  (domain/sheets.ts, `sheetAutoAt`). */
 export function autoAt(
   agenda: Pick<ResolvedAgenda, "steps">,
-  flow: Pick<Flow, "step" | "clock" | "manual">,
+  flow: Pick<Flow, "step" | "clock" | "manual"> & Partial<Pick<Flow, "sheets">>,
 ): number | null {
   const step = agenda.steps[flow.step];
   if (step === undefined || step.advance !== "auto" || flow.step + 1 >= agenda.steps.length) return null;
   if ((flow.manual ?? []).includes(flow.step)) return null;
+  if (step.sheets === true) {
+    const round = sheetRoundOf(flow.sheets, flow.step);
+    if (round === null || round.round + 1 >= roundsOf(round)) return null;
+  }
   if (flow.clock.leftMs !== null || flow.clock.endsAt === null) return null;
   return flow.clock.endsAt;
 }
@@ -298,7 +314,7 @@ export function autoAt(
 export function nextAlarm(
   retentionAt: number,
   agenda: Pick<ResolvedAgenda, "steps">,
-  flow: Pick<Flow, "step" | "clock" | "manual">,
+  flow: Pick<Flow, "step" | "clock" | "manual"> & Partial<Pick<Flow, "sheets">>,
 ): number {
   const at = autoAt(agenda, flow);
   return at === null ? retentionAt : Math.min(retentionAt, at);
@@ -308,6 +324,8 @@ export function nextAlarm(
  *  or null: nothing is due. An alarm that rings late finds the step moved on already, or the time moved: it does
  *  nothing; one that rings twice finds the next step, whose time has not run out. */
 export function decideAuto(flow: Flow, agenda: Pick<ResolvedAgenda, "steps">, now: number): StepDecision | null {
+  // a step of writing rounds moves its rounds on, not itself (domain/sheets.ts, `decideSheetAuto`)
+  if (agenda.steps[flow.step]?.sheets === true) return null;
   const at = autoAt(agenda, flow);
   if (at === null || now < at) return null;
   return decideStep(flow, agenda, { from: flow.step, to: flow.step + 1 }, { role: "admin" }, now);

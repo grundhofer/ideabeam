@@ -25,6 +25,11 @@ import { shareTeam, type TeamSight } from "./teams.js";
 // each step and the set of notes shown by turn (`NoteSight`, made by `sightOf` in domain/flow.ts). Where every note
 // is seen alike the level stands alone, as before (`Seen`).
 //
+// The ideas of „Brainwriting 6-3-5“ (domain/sheets.ts) stand on sheets, not on the surface: while they are not shown
+// to everybody, nobody gets one as a note, their writer neither (`Note.sheet`). During the rounds a person reads the
+// sheet in front of them through its own view (`sheetViewFor`), which holds nothing of any other sheet; the step after
+// the rounds shows every idea to everybody at once.
+//
 // The worker stores notes with their writer (`StoredNote`) and sends them through the functions below: a snapshot
 // and an export through `notesFor`, a stored change through `eventFor`, the revealing through `revealedFor`. They
 // are the only way from a stored note to a frame, so snapshot and stream cannot disagree about what a person reads.
@@ -64,14 +69,19 @@ export function maySeeNote(sight: NoteLevel, note: Pick<Note, "mine"> & { shared
 /** Whether a person may read a stored note: what `maySeeNote` says, with whether it is theirs and whether it is
  *  shared worked out from its writer, and its level from the step it was written in. */
 export function maySeeStored(
-  note: Pick<StoredNote, "authorId" | "createdAt"> & { id?: string; step?: number | undefined },
+  note: Pick<StoredNote, "authorId" | "createdAt"> & {
+    id?: string;
+    step?: number | undefined;
+    sheet?: StoredNote["sheet"] | undefined;
+  },
   sight: Seen,
   viewer: string | null,
   teams?: TeamSight | null,
 ): boolean {
   const level = levelFor(sight, note);
   if (level === "all") return true;
-  if (viewer === null) return false;
+  // an idea on a sheet is no note of anybody's until everybody sees it: the sheet's own view tells it
+  if (viewer === null || note.sheet !== undefined) return false;
   if (note.authorId === viewer) return true;
   return level === "team" && shareTeam(teams, note.authorId, viewer, note.createdAt);
 }

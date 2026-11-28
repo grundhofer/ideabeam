@@ -46,6 +46,11 @@ import { CATALOGUE } from "./catalogue.js";
 // it is widely known by is marked „Register offen“ in the catalogue, and the method is never called by it. A score's
 // criteria that are the step's own (`criteria`), the roles of a step's teams (`roles`, with what each team does) and
 // the fields a wall begins with (`fields`) stand with their method.
+//
+// „Brainwriting 6-3-5“ (PLAN.md 7.2, no. 37): our own texts; the catalogue of docs/methoden-katalog.md has no entry for
+// it (PLAN.md 2.3 named it for later). Its name is the owner's choice and says the method's numbers (six people, three
+// ideas, five minutes); the register has not been searched for „6-3-5“ (docs/recherche-methoden.md, „Lizenzen“: „nicht
+// in Registern geprüft“), and nothing else is said as „auch bekannt als“. The texts claim nothing about why it works.
 
 /** Where the attribution of a Liberating Structure leads: the source, and the licence. */
 export const LIBERATING_STRUCTURES_URL = "https://www.liberatingstructures.com";
@@ -510,6 +515,39 @@ export const METHOD_TEXTS: Readonly<Record<MethodLanguage, CatalogueTexts>> = {
           },
         },
       },
+      brainwriting: {
+        name: "Brainwriting 6-3-5",
+        short:
+          "Jede Person schreibt drei Ideen auf ein Blatt und reicht es in Runden weiter; heraus kommen aufeinander aufbauende Ideen und eine Rangfolge.",
+        when: "Wenn ihr viele Ideen braucht, die aufeinander aufbauen, und alle gleich zu Wort kommen sollen, auch die Stillen.",
+        result: "Je Blatt die Ideen aller Runden ohne Namen, gebündelt, mit Stimmen und Rangfolge.",
+        steps: {
+          intro: {
+            name: "Frage und Ablauf vorstellen",
+            hint: "Die Moderation stellt die Frage vor: Jede Runde schreibt ihr bis zu drei Ideen auf das Blatt vor euch, dann wandert es weiter.",
+          },
+          rounds: {
+            name: "Schreibrunden",
+            hint: "Schreib bis zu drei Ideen auf das Blatt vor dir. Darüber stehen die Reihen der anderen, ohne Namen: Greif sie auf oder schreib Neues.",
+          },
+          reveal: {
+            name: "Alle Blätter aufdecken",
+            hint: "Jede Idee jedes Blatts ist jetzt für alle sichtbar, ohne Namen, Blatt für Blatt nebeneinander. Lest sie in Ruhe.",
+          },
+          cluster: {
+            name: "Bündeln",
+            hint: "Bündelt, was zusammengehört, von Hand oder mit „Ordnen“, und gebt jedem Bündel einen Namen.",
+          },
+          vote: {
+            name: "Wählen",
+            hint: "Verteilt eure Punkte verdeckt; alle sehen nur das Ergebnis, wenn ausgezählt ist.",
+          },
+          discuss: {
+            name: "Ergebnis besprechen",
+            hint: "Sprecht über die Ideen oben in der Rangfolge und darüber, was ihr mit ihnen macht.",
+          },
+        },
+      },
       free: {
         name: "Freie Wand",
         short:
@@ -933,6 +971,39 @@ export const METHOD_TEXTS: Readonly<Record<MethodLanguage, CatalogueTexts>> = {
           agree: {
             name: "Agree, with owners and review date",
             hint: "The moderation agrees on each result: which goal it belongs to, its target, who owns it and when you check it.",
+          },
+        },
+      },
+      brainwriting: {
+        name: "Brainwriting 6-3-5",
+        short:
+          "Everyone writes three ideas on a sheet and passes it on in rounds; you get ideas that build on each other, and a ranking.",
+        when: "When you need many ideas that build on each other, and everyone should have an equal say, the quiet ones too.",
+        result: "Each sheet's ideas from every round, without names, bundled, with votes and a ranking.",
+        steps: {
+          intro: {
+            name: "Present the question and the flow",
+            hint: "The moderation presents the question: each round you write up to three ideas on the sheet in front of you, then it moves on.",
+          },
+          rounds: {
+            name: "Writing rounds",
+            hint: "Write up to three ideas on the sheet in front of you. Above them are the others' rows, without names: build on them or write something new.",
+          },
+          reveal: {
+            name: "Reveal all sheets",
+            hint: "Every idea of every sheet is now there for everyone, without names, sheet by sheet side by side. Read them calmly.",
+          },
+          cluster: {
+            name: "Group",
+            hint: "Bundle what belongs together, by hand or with “Group notes”, and give each bundle a name.",
+          },
+          vote: {
+            name: "Vote",
+            hint: "Spread your points in private; everyone sees only the result once it is counted.",
+          },
+          discuss: {
+            name: "Discuss the result",
+            hint: "Talk about the ideas at the top of the ranking and what you do with them.",
           },
         },
       },
