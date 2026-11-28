@@ -178,7 +178,12 @@ export function PrivacyDe() {
           ob der Titel von einer Person oder von der KI stammt und ob das Ordnen die Gruppe unberührt lässt. Wer eine
           Gruppe angelegt oder geändert hat, wird nicht gespeichert. Eine Wand der Methode „Annahmen prüfen“ beginnt mit
           fünf solchen Gruppen (den Feldern); ihre Titel stehen in der Sprache des Browsers, der die Wand anlegt, die
-          Sprache selbst wird nicht gespeichert.
+          Sprache selbst wird nicht gespeichert. Wählt die Moderation eine <strong>Vorlage</strong> (beim Anlegen oder
+          später unter „Mehr“), beginnt die Wand mit deren Feldern als solchen Gruppen, und die Wand speichert in einer
+          Zeile, welche Vorlage sie hat, in welcher Sprache (der des Browsers der Moderation) und welche Gruppe für
+          welches Feld steht. Eine neue Vorlage überschreibt diese Zeile; leere Felder der alten Vorlage werden dabei
+          gelöscht. Welche Felder leer sind, rechnet jeder Browser aus dem, was er ohnehin hat; gespeichert wird es
+          nicht.
         </li>
         <li>
           <strong>Stimmen:</strong> in einem Schritt, in dem gewählt wird, je Person ein Stimmzettel: welche Optionen
@@ -401,6 +406,15 @@ export function PrivacyDe() {
         Mal schreibt, also beim nächsten Lauf irgendeiner Wand; bis dahin bleiben sie stehen.
       </p>
       <p>
+        <strong>In Felder ordnen.</strong> Auf einer Wand mit Vorlage kann die Moderation „In Felder ordnen“ wählen.
+        Dann entfällt die erste Anfrage mit allen Zetteln: An denselben Dienst gehen in Stapeln zu 50 die Zettel, die in
+        keinem Feld und in keiner von einer Person angelegten oder umbenannten Gruppe liegen, und mit ihnen{" "}
+        <strong>die Titel der Felder</strong> (so, wie die Gruppen gerade heißen) und{" "}
+        <strong>der Hinweis der Vorlage</strong>, was in ein Feld gehört. Sonst gilt dasselbe wie für „Ordnen“: der
+        Vorschlag nur im Browser der Moderation, die Zeile für „Rückgängig“ (dazu, welche Felder gefüllt wurden und wie
+        groß ihre Rahmen vorher waren), die Grenzen und der Zähler.
+      </p>
+      <p>
         <strong>Ohne KI.</strong> Wer nicht will, dass die Zettel an den KI-Dienst gehen, ordnet von Hand: Eine Gruppe,
         die eine Person anlegt, lässt das Ordnen samt ihren Zetteln unberührt, und diese Zettel gehen nie an den
         KI-Dienst. Ebenso eine Gruppe der KI, sobald eine Person sie umbenennt: Ab dann gehen ihre Zettel in späteren
@@ -443,12 +457,13 @@ export function PrivacyDe() {
         die Texte der aufgedeckten Zettel, die in keiner Gruppe liegen, die eine Person angelegt oder umbenannt hat
         (Abschnitt 3.4, „Ohne KI“): je Zettel eine nummerierte Zeile, in der Reihenfolge, in der sie geschrieben wurden.
         Die Anfragen, die die Zettel den Themen zuordnen, tragen dazu die Themen, die der Anbieter in der ersten Antwort
-        genannt hat. Außerdem gehen das Schema der erwarteten Antwort und technische Angaben mit (etwa, wie lang die
-        Antwort höchstens sein darf). Wie jeder Anfrage fügt der Browser hinzu: die IP-Adresse des Geräts,{" "}
-        <code>Origin</code> (die Adresse der Anwendung, nicht die der Wand), die Kennung des Browsers (User-Agent), die
-        bevorzugten Sprachen (Accept-Language) und, je nach Browser, weitere Angaben über Browser und Gerät (Client
-        Hints). Ein Referer und Cookies gehen nicht mit. Nur bei Anthropic kommen Kopfzeilen der Programmbibliothek von
-        Anthropic hinzu, die unter anderem Name und Version des Browsers nennen.
+        genannt hat; bei „In Felder ordnen“ (Abschnitt 3.4) entfällt die erste Anfrage, und die Anfragen tragen statt
+        der Themen die Titel der Felder und die Hinweise der Vorlage. Außerdem gehen das Schema der erwarteten Antwort
+        und technische Angaben mit (etwa, wie lang die Antwort höchstens sein darf). Wie jeder Anfrage fügt der Browser
+        hinzu: die IP-Adresse des Geräts, <code>Origin</code> (die Adresse der Anwendung, nicht die der Wand), die
+        Kennung des Browsers (User-Agent), die bevorzugten Sprachen (Accept-Language) und, je nach Browser, weitere
+        Angaben über Browser und Gerät (Client Hints). Ein Referer und Cookies gehen nicht mit. Nur bei Anthropic kommen
+        Kopfzeilen der Programmbibliothek von Anthropic hinzu, die unter anderem Name und Version des Browsers nennen.
       </p>
       <p>
         <strong>Nicht mit geht</strong>, wer einen Zettel geschrieben hat, kein Name, keine Kennung eines Zettels oder

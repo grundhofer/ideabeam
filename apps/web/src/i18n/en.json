@@ -776,7 +776,10 @@
     "keyUnreachable": "{{provider}} could not be reached, or the browser was not allowed to read the answer. Check the connection and try again.",
     "keyUnusable": "{{provider}} gave no usable answer. Try again, or group by hand.",
     "keyTimeout": "After two minutes {{provider}} was not done: the requests were cancelled. Try again, or group by hand.",
-    "keyLoad": "The part of the app that groups with your key could not be loaded. Check the connection and try again."
+    "keyLoad": "The part of the app that groups with your key could not be loaded. Check the connection and try again.",
+    "fieldsNone": "This wall has no fields any more for the AI to put notes into.",
+    "fieldsNonePlaced": "The AI put no note into a field. Every note stays where it lies.",
+    "invalidTemplate": "This method brings fields of its own and takes no template."
   },
   "key": {
     "entry": "Own AI key …",
@@ -989,5 +992,47 @@
       "addKey": "Add result",
       "hint": "Goal, target, owner and review date go into the file as you write them."
     }
+  },
+  "template": {
+    "legend": "Template",
+    "help": "A template puts fixed fields on the surface, each with a hint of what belongs there. The wall shows which fields are still empty.",
+    "none": "No template",
+    "noneShort": "An empty surface where you make groups yourselves.",
+    "fields": "Fields: {{fields}}",
+    "ownFields": "“{{method}}” brings fields of its own, so there is no template here.",
+    "open": "Template",
+    "dialogTitle": "The wall's template",
+    "dialogText": "The fields of a new template go below everything on the wall. Empty fields of the template before disappear; fields with notes or a new title stay as groups.",
+    "dialogTextHidden": "The fields of a new template go below everything on the wall. Empty fields of the template before disappear; fields with notes or a new title stay as groups. While notes are hidden, empty fields stay too: otherwise one could tell who wrote into which field.",
+    "apply": "Apply",
+    "saidSet": "Template changed: {{name}}.",
+    "saidNone": "Template removed."
+  },
+  "field": {
+    "option": "Field “{{title}}”, {{notes}}. {{state}}",
+    "emptyState": "Empty. What belongs here: {{prompt}}",
+    "prompt": "What belongs here: {{prompt}}",
+    "thinState": "Fewer than {{min}}\u00a0notes.",
+    "empty": "Empty",
+    "thin": "Few",
+    "gaps_one": "{{empty}} of 1\u00a0field empty: {{names}}.",
+    "gaps_other": "{{empty}} of {{count}}\u00a0fields empty: {{names}}.",
+    "thinList": "Fewer than {{min}}\u00a0notes in: {{names}}.",
+    "full_one": "The field is filled.",
+    "full_other": "All {{count}}\u00a0fields are filled.",
+    "hidden": "Which fields are empty, the wall shows once the notes are revealed.",
+    "arrange": "Sort into fields",
+    "arrangeHint": "The AI puts the notes that lie in no field into the fields they fit. For that the notes go to the AI with the fields' titles and hints, as with grouping.",
+    "count_one": "1\u00a0field",
+    "count_other": "{{count}}\u00a0fields",
+    "proposal": "The AI's proposal: {{notes}} into {{fields}}. Only you see it.",
+    "proposalLoose_one": "The AI's proposal: {{notes}} into {{fields}}, 1\u00a0note stays where it lies. Only you see it.",
+    "proposalLoose_other": "The AI's proposal: {{notes}} into {{fields}}, {{count}}\u00a0notes stay where they lie. Only you see it.",
+    "runningState_one": "The AI puts 1\u00a0note into the fields. That usually takes less than half a minute.",
+    "runningState_other": "The AI puts {{count}}\u00a0notes into the fields. That usually takes less than half a minute.",
+    "runningStateKey_one": "{{provider}} puts 1\u00a0note into the fields, with your key.",
+    "runningStateKey_other": "{{provider}} puts {{count}}\u00a0notes into the fields, with your key.",
+    "saidApplied_one": "Put into the fields: 1\u00a0note.",
+    "saidApplied_other": "Put into the fields: {{count}}\u00a0notes."
   }
 }

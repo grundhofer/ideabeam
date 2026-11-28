@@ -15,6 +15,7 @@ import {
   type RejectCode,
 } from "../protocol.js";
 import { decideArrangeApply, decideArrangeUndo, type ArrangeRecord } from "./arrange.js";
+import { decideFieldsApply } from "./fields.js";
 import type { StepContext } from "./flow.js";
 import { maySeeNote } from "./visibility.js";
 
@@ -77,6 +78,9 @@ export interface WallReader {
   /** The run that arranged the wall last, while it can be taken back, or null. The worker answers with all the wall
    *  remembers of it; a browser knows which run it was and no more. */
   arranged(): ArrangeRecord | Pick<ArrangeRecord, "runId"> | null;
+  /** The groups that stand for a field of the wall's template (domain/template.ts, `fieldGroupIds`). Left out: the
+   *  wall has none. */
+  fields?(): readonly string[];
 }
 
 export type Decision =
@@ -263,6 +267,8 @@ export function decide(wall: WallReader, command: ContentCommand, by: Actor, now
       return changed({ type: "group.deleted", groupId: command.groupId });
     case "admin.arrange.apply":
       return decideArrangeApply(wall, command, by, ctx);
+    case "admin.fields.apply":
+      return decideFieldsApply(wall, command, by, ctx);
     case "admin.arrange.undo":
       return decideArrangeUndo(wall, command, by, ctx);
   }

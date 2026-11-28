@@ -16,9 +16,11 @@ import type {
 import type { ResolvedAgenda } from "./agenda.js";
 import { numbersOf } from "./arrange.js";
 import { NO_CLOCK, stoppedClock } from "./clock.js";
+import { templateNumbers } from "./fields.js";
 import { NO_STEP, stepContext, type StepContext } from "./flow.js";
 import { decide, type WallReader } from "./rules.js";
 import type { TeamView } from "./teams.js";
+import { fieldGroupIds, type WallTemplate } from "./template.js";
 import type { TurnView } from "./turns.js";
 import type { Ballot, VoteResult, VoteRound } from "./vote.js";
 
@@ -75,6 +77,8 @@ export interface WallState extends WallContent {
   manual: number[];
   /** The steps that reveal by turn which the wall has entered: how many notes are shown and left (stage M5). */
   turns: TurnView[];
+  /** The wall's template with the groups that stand for its fields (domain/template.ts), or null: none. */
+  template: WallTemplate | null;
   // `notes` and `groups` are what the worker has told: the wall as it is stored. What a browser shows is `shown()`.
   /** The number of the last stored change this browser has heard of (protocol.ts, `seq`). */
   seq: number;
@@ -106,6 +110,7 @@ export const initialWallState: WallState = {
   teams: null,
   manual: [],
   turns: [],
+  template: null,
   notes: [],
   groups: [],
   seq: 0,
@@ -138,6 +143,7 @@ export function applyServerEvent(state: WallState, event: ServerEvent): WallStat
         teams: event.teams,
         manual: event.manual,
         turns: event.turns,
+        template: event.template ?? null,
         notes: event.notes,
         groups: event.groups,
         seq: event.seq,
@@ -228,6 +234,14 @@ export function applyServerEvent(state: WallState, event: ServerEvent): WallStat
     // the methods not reached yet changed (stage M7): the steps reached stand as they were
     case "agenda.changed":
       return { ...state, agenda: event.agenda, manual: event.manual, ...numbered(state, event.seq) };
+    // the moderation changed the template: the new fields' groups come, the old empty ones go (domain/fields.ts)
+    case "template.changed":
+      return {
+        ...state,
+        ...rearranged(state, [], event.removed, event.groups),
+        template: event.template,
+        ...numbered(state, event.seq, templateNumbers(event)),
+      };
     case "step.changed":
       return {
         ...state,
@@ -324,7 +338,13 @@ export function shown(state: WallState): WallContent {
   const me = self(state);
   if (me !== null) {
     for (const { command, at } of state.pending) {
-      const decision = decide(readerOf(content, state.arrangeRun), command, me, at, stepContextOf(state));
+      const decision = decide(
+        readerOf(content, state.arrangeRun, state.template),
+        command,
+        me,
+        at,
+        stepContextOf(state),
+      );
       if (decision.kind === "changed") content = applyChange(content, decision.change);
     }
   }
@@ -412,7 +432,11 @@ function rearranged(
 /** The wall's content as the rules ask about it, in a browser: every note says itself whether it is this
  *  browser's person's (`mine`). `arrangeRun` is the run that can be taken back, as far as a browser knows it: which
  *  one it was (`WallState.arrangeRun`). */
-export function readerOf(content: WallContent, arrangeRun: string | null = null): WallReader {
+export function readerOf(
+  content: WallContent,
+  arrangeRun: string | null = null,
+  template: WallTemplate | null = null,
+): WallReader {
   // every note a browser holds is one it may read: in a step of teams, its own or its team's (`shared`)
   let byId: Map<string, Note & { shared: true }> | null = null;
   const note = (id: string) =>
@@ -426,6 +450,7 @@ export function readerOf(content: WallContent, arrangeRun: string | null = null)
     groups: () => content.groups,
     members: (groupId) => content.notes.filter((n) => n.groupId === groupId).map((n) => n.id),
     arranged: () => (arrangeRun === null ? null : { runId: arrangeRun }),
+    fields: () => fieldGroupIds(template, content.groups),
   };
 }
 

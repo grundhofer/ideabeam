@@ -28,6 +28,7 @@ import {
   NOTE_TEXT_MAX,
   type Note,
 } from "@ideabeam/shared";
+import { fillWord } from "../lib/fields";
 import { changing, looseFrame, looseSpot, movedToAnywhere } from "../lib/surface/groups";
 import { boxOf, freeSpot, sizeOf } from "../lib/surface/notes";
 import { Field } from "../sebaro/react/Field";
@@ -211,6 +212,7 @@ export const WallList = memo(function WallList({
   paused = false,
   areas = null,
   ownArea = null,
+  fields,
 }: WallProps) {
   const { t } = useTranslation();
   const root = useRef<HTMLElement>(null);
@@ -470,6 +472,9 @@ export const WallList = memo(function WallList({
         const rows = inGroup.get(group.id) ?? [];
         const more = t("group.more", { title });
         const heading = headingId(group.id);
+        // a field of the template (PLAN.md 7.2, no. 36): how full it is after the count, its prompt while empty
+        const field = fields?.get(group.id);
+        const fill = field === undefined ? undefined : fillWord(t, field);
         return (
           <section key={group.id} aria-labelledby={heading}>
             {editing?.kind === "group" && editing.id === group.id ? (
@@ -485,6 +490,12 @@ export const WallList = memo(function WallList({
                 <h2 className="sb-list-header" id={heading} tabIndex={-1}>
                   <span className={group.title === "" ? "app-muted" : undefined}>{title}</span>{" "}
                   <span className="sb-list-header__count">{rows.length}</span>
+                  {fill !== undefined && (
+                    <>
+                      {" "}
+                      <span className="app-list__fill">{fill}</span>
+                    </>
+                  )}
                 </h2>
                 {!paused && (
                   <MenuButton
@@ -513,6 +524,8 @@ export const WallList = memo(function WallList({
               <ul className="sb-list" aria-labelledby={heading}>
                 {rows.map(noteRow)}
               </ul>
+            ) : field !== undefined && field.prompt !== "" ? (
+              <p className="sb-list-end">{t("field.prompt", { prompt: field.prompt })}</p>
             ) : (
               <p className="sb-list-end">{t("group.empty")}</p>
             )}

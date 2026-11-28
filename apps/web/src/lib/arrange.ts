@@ -90,6 +90,8 @@ export type Preview = {
   /** the box around everything the proposal places: what the view shows when the preview opens. null: nothing of
    *  the proposal is left */
   bounds: Box | null;
+  /** „In Felder ordnen“ (lib/fields.ts): how many notes go into a field */
+  placed?: number;
 };
 
 // The name the preview's command goes by. It is never sent: `admin.arrange.apply` gets an id of its own.
@@ -124,7 +126,12 @@ export function previewOf(content: WallContent, proposal: Proposal, groupIds: re
 
 /** The wall's last arrangement as this browser saw it arrive: the run, and the number the wall stood at right after
  *  it (store/wall.ts). */
-export type Arranged = { runId: string; seq: number };
+export type Arranged = {
+  runId: string;
+  seq: number;
+  /** „In Felder ordnen“ (lib/fields.ts): how many notes it put into the fields. Left out: a run that made groups */
+  placed?: number;
+};
 
 /** Whether „Rückgängig“ has to ask first. Taking a run back puts every note the run moved where it lay before, also
  *  one that somebody has moved since, and takes the run's groups away, also one that was moved since; a group that

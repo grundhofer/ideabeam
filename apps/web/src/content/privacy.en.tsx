@@ -161,7 +161,11 @@ export function PrivacyEn() {
           (section 3.4): whether the title comes from a person or from the AI and whether grouping leaves the group
           untouched. Who created or changed a group is not stored. A wall of the method “Test your assumptions” begins
           with five such groups (the fields); their titles are in the language of the browser that creates the wall, and
-          the language itself is not stored.
+          the language itself is not stored. If the facilitator chooses a <strong>template</strong> (when creating the
+          wall or later under “More”), the wall begins with its fields as such groups, and the wall stores in one row
+          which template it has, in which language (that of the facilitator’s browser) and which group stands for which
+          field. A new template overwrites this row; empty fields of the old template are deleted then. Which fields are
+          empty, every browser works out from what it has anyway; it is not stored.
         </li>
         <li>
           <strong>Votes:</strong> in a step in which people vote, one ballot per person: which options (groups or notes)
@@ -370,6 +374,14 @@ export function PrivacyEn() {
         the next time it writes the row, that is, at the next run of any wall; until then they stay.
       </p>
       <p>
+        <strong>Sort into fields.</strong> On a wall with a template the facilitator can choose “Sort into fields”. Then
+        the first request with all notes is left out: to the same service go, in batches of 50, the notes that lie in no
+        field and in no group a person created or renamed, and with them <strong>the fields’ titles</strong> (as the
+        groups are named now) and <strong>the template’s hint</strong> of what belongs in a field. Otherwise the same
+        holds as for grouping: the proposal only in the facilitator’s browser, the row for “Undo” (with which fields
+        were filled and how large their frames were before), the limits and the counter.
+      </p>
+      <p>
         <strong>Without AI.</strong> Whoever does not want the notes to go to the AI service groups by hand: grouping
         leaves a group that a person creates untouched, with its notes, and these notes never go to the AI service. So
         does a group of the AI as soon as a person renames it: from then on its notes no longer go out in later runs; in
@@ -411,12 +423,14 @@ export function PrivacyEn() {
         question (or the own question of the method the wall is in, section 3.4) and the texts of the revealed notes
         that lie in no group a person created or renamed (section 3.4, “Without AI”): one numbered line per note, in the
         order they were written. The requests that assign the notes to the themes also carry the themes the provider
-        named in its first answer. In addition the schema of the expected answer and technical details go along (such as
-        how long the answer may be at most). As with every request, the browser adds: the IP address of the device,{" "}
-        <code>Origin</code> (the address of the application, not that of the wall), the browser’s identification
-        (User-Agent), the preferred languages (Accept-Language) and, depending on the browser, further details about
-        browser and device (client hints). No referrer and no cookies go along. With Anthropic alone, headers of
-        Anthropic’s program library are added, which name, among other things, the browser’s name and version.
+        named in its first answer; with “Sort into fields” (section 3.4) the first request is left out, and the requests
+        carry the fields’ titles and the template’s hints instead of the themes. In addition the schema of the expected
+        answer and technical details go along (such as how long the answer may be at most). As with every request, the
+        browser adds: the IP address of the device, <code>Origin</code> (the address of the application, not that of the
+        wall), the browser’s identification (User-Agent), the preferred languages (Accept-Language) and, depending on
+        the browser, further details about browser and device (client hints). No referrer and no cookies go along. With
+        Anthropic alone, headers of Anthropic’s program library are added, which name, among other things, the browser’s
+        name and version.
       </p>
       <p>
         <strong>What does not go along:</strong> who wrote a note, any name, any identifier of a note or a person, where

@@ -46,6 +46,12 @@ export interface ArrangeRecord {
   made: string[];
   /** The groups the run took away, as they were. */
   gone: Group[];
+  /** „In Felder ordnen“ (domain/fields.ts): the fields the run put notes into. They are locked, and a note that lies
+   *  in one of them is put back all the same. */
+  into?: string[];
+  /** „In Felder ordnen“: the fields whose frames grew, as they were before; taking the run back gives them their size
+   *  again, where they are still there. */
+  framed?: Group[];
 }
 
 /** How many numbers a stored change takes (protocol.ts, `seq`): one, except an arrangement that is applied or
@@ -165,12 +171,20 @@ export function decideArrangeUndo(
   // a group the run took away comes back, unless somebody made one under its id since
   const restored = last.gone.filter((group) => !existing.has(group.id));
   const back = new Set(restored.map((group) => group.id));
+  // „In Felder ordnen“ (domain/fields.ts): the fields it filled are locked, and their notes go back all the same; the
+  // frames that grew get their size again, where they are still there
+  const into = new Set(last.into ?? []);
+  for (const frame of last.framed ?? []) {
+    const now = existing.get(frame.id);
+    if (now !== undefined && (now.w !== frame.w || now.h !== frame.h))
+      restored.push({ ...now, w: frame.w, h: frame.h });
+  }
 
   const moves: NoteMove[] = [];
   for (const [noteId, [x, y, groupId]] of Object.entries(last.before)) {
     const now = wall.placement(noteId);
     if (now === null) continue;
-    if (now.groupId !== null && existing.get(now.groupId)?.locked === true) continue;
+    if (now.groupId !== null && existing.get(now.groupId)?.locked === true && !into.has(now.groupId)) continue;
     // The group the note was in: back again, or still there. One that is gone for good is no group, and neither is
     // a locked one under the old id: the run never took a note out of a locked group, so somebody has locked it
     // since (renamed it, or made a group under that id), and a locked group is not this command's to fill.

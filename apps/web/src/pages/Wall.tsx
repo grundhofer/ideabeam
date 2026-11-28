@@ -49,6 +49,14 @@
 // With a key of its own (PLAN.md 4.5, „Eigener KI-Schlüssel“ in „Mehr“, store/key.ts) the moderation's browser asks
 // its own provider instead: the line under the action then names that provider, and a quiet line at the wall's top
 // says so and how to go back.
+//
+// A wall with a template (PLAN.md 7.2, no. 36) shows its fields as groups with their prompt inside while they are
+// empty, and how full each is as a word (components/Surface.tsx, WallList.tsx, lib/fields.ts). Its state says, in a
+// line under what to do now, which fields are still empty and which thin; for the moderation in the state's own type,
+// for everybody else as a quiet line; while notes are hidden from this browser it says that the gaps show after
+// revealing. Under it the moderation finds „In Felder ordnen“ wherever „Ordnen“ is offered: the AI puts the notes
+// that lie in no field into the fields, through the same preview, „Anwenden“ and „Rückgängig“ (store/arrange.ts).
+// „Mehr“ → „Vorlage“ changes the template (components/TemplateDialog.tsx).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
@@ -76,6 +84,9 @@ import {
   stepHint,
   stepName,
   stepReveals,
+  takesTemplate,
+  templateTexts,
+  THIN_BELOW,
   WALL_DAILY_RUNS,
   WALL_ID_PATTERN,
   type Ballot,
@@ -103,11 +114,13 @@ import { RankPanel } from "../components/Rank";
 import { Segmented } from "../components/Segmented";
 import { Surface, type WallHandle } from "../components/Surface";
 import { TeamsDialog } from "../components/Teams";
+import { TemplateDialog } from "../components/TemplateDialog";
 import { View } from "../components/View";
 import { WallList } from "../components/WallList";
 import { useLang } from "../i18n";
 import { exportWall, findWall } from "../lib/api";
 import { arrangeable, previewOf, undoAsks } from "../lib/arrange";
+import { fieldMarks, fieldsOf, fieldsPreviewOf } from "../lib/fields";
 import { clockLine, useClockTurns } from "../lib/clock";
 import { parseEstimate } from "../lib/estimate";
 import { saveText } from "../lib/download";
@@ -426,8 +439,15 @@ const NARROW = "(max-width: 63.99rem)";
  *  state. It is said to a screen reader once, when it appears; the seconds are read, not announced. No steps and no
  *  bar: the Worker answers once, when the whole run is over, and the app knows nothing in between. `provider`: the
  *  moderation's own, by its name, where its key is asked with. */
-function Waiting(props: { since: number; notes: number; provider: string | null; say(sentence: string): void }) {
-  const { since, notes, provider, say } = props;
+function Waiting(props: {
+  since: number;
+  notes: number;
+  provider: string | null;
+  /** „In Felder ordnen“: the sentence says the notes go into the fields */
+  fields: boolean;
+  say(sentence: string): void;
+}) {
+  const { since, notes, provider, fields, say } = props;
   const { t } = useTranslation();
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
@@ -436,8 +456,11 @@ function Waiting(props: { since: number; notes: number; provider: string | null;
   }, [since]);
   // with the moderation's own key the sentence names its provider, and says nothing of how long: that is measured
   // for Cloudflare alone
-  const sentence =
-    provider === null
+  const sentence = fields
+    ? provider === null
+      ? t("field.runningState", { count: notes })
+      : t("field.runningStateKey", { count: notes, provider })
+    : provider === null
       ? t("arrange.runningState", { count: notes })
       : t("arrange.runningStateKey", { count: notes, provider });
   const shows = seconds >= 1;
@@ -471,6 +494,7 @@ function OnWall({ wallId }: { wallId: string }) {
     setTeams,
     setAuto,
     setAgenda,
+    setTemplate,
     nextTurn,
   } = useWall.getState();
   const adminToken = useWalls((walls) => walls.adminTokens[wallId]);
@@ -499,7 +523,7 @@ function OnWall({ wallId }: { wallId: string }) {
   // an arrangement back once the wall has changed since; the dialog of the moderation's own key; and the one that
   // shows the wall's link as a QR code
   const [asking, setAsking] = useState<
-    "delete" | "erase" | "reveal" | "undo" | "key" | "qr" | "teams" | "agenda" | null
+    "delete" | "erase" | "reveal" | "undo" | "key" | "qr" | "teams" | "agenda" | "template" | null
   >(null);
   // The wall as its surface or as its list: the browser's choice, else the list in a narrow window (lib/wall-view.ts).
   // Either one answers the wall's two actions, „Neuer Zettel“ and „Neue Gruppe“.
@@ -526,8 +550,13 @@ function OnWall({ wallId }: { wallId: string }) {
   const stored = shown(state);
   const proposed = arranging.is === "preview" || arranging.is === "applying" ? arranging : null;
   const preview = useMemo(
-    () => (proposed === null ? null : previewOf(stored, proposed.proposal, proposed.groupIds)),
-    [stored, proposed],
+    () =>
+      proposed === null
+        ? null
+        : proposed.target === "fields"
+          ? fieldsPreviewOf(stored, state.template, proposed.proposal, proposed.groupIds)
+          : previewOf(stored, proposed.proposal, proposed.groupIds),
+    [stored, proposed, state.template],
   );
   const { notes, groups } = preview?.content ?? stored;
   // the moderation waits for a proposal or looks at one: its own changing of the wall rests
@@ -907,7 +936,14 @@ function OnWall({ wallId }: { wallId: string }) {
   const [run, setRun] = useState(state.arrangeRun);
   if (run !== state.arrangeRun) {
     setRun(state.arrangeRun);
-    setSaid(state.arrangeRun === null ? t("arrange.saidUndone") : t("arrange.saidApplied", { count: groups.length }));
+    setSaid(
+      state.arrangeRun === null
+        ? t("arrange.saidUndone")
+        : // „In Felder ordnen“ makes no group: it says how many notes went into the fields
+          arranged?.runId === state.arrangeRun && arranged.placed !== undefined
+          ? t("field.saidApplied", { count: arranged.placed })
+          : t("arrange.saidApplied", { count: groups.length }),
+    );
     if (state.arrangeRun === null && asking === "undo") setAsking(null);
   }
   // Taking the last arrangement back is the moderation's. Right after the run it loses nothing and acts at once;
@@ -933,6 +969,29 @@ function OnWall({ wallId }: { wallId: string }) {
   const unnamed = groups.filter((group) => group.title === "").length;
   // how many notes the AI may arrange: those in no group a person made by hand or renamed
   const free = useMemo(() => arrangeable({ notes, groups }), [notes, groups]);
+  // the template's fields as this browser shows them, and the line of their gaps (PLAN.md 7.2, no. 36): the empty
+  // ones by name, then the thin ones; while notes are hidden from this browser it cannot tell, and says so
+  const untitledWord = t("group.untitled");
+  const fieldViews = useMemo(
+    () => fieldsOf(state.template, { notes, groups }, untitledWord),
+    [state.template, notes, groups, untitledWord],
+  );
+  const fieldMarksOf = useMemo(() => (fieldViews.length === 0 ? undefined : fieldMarks(fieldViews)), [fieldViews]);
+  const gaps = (() => {
+    if (fieldViews.length === 0) return null;
+    if (writing || state.hidden > 0) return t("field.hidden");
+    const named = (fill: "empty" | "thin") =>
+      fieldViews.filter((field) => field.fill === fill).map((field) => field.title);
+    const empty = named("empty");
+    const thin = named("thin");
+    const said = [
+      empty.length === 0
+        ? t("field.full", { count: fieldViews.length })
+        : t("field.gaps", { count: fieldViews.length, empty: empty.length, names: empty.join(", ") }),
+    ];
+    if (thin.length > 0) said.push(t("field.thinList", { min: THIN_BELOW, names: thin.join(", ") }));
+    return said.join(" ");
+  })();
   // In a step of teams the sentence counts the team: its notes (the person's own and the team's, all this browser
   // holds) and its people. Not paced: a team writes few notes, and a sentence that lags behind the notes on the
   // surface (or names the wall's people where it speaks of the team) would say something else than it shows.
@@ -1003,10 +1062,17 @@ function OnWall({ wallId }: { wallId: string }) {
   const proposal =
     preview === null
       ? null
-      : t(preview.loose > 0 ? "arrange.proposalLoose" : "arrange.proposal", {
-          groups: t("wall.groupCount", { count: preview.groups }),
-          loose: t("wall.noteCount", { count: preview.loose }),
-        });
+      : proposed?.target === "fields"
+        ? // into fields: how many notes into how many fields, and how many stay where they lie
+          t(preview.loose > 0 ? "field.proposalLoose" : "field.proposal", {
+            notes: t("wall.noteCount", { count: preview.placed ?? 0 }),
+            fields: t("field.count", { count: preview.groups }),
+            count: preview.loose,
+          })
+        : t(preview.loose > 0 ? "arrange.proposalLoose" : "arrange.proposal", {
+            groups: t("wall.groupCount", { count: preview.groups }),
+            loose: t("wall.noteCount", { count: preview.loose }),
+          });
   const trouble = stood === "outdated" ? t("wall.outdated") : stood === "reconnecting" ? t("wall.reconnecting") : null;
   // in a step that votes the state says this person's standing and how many have voted, never what
   const voteSentence = !voting
@@ -1161,6 +1227,13 @@ function OnWall({ wallId }: { wallId: string }) {
     else if (adminToken !== undefined) ask(wallId, adminToken, lang);
     else useWall.setState({ rejected: { code: "NOT_ADMIN", command: "arrange" } });
   };
+  // „In Felder ordnen“ (PLAN.md 7.2, no. 36): the same way as „Ordnen“, into the template's fields
+  const startFields = () => {
+    setSaid("");
+    if (own !== null) askWithKey(wallId, own, lang, "fields");
+    else if (adminToken !== undefined) ask(wallId, adminToken, lang, "fields");
+    else useWall.setState({ rejected: { code: "NOT_ADMIN", command: "arrange" } });
+  };
   // the provider a run that is out asks: the moderation's own, or none: the Worker asks
   const asked = arranging.is === "running" && arranging.provider !== null ? keyName(arranging.provider) : null;
   const cancelArranging = () => {
@@ -1231,6 +1304,8 @@ function OnWall({ wallId }: { wallId: string }) {
     // in a step of teams a new note goes into the person's own team's area
     ownArea: teamStep && ownAreaOf !== undefined ? areaBox(ownAreaOf) : null,
     teamStep,
+    // the template's fields: their prompt and how full they are (PLAN.md 7.2, no. 36)
+    fields: fieldMarksOf,
   };
 
   // The wall's tools stand in its head, out of the content's way: the link as a key, and in „Mehr“ what belongs to
@@ -1342,6 +1417,10 @@ function OnWall({ wallId }: { wallId: string }) {
           // the moderation's own key: every provider of the list and an address of its own (the owner's word,
           // 2026-11-28)
           ...(admin ? [{ id: "app-more-key", label: t("key.entry"), onPress: () => setAsking("key") }] : []),
+          // the moderation's template: another one, or none (PLAN.md 7.2, no. 36); not for a method with fields of its own
+          ...(admin && state.agenda !== null && takesTemplate(state.agenda.items[0]?.methodId ?? "free")
+            ? [{ id: "app-more-template", label: t("template.open"), onPress: () => setAsking("template") }]
+            : []),
           // the moderation's agenda: the methods not reached yet may change (stage M7)
           ...(admin && state.agenda !== null
             ? [{ id: "app-more-agenda", label: t("wall.agenda.open"), onPress: () => setAsking("agenda") }]
@@ -1643,7 +1722,13 @@ function OnWall({ wallId }: { wallId: string }) {
               )}
               {arranging.is === "running" ? (
                 // the AI is asked: what happens, and for how long by now
-                <Waiting since={arranging.since} notes={arranging.notes} provider={asked} say={setSaid} />
+                <Waiting
+                  since={arranging.since}
+                  notes={arranging.notes}
+                  provider={asked}
+                  fields={arranging.target === "fields"}
+                  say={setSaid}
+                />
               ) : preview !== null ? (
                 <>
                   {/* a connection that is cut is said first; the proposal stands all the same */}
@@ -1654,6 +1739,23 @@ function OnWall({ wallId }: { wallId: string }) {
               ) : (
                 <>
                   <p className="app-state__note">{t(`wall.guide.${guide(standing)}`)}</p>
+                  {/* the template's gaps (PLAN.md 7.2, no. 36): for the moderation in the state's type, for everybody
+                      else as a quiet line; while notes are hidden from this browser, that they show after revealing */}
+                  {gaps !== null && (
+                    <p className={admin ? "app-state__note" : "app-state__note app-muted"} data-testid="gaps">
+                      {gaps}
+                    </p>
+                  )}
+                  {/* „In Felder ordnen“: the moderation's, where „Ordnen“ is offered and notes lie in no field */}
+                  {arranges && fieldViews.length > 0 && free > 0 && (
+                    <div className="app-state__key">
+                      <button className="sb-text-action" type="button" onClick={startFields}>
+                        <Icon name="move-to-folder" />
+                        {t("field.arrange")}
+                      </button>
+                      <p className="sb-action-hint">{t("field.arrangeHint")}</p>
+                    </div>
+                  )}
                   {/* in a step that arranges, „Ordnen“ is the zone's primary action: the way to the next step
                       stands here */}
                   {/* revealing by turn: the moderation may go on before every note is shown; the next step shows
@@ -1998,6 +2100,21 @@ function OnWall({ wallId }: { wallId: string }) {
           onSave={(next) => {
             setAgenda(next);
             setSaid(t("wall.agenda.saved"));
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {admin && (
+        <TemplateDialog
+          open={asking === "template"}
+          lang={lang}
+          current={state.template?.id ?? null}
+          hidden={step.seen !== "all"}
+          onSave={(next) => {
+            setTemplate(next === null ? null : { id: next, language: lang });
+            setSaid(
+              next === null ? t("template.saidNone") : t("template.saidSet", { name: templateTexts(lang, next).name }),
+            );
           }}
           onClose={() => setAsking(null)}
         />

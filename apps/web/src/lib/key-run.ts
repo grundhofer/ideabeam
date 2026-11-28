@@ -49,7 +49,15 @@ export const CALL_LIMIT_MS = 60_000;
  *  of the app of its own, and it did not load. `partial`: a part of the notes got no answer and lies in
  *  `proposal.loose`. */
 export type KeyRun =
-  | { ok: true; proposal: Proposal; partial: boolean; themes: Theme[]; usage: RunUsage }
+  | {
+      ok: true;
+      proposal: Proposal;
+      partial: boolean;
+      themes: Theme[];
+      usage: RunUsage;
+      /** „In Felder ordnen“ (`ArrangeInput.fields`): for each group of the proposal the field it is */
+      fields?: number[];
+    }
   | { ok: false; why: ProviderFailure | "LOAD"; usage: RunUsage };
 
 export type KeyRunOptions = {
@@ -191,5 +199,12 @@ export async function runWithKey(
   const run = await arrange(input, ask, { wait: (ms) => waited(ms, signal), hedgeAfter: HEDGE_AFTER_MS });
   if (signal.aborted) throw aborted();
   if (!run.ok) return { ok: false, why: heard.ended ?? heard.last ?? "UNUSABLE", usage: run.usage };
-  return { ok: true, proposal: run.proposal, partial: run.unanswered > 0, themes: run.themes, usage: run.usage };
+  return {
+    ok: true,
+    proposal: run.proposal,
+    partial: run.unanswered > 0,
+    themes: run.themes,
+    usage: run.usage,
+    ...(run.fields === undefined ? {} : { fields: run.fields }),
+  };
 }

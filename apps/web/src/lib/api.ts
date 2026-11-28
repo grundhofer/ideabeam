@@ -8,13 +8,16 @@ import {
   budgetSpentSchema,
   createWallResponseSchema,
   EXPORT_SESSION_SCHEME,
+  fieldsResponseSchema,
   wallInfoSchema,
   type AgendaItemRequest,
   type ArrangeErrorCode,
   type ArrangeLanguage,
   type ArrangeResponse,
   type CreateWallResponse,
+  type FieldsResponse,
   type MethodId,
+  type TemplateRequest,
   type WallInfo,
 } from "@ideabeam/shared";
 
@@ -29,12 +32,14 @@ export type Made =
 /** `method`: the method the wall runs (PLAN-METHODEN.md, packages/shared methods/catalogue.ts): „Still sammeln“
  *  starts with hidden writing, everyone writes for themselves until the moderation reveals; on a „Freie Wand“ every
  *  note is there for everyone at once. `unit`: what the estimates of a method that estimates count (stage M3).
- *  `language`: for a method that begins with fixed fields (stage M6), the language of their titles. */
+ *  `language`: for a method that begins with fixed fields (stage M6), the language of their titles. `template`: the
+ *  template whose fields the wall begins with (PLAN.md 7.2, no. 36). */
 export async function createWall(
   question: string,
   method: MethodId | AgendaItemRequest[],
   unit?: string,
   language?: "de" | "en",
+  template?: TemplateRequest,
 ): Promise<Made> {
   // an agenda of several methods (stage M7): the items as the form has them
   const items: AgendaItemRequest[] = Array.isArray(method)
@@ -54,6 +59,7 @@ export async function createWall(
       body: JSON.stringify({
         question,
         agenda: { items },
+        ...(template === undefined ? {} : { template }),
       }),
     });
     if (response.status === 429) {
@@ -129,6 +135,53 @@ export async function proposeArrangement(
   }
   if (response.ok) {
     const answer = arrangeResponseSchema.safeParse(body);
+    return answer.success ? { ok: true, answer: answer.data } : { ok: false, why: "UNKNOWN" };
+  }
+  const refused = arrangeErrorSchema.safeParse(body);
+  if (!refused.success) return { ok: false, why: "UNKNOWN" };
+  const { error, resetsAt, min } = refused.data;
+  return {
+    ok: false,
+    why: error,
+    ...(resetsAt === undefined ? {} : { resetsAt }),
+    ...(min === undefined ? {} : { min }),
+  };
+}
+
+/** A proposal of „In Felder ordnen“ with the fields its groups are, or why there is none: as `Proposed`. */
+export type FieldsProposed =
+  { ok: true; answer: FieldsResponse } | { ok: false; why: ArrangeFailure; resetsAt?: number; min?: number };
+
+/** „In Felder ordnen“ (PLAN.md 7.2, no. 36): asks the Worker to put the notes that lie in no field into the fields of
+ *  the wall's template. The same request as „Ordnen“ (admin token in the header, the language as the body), to its
+ *  own address; the Worker reads the notes and the fields from the wall. */
+export async function proposeFields(
+  wallId: string,
+  adminToken: string,
+  language: ArrangeLanguage,
+  signal?: AbortSignal,
+): Promise<FieldsProposed> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/walls/${encodeURIComponent(wallId)}/fields`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ language }),
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { ok: false, why: "NETWORK" };
+  }
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { ok: false, why: "UNKNOWN" };
+  }
+  if (response.ok) {
+    const answer = fieldsResponseSchema.safeParse(body);
     return answer.success ? { ok: true, answer: answer.data } : { ok: false, why: "UNKNOWN" };
   }
   const refused = arrangeErrorSchema.safeParse(body);

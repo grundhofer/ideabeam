@@ -776,7 +776,10 @@
     "keyUnreachable": "{{provider}} war nicht zu erreichen, oder der Browser durfte die Antwort nicht lesen. Prüf die Verbindung und versuch es noch mal.",
     "keyUnusable": "{{provider}} hat keine brauchbare Antwort gegeben. Versuch es noch mal, oder ordnet von Hand.",
     "keyTimeout": "Nach zwei Minuten war {{provider}} nicht fertig: Die Anfragen sind abgebrochen. Versuch es noch mal, oder ordnet von Hand.",
-    "keyLoad": "Der Teil der App, der mit deinem Schlüssel ordnet, ließ sich nicht laden. Prüf die Verbindung und versuch es noch mal."
+    "keyLoad": "Der Teil der App, der mit deinem Schlüssel ordnet, ließ sich nicht laden. Prüf die Verbindung und versuch es noch mal.",
+    "fieldsNone": "Diese Wand hat keine Felder mehr, in die die KI Zettel legen könnte.",
+    "fieldsNonePlaced": "Die KI hat keinen Zettel einem Feld zugeordnet. Alle Zettel bleiben, wo sie liegen.",
+    "invalidTemplate": "Diese Methode bringt eigene Felder mit und nimmt keine Vorlage."
   },
   "key": {
     "entry": "Eigener KI-Schlüssel …",
@@ -989,5 +992,47 @@
       "addKey": "Ergebnis hinzufügen",
       "hint": "Ziel, Zielwert, Verantwortliche und Prüftermin stehen in der Datei so, wie ihr sie schreibt."
     }
+  },
+  "template": {
+    "legend": "Vorlage",
+    "help": "Eine Vorlage legt feste Felder auf die Fläche, jedes mit einem Hinweis, was hineingehört. Die Wand zeigt, welche Felder noch leer sind.",
+    "none": "Ohne Vorlage",
+    "noneShort": "Eine leere Fläche, auf der ihr selbst Gruppen anlegt.",
+    "fields": "Felder: {{fields}}",
+    "ownFields": "„{{method}}“ bringt eigene Felder mit, darum gibt es hier keine Vorlage.",
+    "open": "Vorlage",
+    "dialogTitle": "Vorlage der Wand",
+    "dialogText": "Die Felder einer neuen Vorlage kommen unter alles, was auf der Wand liegt. Leere Felder der bisherigen Vorlage verschwinden, Felder mit Zetteln oder einem neuen Titel bleiben als Gruppen.",
+    "dialogTextHidden": "Die Felder einer neuen Vorlage kommen unter alles, was auf der Wand liegt. Leere Felder der bisherigen Vorlage verschwinden, Felder mit Zetteln oder einem neuen Titel bleiben als Gruppen. Solange Zettel verdeckt sind, bleiben auch die leeren Felder stehen: Sonst wäre zu sehen, wer in welches Feld geschrieben hat.",
+    "apply": "Übernehmen",
+    "saidSet": "Vorlage geändert: {{name}}.",
+    "saidNone": "Vorlage entfernt."
+  },
+  "field": {
+    "option": "Feld „{{title}}“, {{notes}}. {{state}}",
+    "emptyState": "Leer. Hierher gehört: {{prompt}}",
+    "prompt": "Hierher gehört: {{prompt}}",
+    "thinState": "Weniger als {{min}}\u00a0Zettel.",
+    "empty": "Leer",
+    "thin": "Wenig",
+    "gaps_one": "{{empty}} von 1\u00a0Feld leer: {{names}}.",
+    "gaps_other": "{{empty}} von {{count}}\u00a0Feldern leer: {{names}}.",
+    "thinList": "Weniger als {{min}}\u00a0Zettel in: {{names}}.",
+    "full_one": "Das Feld ist gefüllt.",
+    "full_other": "Alle {{count}}\u00a0Felder sind gefüllt.",
+    "hidden": "Welche Felder leer sind, zeigt die Wand nach dem Aufdecken.",
+    "arrange": "In Felder ordnen",
+    "arrangeHint": "Die KI legt die Zettel, die in keinem Feld liegen, in die passenden Felder. Dafür gehen die Zettel mit den Titeln und Hinweisen der Felder an die KI, wie beim Ordnen.",
+    "count_one": "1\u00a0Feld",
+    "count_other": "{{count}}\u00a0Feldern",
+    "proposal": "Vorschlag der KI: {{notes}} in {{fields}}. Nur du siehst ihn.",
+    "proposalLoose_one": "Vorschlag der KI: {{notes}} in {{fields}}, 1\u00a0Zettel bleibt, wo er liegt. Nur du siehst ihn.",
+    "proposalLoose_other": "Vorschlag der KI: {{notes}} in {{fields}}, {{count}}\u00a0Zettel bleiben, wo sie liegen. Nur du siehst ihn.",
+    "runningState_one": "Die KI legt 1\u00a0Zettel in die Felder. Das dauert meist unter einer halben Minute.",
+    "runningState_other": "Die KI legt {{count}}\u00a0Zettel in die Felder. Das dauert meist unter einer halben Minute.",
+    "runningStateKey_one": "{{provider}} legt 1\u00a0Zettel in die Felder, mit deinem Schlüssel.",
+    "runningStateKey_other": "{{provider}} legt {{count}}\u00a0Zettel in die Felder, mit deinem Schlüssel.",
+    "saidApplied_one": "In die Felder gelegt: 1\u00a0Zettel.",
+    "saidApplied_other": "In die Felder gelegt: {{count}}\u00a0Zettel."
   }
 }
