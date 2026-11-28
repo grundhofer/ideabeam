@@ -550,6 +550,16 @@ nicht deployt.
   prüfen“ als spätere Methode im Browser (der Worker-Test macht die Felder); der Dialog „Ablauf“, während ein anderer
   Tab der Moderation die Agenda ändert („Übernehmen“ schreibt darüber); Firefox und Safari.
 
+### Vorlagen und feste Felder (28.11.2026)
+
+Die „Vorlagen mit Lücken-Hinweis“ (PLAN.md 7.2, Nr. 36, Stand in PLAN.md Abschnitt 6) bauen auf den festen Feldern
+von M6 auf: Felder sind Gruppen, gesperrt, betitelt in der Sprache der Moderation, unter allem angelegt, was auf der
+Wand liegt (`fieldsTop`). Eine Vorlage ist keine Methode und ändert keinen Schritt: Eine freie Wand und die Wand jeder
+Methode können eine haben, eine Methode mit eigenen Feldern (`Method.fields`, „Annahmen prüfen“) nicht
+(`takesTemplate`). Die Felder einer Vorlage hält die Wand in einer eigenen Zeile fest (`meta 'template'`), anders als
+die von „Annahmen prüfen“, die danach gewöhnliche Gruppen sind: nur so kennt die Wand ihre Lücken und kann die KI Zettel
+in sie legen. Ihr Raster hat eigene Spalten je Vorlage (`templateBoxes`), die Größe eines Felds ist die von M6.
+
 ## 6 Risiken
 
 | Risiko | Gegenmittel |

@@ -157,7 +157,7 @@ dafür nicht nötig ist, wartet.
 
 | Idee | Warum später |
 |---|---|
-| Lücken-Hinweis gegen Vorlage | Braucht Vorlagen mit beschriebenen Feldern |
+| ~~Lücken-Hinweis gegen Vorlage~~ | Gebaut am 28.11.2026 als „Vorlagen mit Lücken-Hinweis“ (7.2, Nr. 36; Stand unter „Vorlagen mit Lücken-Hinweis“ in Abschnitt 6) |
 | Brainwriting 6-3-5 | Eigene Rundenmechanik, kein Flächen-Feature |
 | Rechen-Helfer | Ein anderes Gerät im Raum rechnet für die Moderation. Nur noch für die Reserve im Browser von Belang |
 | Sprachzettel | whisper-base 77 MB, deutsche Wortfehlerrate laut Whisper-Paper 18 bis 25 %. Erst Prototyp |
@@ -1064,6 +1064,53 @@ Ablehnungen, nie bis `wrangler deploy`. Mehr in `apps/web/CHECKS.md`.
 
 ---
 
+### Vorlagen mit Lücken-Hinweis (7.2, Nr. 36)
+
+**Stand (28.11.2026, Branch `vorlagen-luecken` auf `d443aed`):** gebaut, von dir nicht abgenommen, nicht deployt,
+nicht gepusht. Protokoll 13 (parallel bauen „Zettel-Kategorien“ und „Brainwriting 6-3-5“ ebenfalls auf 13; die
+führende Sitzung nummeriert beim Zusammenführen).
+
+- **Vorlagen** (`packages/shared/src/domain/template.ts`, Wörter in `templates/texts.ts`): „Stärken, Schwächen, Chancen,
+  Risiken“ (die Kurzbeschreibung sagt: eine Struktur zum Sammeln, keine Analyse), „Problem, Ursachen, Folgen,
+  Lösungen“, „Ziel, Hindernisse, Ressourcen, Nächste Schritte“, „Beteiligte nach Einfluss und Interesse“ (vier
+  Quadranten), „Geschäftsidee auf einer Seite“ (Kundschaft, Problem, Lösung, Nutzen, Kanäle, Kosten, Einnahmen) und
+  „Rückblick: Gut, Schlecht, Idee, Danke“. Jedes Feld hat einen Titel und eine Zeile, was hineingehört; Deutsch und
+  Englisch. Eine Vorlage ist keine Methode: Sie legt feste Felder auf die Fläche, auf einer freien Wand wie auf der
+  Wand einer Methode, außer bei einer Methode mit eigenen Feldern („Annahmen prüfen“, die ihre eigene Vorlage ist).
+- **Die Felder sind Gruppen** wie die von „Annahmen prüfen“: gesperrt (das Ordnen lässt sie in Ruhe), umbenennbar,
+  verschiebbar, löschbar, angelegt mit der Wand oder beim Wechsel der Vorlage unter allem, was auf der Wand liegt
+  (`fieldsTop`). Die Zeile `meta 'template'` sagt, welche Vorlage, in welcher Sprache, welche Gruppe für welches Feld
+  steht, und trägt die Nummer der Änderung. Sie steht in jedem `sync`.
+- **Lücken-Hinweis:** leer (kein Zettel) oder dünn (weniger als `THIN_BELOW` = 2), reine Funktion `fieldGaps`. Die
+  Wand sagt es im Stand: „5 von 7 Feldern leer: Problem, Lösung, … Weniger als 2 Zettel in: Kundschaft, Kosten.“, für
+  die Moderation in der Schrift des Stands, für alle anderen als ruhige Zeile; solange einem Browser Zettel verdeckt
+  sind: „Welche Felder leer sind, zeigt die Wand nach dem Aufdecken.“ Auf der Fläche steht am Kopf eines Felds „Leer“
+  oder „Wenig“ als Wort, in einem leeren Feld sein Hinweis; die Liste sagt dasselbe. Der Name des Felds für einen
+  Bildschirmleser enthält beides. Gerechnet wird im Browser aus dem, was er hat: keine Zeile.
+- **„In Felder ordnen“** (Taste unter der Zeile der Lücken, für die Moderation, wo „Ordnen“ angeboten wird und Zettel
+  außerhalb der Felder liegen): `packages/arrange` fragt ohne Themen-Aufruf mit der Zuordnungsanfrage von „Ordnen“, die
+  Felder (Titel der Gruppe, wie sie gerade heißt, und Hinweis der Vorlage) als Themen und danach „None of these“; was
+  dort landet oder keine Antwort bekam, bleibt liegen. Über den Worker (`POST /api/walls/:id/fields`, zählt gegen die
+  Läufe der Wand und das Neuronen-Budget wie „Ordnen“) oder mit eigenem Schlüssel im Browser (alle Anbieter samt
+  „Eigene Adresse“). Vorschau, „Anwenden“ (`admin.fields.apply`, gesagt als `arrange.applied` ohne neue Gruppen),
+  „Verwerfen“ und „Rückgängig“ wie bei „Ordnen“; ein zu kleiner Feldrahmen wächst mit.
+- **Wechsel der Vorlage** unter „Mehr“ → „Vorlage“ (`admin.template.set`, `template.changed`): Die neuen Felder kommen
+  unter alles; leere Felder der alten Vorlage, die noch ihren Titel tragen, verschwinden, aber nur, wenn alle alles
+  sehen (sonst verriete es, wer wohin geschrieben hat); „Ohne Vorlage“ nimmt sie weg.
+- **Export:** Name und Kurzbeschreibung der Vorlage, die Zeile der Lücken (nicht, solange Zettel verdeckt sind), je
+  Feld die Zettel, ein leeres Feld als „Leeres Feld. Hierher gehört: …“.
+- **Kosten:** eine Wand mit Vorlage schreibt beim Anlegen 1 + Anzahl der Felder Zeilen mehr (4 Felder: 5, 7 Felder:
+  8); ein Wechsel der Vorlage 1 + neue Felder + weggefallene Felder; „In Felder ordnen“ beim Anwenden die Layout-Zeile,
+  die Zeile für „Rückgängig“ und je gewachsenem Rahmen eine (meist 2 bis 3), Rückgängig ebenso; der Lauf beim Worker
+  wie „Ordnen“ die zwei Zeilen des Zählers. Der Lücken-Hinweis kostet nichts. Kein Schreiben je Ereignis dazu.
+- Entscheidungen beim Bau: (1) Sechs Vorlagen. (2) Eine Methode mit eigenen Feldern nimmt keine Vorlage (`/neu` sagt
+  es in einer Zeile, der Worker lehnt ab). (3) „In Felder ordnen“ nimmt die Zettel, die in keiner gesperrten Gruppe
+  liegen, wie „Ordnen“; ein Feld ist gesperrt, ein Zettel darin bleibt. (4) „None of these“ als letztes Thema, damit
+  das Modell einen Zettel ausdrücklich keinem Feld geben kann. (5) Die Felder behalten die Größe von „Annahmen
+  prüfen“ (832 × 720); „Geschäftsidee“ und „Rückblick“ stehen vier nebeneinander, „Problem …“ als eine Zeile von
+  links nach rechts. (6) Der Wechsel der Vorlage unterliegt der Bremse des Tages (er schreibt Gruppen), anders als ein
+  Schritt der Moderation.
+
 ## 7 Risiken und offene Fragen
 
 ### 7.1 Risiken
@@ -1127,6 +1174,7 @@ Ablehnungen, nie bis `wrangler deploy`. Mehr in `apps/web/CHECKS.md`.
 | 33 | **Öffentliches Repository** (26.11.), Umsetzung von Nr. 28 | – | Das private Repository öffentlich zu schalten, hätte die alte Historie nicht entfernt: Die Pull Requests von Dependabot halten alte Commits auf GitHub fest. Deshalb wird es zu `ideabeam-archiv` (privat), und `grundhofer/ideabeam` entsteht neu, öffentlich, mit einem Commit; Autor ist die Noreply-Adresse von GitHub |
 | 34 | **DeepSeek anbieten** (28.11.). DeepSeek V4.1 Flash ordnet mit ARI 0,79 bis 0,92 (docs/messung-4b-deepseek.md). DeepSeeks eigene API verbietet einen Schlüssel im Browser und speichert in China | Weglassen; das Modell bei OVHcloud (EU) fest anbieten; eine eigene Adresse eintragbar machen | DeepSeek direkt: weglassen. OVHcloud als fester Anbieter (nicht gemessen, bis ein Lauf mit einem OVH-Schlüssel vorliegt). „Eigene Adresse“: jede Moderation darf eine https-Adresse im Format von OpenAI mit Modell eintragen; dafür erlaubt die Content-Security-Policy jede https-Adresse (docs/sebaro-luecken.md, A4) |
 | 35 | **Messen vor dem Anbieten** (28.11.) | – | „wir messen jetzt nicht mehr. bau bitte einfach weiter!“ Alle Anbieter der Liste stehen jeder Moderation offen, ohne Messung; der Schalter `#eigener-schluessel` und der Satz „noch nicht gemessen“ entfallen. Ersetzt Nr. 20 |
+| 36 | **Vorlagen mit Lücken-Hinweis** (28.11.), aus 2.3 „Später“ | – | „mach 1-3 sofort in voller ausbaustufe“ und „mach so viel wie möglich parallel“. Gebaut: sechs Vorlagen in eigenen Worten (keine Namen oder Texte Dritter, insbesondere kein „Business Model Canvas“ oder „Lean Canvas“, docs/recherche-methoden.md), jedes Feld mit Titel und einer Zeile, was hineingehört; Wahl auf `/neu` und unter „Mehr“ → „Vorlage“; Lücken-Hinweis (leer, weniger als 2 Zettel) als Text; „In Felder ordnen“ über Cloudflare und mit eigenem Schlüssel; Export je Feld. Stand unter „Vorlagen mit Lücken-Hinweis“ in Abschnitt 6 |
 
 ### 7.3 Noch offen
 
