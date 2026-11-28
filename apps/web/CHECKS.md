@@ -125,7 +125,7 @@ run the rest; their result is the run itself. Keep this file current.
   the price lists and an assumed 250 tokens of thinking a call.
 - The key's field: it is a password field with `autocomplete="off"`, and nothing in the app stores what is typed.
   Whether a browser's own password manager offers to store it was not seen with a real profile.
-- The switch `#eigener-schluessel` and the key itself are in no storage and in no address after the app has run:
+- The key, and an address of one's own with its model, are in no storage and in no address after the app has run:
   tested. What a browser does with an address before the page runs (its history, a sync of open tabs between
   devices) is outside any test, as for the moderation link.
 - The own-key dialog and its states were looked at in Chromium at 390, 1440 and 2000 px, light and dark; no real

@@ -13,8 +13,8 @@
 //
 // **A further provider is one entry of PROVIDERS** (the app's policy lets the page call every https address since
 // „Eigene Adresse“; its test still holds every origin of the list to https), and, where its API is none of the shapes provider-calls.ts knows, its request
-// and its answer there. It may be offered once its model is measured at ARI 0.7 or better on the test boards
-// (`measured`, PLAN.md 4.5); until then only a tab that was told to shows it (`offered`).
+// and its answer there. Every provider of the list is offered to every moderation: the owner's word of 2026-11-28
+// ended the rule that a provider waits for a measurement of its model (PLAN.md 7.2, no. 35).
 
 /** A provider of the list. */
 export type ProviderId = "mistral" | "ovh" | "openai" | "anthropic";
@@ -73,9 +73,6 @@ export interface Provider<E extends Effort = Effort> {
    *  takes a model away, or the owner chooses another. */
   model: string;
   models: ReadonlyArray<ProviderModel<E>>;
-  /** Whether `model` was measured on the test boards at ARI 0.7 or better (PLAN.md 4.5, docs/). Only then does
-   *  everybody who moderates see the provider. */
-  measured: boolean;
   facts: ProviderFacts;
 }
 
@@ -100,7 +97,6 @@ export const MISTRAL: Provider<"none" | "low" | "medium" | "high"> = {
       usdPerMOutput: 0.66,
     },
   ],
-  measured: false,
   facts: {
     place: "eu",
     keptDays: 30,
@@ -115,7 +111,7 @@ export const MISTRAL: Provider<"none" | "low" | "medium" | "high"> = {
  *  on 2026-11-28 (docs/ki-anbieter-ovh.md): OpenAI's chat completions, a schema for the answer, `reasoning_effort`
  *  in the router's description; browsers may read every answer, its errors too. `DeepSeek-V4.1-Flash-1017` is the
  *  model DeepSeek's own API serves today, which scripts/measure-key.mjs measured there at ARI 0.79 to 0.92
- *  (docs/messung-4b-deepseek.md); at OVHcloud it is not measured yet. It thinks unless told not to, and whether
+ *  (docs/messung-4b-deepseek.md); at OVHcloud it is not measured. It thinks unless told not to, and whether
  *  `reasoning_effort: "none"` tells it so is not seen: the request leaves room for the thinking. The prices are
  *  OVHcloud's in US dollars (0.27 and 1.08 euros). */
 export const OVH: Provider<"none"> = {
@@ -136,7 +132,6 @@ export const OVH: Provider<"none"> = {
       usdPerMOutput: 1.25,
     },
   ],
-  measured: false,
   facts: {
     place: "eu",
     keptDays: 0,
@@ -159,7 +154,6 @@ export const OPENAI: Provider<"none" | "low" | "medium" | "high" | "xhigh" | "ma
   models: [
     { id: "gpt-6-luna", effort: "none", thinks: false, fallbacks: false, usdPerMInput: 0.1, usdPerMOutput: 0.5 },
   ],
-  measured: false,
   facts: {
     place: "anywhere",
     keptDays: 30,
@@ -187,7 +181,6 @@ export const ANTHROPIC: Provider<"low" | "medium" | "high" | "xhigh" | "max"> = 
     { id: "claude-sonnet-5-5", effort: "low", thinks: true, fallbacks: true, usdPerMInput: 2, usdPerMOutput: 10 },
     { id: "claude-haiku-5-5", effort: "low", thinks: true, fallbacks: false, usdPerMInput: 0.1, usdPerMOutput: 0.5 },
   ],
-  measured: false,
   facts: {
     place: "anywhere",
     keptDays: 30,
@@ -301,12 +294,6 @@ export function providerOf(id: ProviderId): Provider {
   const provider = PROVIDERS.find((one) => one.id === id);
   if (provider === undefined) throw new Error(`no provider "${id}"`);
   return provider;
-}
-
-/** The providers a moderation may choose from: those whose model is measured, and in a tab that was told to show
- *  the others too (`unlocked`: the owner trying his own key, the tests), all of them. */
-export function offered(unlocked: boolean, providers: ReadonlyArray<Provider> = PROVIDERS): ReadonlyArray<Provider> {
-  return providers.filter((provider) => provider.measured || unlocked);
 }
 
 /** The setting of the model a provider is asked with: the one it names, or the one a measurement names (`id`). A

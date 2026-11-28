@@ -6,11 +6,9 @@ import { RouterProvider } from "react-router/dom";
 import "./i18n";
 import { ErrorView } from "./components/ErrorView";
 import { Shell } from "./components/Shell";
-import { adoptKeySwitch } from "./lib/key-switch";
 import { adoptAdminLink } from "./lib/links";
 import { endStart, holdStart } from "./lib/start";
 import StartPage from "./pages/Start";
-import { useOwnKey } from "./store/key";
 import { useWalls } from "./store/walls";
 
 // what the start does not need is loaded when its route opens
@@ -56,12 +54,8 @@ const root = document.getElementById("app");
 if (root) {
   // A moderation link carries the admin token behind `#`. It is stored and taken out of the address here, before
   // the router reads the address and before anything is drawn; and again when only the fragment changes, which
-  // loads nothing (the link pasted over the address of the wall it belongs to). The same for the switch that offers
-  // the providers of „Eigener Schlüssel“ whose model is not measured yet (lib/key-switch.ts).
-  const adopt = () => {
-    adoptAdminLink(useWalls.getState().keepToken);
-    adoptKeySwitch(useOwnKey.getState().unlock);
-  };
+  // loads nothing (the link pasted over the address of the wall it belongs to).
+  const adopt = () => adoptAdminLink(useWalls.getState().keepToken);
   adopt();
   window.addEventListener("hashchange", adopt);
   holdStart();

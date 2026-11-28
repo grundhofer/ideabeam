@@ -796,7 +796,6 @@
       "no": "not used for training, according to {{provider}}",
       "account": "training depends on your account’s setting there"
     },
-    "unmeasured": "How well {{provider}} groups notes has not been measured yet.",
     "set": "A key is set for {{provider}}.",
     "remove": "Remove key",
     "field": "Key",

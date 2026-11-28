@@ -23,8 +23,8 @@
 // failing status writes to the console, so it has its own look in tests/arrange.spec.ts.
 //
 // „Eigener Schlüssel“ (PLAN.md 4.5) follows: „Mehr“ with its entry, the dialog empty and with a key set, the wall
-// with a key set as its surface and as its list, and the wall while the moderation's provider is asked. The
-// providers are offered to the tab by the switch of src/lib/key-switch.ts; none is ever reached. A run with a key
+// with a key set as its surface and as its list, and the wall while the moderation's provider is asked. No provider
+// is ever reached. A run with a key
 // that ends in a sentence has its own look in tests/own-key.spec.ts, for the same reason as the spent budget.
 import { expect, test, type Page } from "@playwright/test";
 import {
@@ -50,7 +50,6 @@ import {
   lookAt,
   makeWall,
   NOTES,
-  offerOwnKey,
   openOwnKey,
   QUESTION,
   ROUND_QUESTION,
@@ -1381,13 +1380,13 @@ const screens: Screen[] = [
     ),
   },
   {
-    // „Mehr“ in a tab that offers the moderation's own key (src/lib/key-switch.ts): the entry stands with the
+    // „Mehr“ of the moderation, with its own key: the entry stands with the
     // moderation's own, before the choices of appearance
     name: "wand-schluessel-mehr",
     path: "/",
     heading: QUESTION,
     overlay: "app-more",
-    prepare: toArrange("surface", offerOwnKey, press("Mehr"), (page) =>
+    prepare: toArrange("surface", press("Mehr"), (page) =>
       expect(page.getByRole("menuitem", { name: "Eigener KI-Schlüssel …", exact: true })).toBeVisible(),
     ),
   },
@@ -1399,7 +1398,7 @@ const screens: Screen[] = [
     path: "/",
     heading: QUESTION,
     overlay: "app-dlg-key",
-    prepare: toArrange("surface", offerOwnKey, openOwnKey, (page) =>
+    prepare: toArrange("surface", openOwnKey, (page) =>
       expect(page.locator("#app-dlg-key .app-choice__note")).toHaveCount(5),
     ),
   },
@@ -1426,7 +1425,6 @@ const screens: Screen[] = [
     overlay: "app-dlg-key",
     prepare: toArrange(
       "list",
-      offerOwnKey,
       (page) => takeOwnKey(page, "Anthropic", KEY_OF_THE_TEST),
       openOwnKey,
       (page) => page.locator("#app-dlg-key").getByLabel("Schlüssel", { exact: true }).fill("zwei teile"),
@@ -1443,7 +1441,7 @@ const screens: Screen[] = [
   },
   {
     // a key is set: the line under „Ordnen“ names the provider and what it does with the notes, and a quiet line at
-    // the wall's top says who „Ordnen“ asks now, how to go back, and that the provider is not measured. Also at 200 %
+    // the wall's top says who „Ordnen“ asks now, and how to go back. Also at 200 %
     name: "wand-schluessel-an",
     largeText: true,
     path: "/",
@@ -1452,11 +1450,10 @@ const screens: Screen[] = [
     overlay: null,
     prepare: toArrange(
       "surface",
-      offerOwnKey,
       (page) => takeOwnKey(page, "Mistral", KEY_OF_THE_TEST),
       (page) =>
         expect(guide(page).last()).toHaveText(
-          "„Ordnen“ fragt Mistral, mit deinem Schlüssel. Entfernst du ihn unter „Mehr“, ordnet wieder Cloudflare. Wie gut Mistral ordnet, ist noch nicht gemessen.",
+          "„Ordnen“ fragt Mistral, mit deinem Schlüssel. Entfernst du ihn unter „Mehr“, ordnet wieder Cloudflare.",
         ),
       (page) =>
         expect(page.locator(".sb-action-hint").first()).toContainText(
@@ -1476,7 +1473,6 @@ const screens: Screen[] = [
     overlay: null,
     prepare: toArrange(
       "list",
-      offerOwnKey,
       (page) => takeOwnKey(page, "Anthropic", KEY_OF_THE_TEST),
       (page) => expect(guide(page).last()).toContainText("„Ordnen“ fragt Anthropic, mit deinem Schlüssel."),
     ),
@@ -1494,7 +1490,6 @@ const screens: Screen[] = [
       (page) => page.route("https://api.eu.mistral.ai/**", () => undefined),
       toArrange(
         "surface",
-        offerOwnKey,
         (page) => takeOwnKey(page, "Mistral", KEY_OF_THE_TEST),
         press("Ordnen"),
         (page) => expect(page.locator(".sb-primary-action")).toHaveText("Ordnen läuft …"),

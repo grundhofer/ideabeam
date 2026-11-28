@@ -796,7 +796,6 @@
       "no": "laut {{provider}} nicht zum Training genutzt",
       "account": "Training je nach Einstellung deines Kontos dort"
     },
-    "unmeasured": "Wie gut {{provider}} ordnet, ist noch nicht gemessen.",
     "set": "Für {{provider}} ist ein Schlüssel eingetragen.",
     "remove": "Schlüssel entfernen",
     "field": "Schlüssel",

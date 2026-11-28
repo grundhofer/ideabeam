@@ -244,7 +244,7 @@ gebauten Datei.
 Neu und ohne Vorbild: die Anbieterliste und die Anfragen je Anbieter (`packages/arrange/src/providers.ts`,
 `provider-calls.ts`), der Lauf im Browser (`apps/web/src/lib/key-run.ts`, `key-anthropic.ts`), der Speicher des
 Schlüssels (`store/key.ts`), der Schalter (`lib/key-switch.ts`, nach dem Muster des Moderationslinks in
-`lib/links.ts`), der Dialog (`components/OwnKeyAsk.tsx`) und `scripts/measure-key.mjs`, das Ordnen-Maß daraus wie in
+`lib/links.ts`; entfernt am 28.11.2026), der Dialog (`components/OwnKeyAsk.tsx`) und `scripts/measure-key.mjs`, das Ordnen-Maß daraus wie in
 `scripts/measure-arrange.mjs`.
 
 ## Export und QR-Code (Etappe 5): aus RetroBeam

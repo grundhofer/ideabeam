@@ -15,7 +15,6 @@ import {
   MISTRAL,
   mistralCall,
   modelOf,
-  offered,
   OPENAI,
   openaiCall,
   OVH,
@@ -103,17 +102,6 @@ describe("the list of providers", () => {
     ]);
     // Claude Haiku 5.5 has no fallback at Anthropic: a list of fallbacks would be refused there
     expect(ANTHROPIC.models.map((model) => model.fallbacks)).toEqual([true, true, false]);
-  });
-
-  it("offers nobody a provider whose model is not measured, unless the tab was told to", () => {
-    // no model of the list is measured at its provider yet (PLAN.md 7.2, no. 20): this line changes with the first
-    // measurement
-    expect(PROVIDERS.map((provider) => provider.measured)).toEqual([false, false, false, false]);
-    expect(offered(false)).toEqual([]);
-    expect(offered(true)).toEqual(PROVIDERS);
-    const one = [{ ...MISTRAL, measured: true }, OPENAI];
-    expect(offered(false, one).map((provider) => provider.id)).toEqual(["mistral"]);
-    expect(offered(true, one).map((provider) => provider.id)).toEqual(["mistral", "openai"]);
   });
 
   it("gives a model's setting by its id, and a model it does not know the provider's own setting", () => {
@@ -361,7 +349,6 @@ describe("the request to DeepSeek, measured only", () => {
 
   it("is in no list the app shows", () => {
     expect(PROVIDERS.map((provider) => provider.id)).not.toContain("deepseek");
-    expect(offered(true).map((provider) => provider.id)).not.toContain("deepseek");
   });
 
   it("reads DeepSeek's answer as OpenAI's shape, and its spaces for no JSON as no answer", () => {

@@ -41,8 +41,8 @@
 // 0: chance), the purity (the share of notes that lie with the majority theme of their group) and the share of
 // notes without a group; for --dirty mixed the same for the dirty notes alone; and the calls and tokens, as the
 // provider counted them. A note without a group counts as a group of its own. The last line is the whole result
-// as JSON, for docs/. A model belongs in the list people see once it reaches ARI 0.7 on the two boards (PLAN.md
-// 4.5): then its entry gets `measured: true`.
+// as JSON, for docs/. Since 2026-11-28 no provider waits for these numbers before it is offered (PLAN.md 7.2,
+// no. 35): they are for whoever wants to know.
 //
 // What it costs: the provider bills the key's account for every call. A wall of 250 notes is six calls, about
 // 15,000 tokens read and 1,500 written, more for a model that thinks.

@@ -383,11 +383,8 @@ export function PrivacyEn() {
       <p>
         <strong>When.</strong> Only when the facilitator has entered a key of their own for an AI provider under “More”
         (“Own AI key”). “Group notes” then asks this provider instead of Cloudflare; everything else on the wall stays
-        as it is. Every facilitator is offered to enter an address of their own (“Own address”, below). A provider of
-        the list is offered only once it has been measured how well its model groups notes, and that has not happened
-        for any of them yet. A tab still shows the providers when its address carries the addition{" "}
-        <code>#eigener-schluessel</code>; the application takes it out of the address at once, and after a reload it no
-        longer holds.
+        as it is. Every facilitator is offered the providers of the list and, besides them, to enter an address of their
+        own (“Own address”, below).
       </p>
       <p>
         <strong>Where to.</strong> To exactly one recipient, the one the facilitator chose: Mistral AI (
@@ -437,9 +434,9 @@ export function PrivacyEn() {
       </p>
       <p>
         <strong>What stays in the browser.</strong> Nothing is stored, not in the storage of the browser either (section
-        4). The key, the chosen provider, an address of one’s own with the name of its model and the addition from the
-        address lie only in the working memory of the tab; a reload or closing the tab removes them, “Remove key” the
-        key. The key is never in an address, a log or an error message, and it never goes to the server of {app}.
+        4). The key, the chosen provider and an address of one’s own with the name of its model lie only in the working
+        memory of the tab; a reload or closing the tab removes them, “Remove key” the key. The key is never in an
+        address, a log or an error message, and it never goes to the server of {app}.
       </p>
       <p>
         <strong>Cancelling.</strong> “Cancel” ends the open requests, and so does the limit of 120 seconds after which

@@ -955,9 +955,8 @@ grün: 265 Tests im geteilten Paket, 126 in `packages/arrange`, 220 im Worker, 2
 - **Unter „Mehr“** wählt die Moderation den Anbieter, liest je Anbieter eine Zeile (wo, wie lange gespeichert,
   Training, Kosten je Wand) und trägt den Schlüssel ein. Mit Schlüssel fragt „Ordnen“ den Anbieter direkt aus dem
   Browser; Vorschau, „Anwenden“ und „Rückgängig“ bleiben gleich.
-- **Kein Anbieter ist gemessen, deshalb wird keiner angeboten.** Mit `#eigener-schluessel` hinter der Adresse einer
-  Wand zeigt ein Tab sie trotzdem, jeweils mit dem Hinweis „noch nicht gemessen“. So kannst du deinen eigenen
-  Schlüssel ausprobieren.
+- **Alle Anbieter werden angeboten, ohne Messung** (seit 28.11., 7.2 Nr. 35), dazu OVHcloud und eine eigene Adresse
+  (Nr. 34). Den Schalter `#eigener-schluessel` gibt es nicht mehr.
 - **Messen:** `scripts/measure-key.mjs <anbieter>` mit dem Schlüssel in einer Umgebungsvariable.
 
 | Abnahmepunkt | Stand |
@@ -1127,6 +1126,7 @@ Ablehnungen, nie bis `wrangler deploy`. Mehr in `apps/web/CHECKS.md`.
 | 32 | **Der Start** (26.11.): Domain, Zone, Rechtstexte, Repository, Deploy | – | „mach du den ganzen scheiß für mich, ich logge dich auch ein, sowohl in netcup als auch cloudflare.“ `ideabeam.de` hat der Inhaber bei netcup gekauft. Die Rechtstexte hat die führende Sitzung mit den Punkten eines Generators abgeglichen; die Vorschau bekommt 5 Wände am Tag (der Vorschlag aus dem Stand von Etappe 5) |
 | 33 | **Öffentliches Repository** (26.11.), Umsetzung von Nr. 28 | – | Das private Repository öffentlich zu schalten, hätte die alte Historie nicht entfernt: Die Pull Requests von Dependabot halten alte Commits auf GitHub fest. Deshalb wird es zu `ideabeam-archiv` (privat), und `grundhofer/ideabeam` entsteht neu, öffentlich, mit einem Commit; Autor ist die Noreply-Adresse von GitHub |
 | 34 | **DeepSeek anbieten** (28.11.). DeepSeek V4.1 Flash ordnet mit ARI 0,79 bis 0,92 (docs/messung-4b-deepseek.md). DeepSeeks eigene API verbietet einen Schlüssel im Browser und speichert in China | Weglassen; das Modell bei OVHcloud (EU) fest anbieten; eine eigene Adresse eintragbar machen | DeepSeek direkt: weglassen. OVHcloud als fester Anbieter (nicht gemessen, bis ein Lauf mit einem OVH-Schlüssel vorliegt). „Eigene Adresse“: jede Moderation darf eine https-Adresse im Format von OpenAI mit Modell eintragen; dafür erlaubt die Content-Security-Policy jede https-Adresse (docs/sebaro-luecken.md, A4) |
+| 35 | **Messen vor dem Anbieten** (28.11.) | – | „wir messen jetzt nicht mehr. bau bitte einfach weiter!“ Alle Anbieter der Liste stehen jeder Moderation offen, ohne Messung; der Schalter `#eigener-schluessel` und der Satz „noch nicht gemessen“ entfallen. Ersetzt Nr. 20 |
 
 ### 7.3 Noch offen
 

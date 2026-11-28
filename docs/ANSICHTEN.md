@@ -200,11 +200,9 @@ Budget des Produkts zählen nicht. Alles nach dem Vorschlag ist wie in „Ordnen
 in keiner Adresse, in keiner Anfrage an den Server von IdeaBeam und in keiner Nachricht der Wand. Ein Neuladen
 vergisst ihn.
 
-**Wer es sieht:** nur die Moderation, und nur für Anbieter, deren Modell gemessen ist (ARI 0,7 oder besser,
-PLAN.md 4.5). **Heute ist keiner gemessen, also sieht es niemand.** Zum Ausprobieren gibt es einen Schalter, der
-kein Teil der Oberfläche ist: `#eigener-schluessel` hinter der Adresse der Wand. Die App liest ihn einmal, nimmt ihn
-sofort aus der Adresszeile und merkt ihn sich nur für diesen Tab (`lib/key-switch.ts`). Mit ihm stehen auch die
-ungemessenen Anbieter da, jeder mit dem Satz „Wie gut Mistral ordnet, ist noch nicht gemessen.“
+**Wer es sieht:** jede Moderation, mit allen Anbietern der Liste (Mistral, OVHcloud, OpenAI, Anthropic) und der
+Zeile „Eigene Adresse“: eine https-Adresse im Format von OpenAI und der Name des Modells dort, von der Moderation
+eingetragen. Gemessen wird vor dem Anbieten nicht mehr (PLAN.md 7.2, Nr. 34 und 35).
 
 | Was | Wie |
 |---|---|

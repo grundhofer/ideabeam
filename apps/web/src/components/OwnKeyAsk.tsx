@@ -79,7 +79,7 @@ const anyFault = (faults: Faults) => Object.values(faults).some((fault) => fault
 
 type Props = {
   open: boolean;
-  /** the providers on offer (packages/arrange, `offered`) */
+  /** the providers of the list (packages/arrange, PROVIDERS) */
   providers: ReadonlyArray<Provider>;
   /** the key that is set, or null: none is set */
   current: OwnKey | null;
@@ -191,7 +191,6 @@ export function OwnKeyAsk({ open, providers, current, onClose }: Props) {
                   hidden={provider.id !== chosen}
                 >
                   {t("key.line", { facts: providerFacts(t, provider), cents: providerCents(lang, provider) })}
-                  {!provider.measured && <> {t("key.unmeasured", { provider: provider.name })}</>}
                 </p>
               ))}
               <p className="app-choice__note" id={`${CHOICE}-custom`} hidden={!custom}>

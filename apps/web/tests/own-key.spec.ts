@@ -7,9 +7,7 @@
 // The acceptance test of the stage is here: with a key set, a whole run with „Anwenden“ and „Rückgängig“ sends the
 // key in no request to the app's own origin and in no frame of a wall's socket, and stores nothing about it. It
 // reads every request and every frame itself.
-//
-// The providers are not measured yet, so nobody is offered them (PLAN.md 7.2, no. 20): the tests switch them on
-// for their tab, as the owner does to try his own key (src/lib/key-switch.ts).
+
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import {
@@ -22,7 +20,7 @@ import {
   type Route,
 } from "@playwright/test";
 import { fakeAsk, PROVIDERS, type ModelRequest } from "@ideabeam/arrange";
-import { enter, offerOwnKey, openMore, openOwnKey, takeOwnKey, writeNote } from "./app";
+import { enter, openMore, openOwnKey, takeOwnKey, writeNote } from "./app";
 import { collectCut, sidewaysScroll, viewFaults } from "./sebaro-checks";
 
 test.use({ reducedMotion: "reduce", colorScheme: "light", viewport: { width: 1440, height: 1000 } });
@@ -138,11 +136,9 @@ const refuse = (route: Route, status: number, json: unknown) => route.fulfill({ 
 
 // ───────────────────────── the wall of the test ─────────────────────────
 
-/** On an open wall with the eight notes, as its moderation, in a tab that offers the providers. */
+/** On an open wall with the eight notes, as its moderation. */
 async function onEight(page: Page, view: "surface" | "list" = "surface") {
-  const wall = await enter(page, { hidden: false, notes: EIGHT, view });
-  await offerOwnKey(page);
-  return wall;
+  return enter(page, { hidden: false, notes: EIGHT, view });
 }
 
 /** Every frame the wall's socket of a page received, as it came; the heartbeat's answer left out. To be called
@@ -207,33 +203,21 @@ async function tabTo(page: Page, target: Locator) {
 
 // ───────────────────────── who is offered a key ─────────────────────────
 
-test("no provider of the list is measured yet: the moderation is offered „Eigener KI-Schlüssel“ with its own address alone, the list only where the tab was told to", async ({
+test("the moderation is offered „Eigener KI-Schlüssel“ with every provider of the list and an address of its own; nobody else is", async ({
   page,
   browser,
 }) => {
-  // the list the app is built with: the moment a provider's model is measured, this test has to change with it
-  expect(PROVIDERS.map((provider) => provider.measured)).toEqual([false, false, false, false]);
   await enter(page, { hidden: false, notes: EIGHT });
-  // the moderation's „Mehr“ without the switch: the entry stands with the moderation's own entries, before the
-  // choices of appearance, since an address of its own is always offered (the owner's word, 2026-11-28)
+  // the entry stands with the moderation's own entries, before the choices of appearance (the owner's word,
+  // 2026-11-28: no provider waits for a measurement any more)
   const menu = await openMore(page);
   await expect(menu.menu.getByRole("menuitem").nth(0)).toHaveText("Moderationslink kopieren");
   await expect(menu.menu.getByRole("menuitem").nth(1)).toHaveText("Eigener KI-Schlüssel …");
   await page.keyboard.press("Escape");
-  // and the wall says nothing about a key
+  // and the wall says nothing about a key until one is set
   await expect(hints(page).first()).toContainText("Cloudflares KI-Dienst Workers AI");
   await expect(page.getByText(/Schlüssel/).filter({ visible: true })).toHaveCount(0);
-  // its dialog offers „Eigene Adresse“ and nothing else
-  let dialog = await openOwnKey(page);
-  await expect(dialog.locator(".app-choice .sb-radio")).toHaveText(["Eigene Adresse"]);
-  await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
-
-  // the switch: a part of the address's fragment. It is taken out of the address at once
-  await page.evaluate(() => {
-    location.hash = "eigener-schluessel";
-  });
-  await expect(page).toHaveURL(/\/w\/[0-9a-f]{64}$/);
-  dialog = await openOwnKey(page);
+  const dialog = await openOwnKey(page);
   await expect(dialog.locator(".app-choice .sb-radio")).toHaveText([
     "Mistral",
     "OVHcloud",
@@ -242,37 +226,17 @@ test("no provider of the list is measured yet: the moderation is offered „Eige
     "Eigene Adresse",
   ]);
   await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
-  // it is stored nowhere: not in the browser's storages, and not in the address the tab now shows
-  const stored = await storedIn(page);
-  expect(JSON.stringify(stored)).not.toMatch(/schluessel|unlocked/i);
 
-  // somebody who does not moderate never has the entry, with the switch or without
+  // somebody who does not moderate never has the entry
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const cem = await context.newPage();
-  await cem.goto(`${page.url()}#eigener-schluessel`);
+  await cem.goto(page.url());
   await cem.fill("#app-f-as", "Cem");
   await cem.locator('#app-form button[type="submit"]').click();
   await cem.locator(".app-surface__ground, .app-list").waitFor();
-  await expect(cem).toHaveURL(/\/w\/[0-9a-f]{64}$/);
   const cems = await openMore(cem);
   await expect(cems.menu.getByRole("menuitem", { name: /Schlüssel/ })).toHaveCount(0);
   await context.close();
-
-  // a reload forgets the switch: the dialog offers the own address alone again
-  await page.reload();
-  await expect(page.locator(".app-note[data-note]")).toHaveCount(8);
-  dialog = await openOwnKey(page);
-  await expect(dialog.locator(".app-choice .sb-radio")).toHaveText(["Eigene Adresse"]);
-  await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
-  // opened with the switch in its address, a wall offers the list from its first moment, and the address the tab
-  // shows is the wall's own again
-  const wall = page.url();
-  await page.goto("/");
-  await page.goto(`${wall}#eigener-schluessel`);
-  await expect(page.locator(".app-note[data-note]")).toHaveCount(8);
-  expect(page.url()).toBe(wall);
-  dialog = await openOwnKey(page);
-  await expect(dialog.getByRole("radio")).toHaveCount(5);
 });
 
 // ───────────────────────── the dialog ─────────────────────────
@@ -286,7 +250,7 @@ test("the dialog says what each provider does with the notes and that the key st
   await expect(dialog.locator(".sb-dialog__text")).toHaveText(
     "Mit einem eigenen Schlüssel fragt „Ordnen“ deinen KI-Anbieter direkt aus diesem Browser, nicht Cloudflare. Der Schlüssel bleibt in diesem Tab: Nach dem Neuladen ist er weg, und den Server von IdeaBeam erreicht er nie. Was das Ordnen kostet, berechnet der Anbieter deinem Konto dort.",
   );
-  // the providers, each with what it does with the notes, what a wall costs, and that it is not measured yet
+  // the providers, each with what it does with the notes and what a wall costs
   await expect(dialog.getByRole("radio")).toHaveCount(5);
   await expect(dialog.locator(".app-choice .sb-radio")).toHaveText([
     "Mistral",
@@ -296,10 +260,10 @@ test("the dialog says what each provider does with the notes and that the key st
     "Eigene Adresse",
   ]);
   await expect(dialog.locator(".app-choice__note")).toHaveText([
-    "Zettel: laut Mistral in Rechenzentren in der EU und der EFTA, dort bis zu 30 Tage gespeichert, Training je nach Einstellung deines Kontos dort. Kosten: nach Preisliste rund 0,35 US-Cent für eine Wand mit 250 Zetteln. Wie gut Mistral ordnet, ist noch nicht gemessen.",
-    "Zettel: laut OVHcloud in Rechenzentren in der EU und der EFTA, dort nicht gespeichert, laut OVHcloud nicht zum Training genutzt. Kosten: nach Preisliste rund 0,84 US-Cent für eine Wand mit 250 Zetteln. Wie gut OVHcloud ordnet, ist noch nicht gemessen.",
-    "Zettel: ohne zugesagten Ort, dort bis zu 30 Tage gespeichert (auffällige Inhalte länger), laut OpenAI nicht zum Training genutzt. Kosten: nach Preisliste rund 0,23 US-Cent für eine Wand mit 250 Zetteln. Wie gut OpenAI ordnet, ist noch nicht gemessen.",
-    "Zettel: ohne zugesagten Ort, dort bis zu 30 Tage gespeichert (auffällige Inhalte länger), laut Anthropic nicht zum Training genutzt. Kosten: nach Preisliste rund 12 US-Cent für eine Wand mit 250 Zetteln. Wie gut Anthropic ordnet, ist noch nicht gemessen.",
+    "Zettel: laut Mistral in Rechenzentren in der EU und der EFTA, dort bis zu 30 Tage gespeichert, Training je nach Einstellung deines Kontos dort. Kosten: nach Preisliste rund 0,35 US-Cent für eine Wand mit 250 Zetteln.",
+    "Zettel: laut OVHcloud in Rechenzentren in der EU und der EFTA, dort nicht gespeichert, laut OVHcloud nicht zum Training genutzt. Kosten: nach Preisliste rund 0,84 US-Cent für eine Wand mit 250 Zetteln.",
+    "Zettel: ohne zugesagten Ort, dort bis zu 30 Tage gespeichert (auffällige Inhalte länger), laut OpenAI nicht zum Training genutzt. Kosten: nach Preisliste rund 0,23 US-Cent für eine Wand mit 250 Zetteln.",
+    "Zettel: ohne zugesagten Ort, dort bis zu 30 Tage gespeichert (auffällige Inhalte länger), laut Anthropic nicht zum Training genutzt. Kosten: nach Preisliste rund 12 US-Cent für eine Wand mit 250 Zetteln.",
     "Eine Adresse im Format von OpenAI (Chat Completions), etwa eines Anbieters in der EU oder eines eigenen Servers. Wo dort gerechnet wird, wie lange die Zettel bleiben und was es kostet, bestimmt der Betreiber der Adresse: IdeaBeam kennt es nicht. Wie gut das Modell dort ordnet, ist nicht gemessen.",
   ]);
   // a screen reader hears every provider's line with its row; on the screen the chosen provider's line shows,
@@ -368,7 +332,7 @@ test("the dialog says what each provider does with the notes and that the key st
   await expect(said(page)).toHaveText("Schlüssel übernommen. „Ordnen“ fragt jetzt Mistral.");
   // the wall says quietly who „Ordnen“ asks now and how to go back, and the line under „Ordnen“ names the provider
   await expect(guide(page).last()).toHaveText(
-    "„Ordnen“ fragt Mistral, mit deinem Schlüssel. Entfernst du ihn unter „Mehr“, ordnet wieder Cloudflare. Wie gut Mistral ordnet, ist noch nicht gemessen.",
+    "„Ordnen“ fragt Mistral, mit deinem Schlüssel. Entfernst du ihn unter „Mehr“, ordnet wieder Cloudflare.",
   );
   await expect(hints(page)).toHaveText([
     "„Ordnen“ schickt die Frage und die Texte der Zettel, ohne Namen, mit deinem Schlüssel direkt aus diesem Browser an Mistral: laut Mistral in Rechenzentren in der EU und der EFTA, dort bis zu 30 Tage gespeichert, Training je nach Einstellung deines Kontos dort. Mehr unter Datenschutz.",
@@ -438,10 +402,10 @@ test("the dialog in English, and the line under “Group notes”", async ({ pag
     "With a key of your own, “Group notes” asks your AI provider straight from this browser, not Cloudflare. The key stays in this tab: after a reload it is gone, and it never reaches the server of IdeaBeam. What grouping costs is billed by the provider to your account there.",
   );
   await expect(dialog.locator(".app-choice__note")).toHaveText([
-    "Notes: in data centers in the EU and EFTA, according to Mistral, stored there for up to 30 days, training depends on your account’s setting there. Cost: by the price list about 0.35 US cents for a wall of 250 notes. How well Mistral groups notes has not been measured yet.",
-    "Notes: in data centers in the EU and EFTA, according to OVHcloud, not stored there, not used for training, according to OVHcloud. Cost: by the price list about 0.84 US cents for a wall of 250 notes. How well OVHcloud groups notes has not been measured yet.",
-    "Notes: no place promised, stored there for up to 30 days (flagged content longer), not used for training, according to OpenAI. Cost: by the price list about 0.23 US cents for a wall of 250 notes. How well OpenAI groups notes has not been measured yet.",
-    "Notes: no place promised, stored there for up to 30 days (flagged content longer), not used for training, according to Anthropic. Cost: by the price list about 12 US cents for a wall of 250 notes. How well Anthropic groups notes has not been measured yet.",
+    "Notes: in data centers in the EU and EFTA, according to Mistral, stored there for up to 30 days, training depends on your account’s setting there. Cost: by the price list about 0.35 US cents for a wall of 250 notes.",
+    "Notes: in data centers in the EU and EFTA, according to OVHcloud, not stored there, not used for training, according to OVHcloud. Cost: by the price list about 0.84 US cents for a wall of 250 notes.",
+    "Notes: no place promised, stored there for up to 30 days (flagged content longer), not used for training, according to OpenAI. Cost: by the price list about 0.23 US cents for a wall of 250 notes.",
+    "Notes: no place promised, stored there for up to 30 days (flagged content longer), not used for training, according to Anthropic. Cost: by the price list about 12 US cents for a wall of 250 notes.",
     "An address in OpenAI’s format (chat completions), for example of a provider in the EU or of a server of your own. Where it computes, how long it keeps the notes and what it costs is up to whoever runs the address: IdeaBeam does not know. How well the model there groups notes has not been measured.",
   ]);
   await dialog.getByRole("radio", { name: "OpenAI", exact: true }).check();
@@ -452,7 +416,7 @@ test("the dialog in English, and the line under “Group notes”", async ({ pag
     "“Group notes” sends the question and the texts of the notes, without names, with your key straight from this browser to OpenAI: no place promised, stored there for up to 30 days (flagged content longer), not used for training, according to OpenAI. More under Privacy.",
   );
   await expect(guide(page).last()).toHaveText(
-    "“Group notes” asks OpenAI, with your key. Remove it under “More”, and Cloudflare groups again. How well OpenAI groups notes has not been measured yet.",
+    "“Group notes” asks OpenAI, with your key. Remove it under “More”, and Cloudflare groups again.",
   );
   // the request names the language the app shows: the themes' titles are asked for in English
   const calls = await serve(page, "OpenAI");
@@ -466,7 +430,6 @@ test("the dialog in English, and the line under “Group notes”", async ({ pag
 test("an address of one's own: typed with its model, checked, and asked from this browser with the key; the wall names it by its host", async ({
   page,
 }) => {
-  // the moderation without the switch: „Eigene Adresse“ is offered all the same
   await enter(page, { hidden: false, notes: EIGHT });
   const typed = "https://oai.example.eu/v1";
   const calls: Array<{ url: string; headers: Record<string, string>; body: Body }> = [];
@@ -494,7 +457,8 @@ test("an address of one's own: typed with its model, checked, and asked from thi
   });
   const dialog = await openOwnKey(page);
   const own = dialog.getByRole("radio", { name: "Eigene Adresse", exact: true });
-  await expect(own).toBeChecked();
+  // the last row, after the providers of the list
+  await own.check();
   await expect(own).toHaveAccessibleDescription(/^Eine Adresse im Format von OpenAI .* IdeaBeam kennt es nicht\./);
   // no page of a provider to make a key at: the address is the moderation's own
   await expect(dialog.getByRole("link")).toHaveCount(0);
@@ -954,7 +918,6 @@ test("Anthropic refuses to answer: a refusal comes as an answer with status 200,
 test("fewer than six notes: said at once, and the provider is not asked", async ({ page }) => {
   const calls = await serve(page, "Mistral");
   await enter(page, { hidden: false, notes: EIGHT.slice(0, 3) });
-  await offerOwnKey(page);
   await takeOwnKey(page, "Mistral", KEY);
   await button(page, "Ordnen").click();
   await expect(problem(page)).toHaveText(

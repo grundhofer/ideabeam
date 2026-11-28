@@ -26,9 +26,10 @@ speichert in China.
 - Die Anfrage hat die Form der von Mistral (`ovhCall`): Schema, `temperature: 0`, `reasoning_effort: "none"` und
   `max_tokens` mit Platz für das Nachdenken (`thinks: true`, THINKING_RESERVE), falls `none` nicht wirkt.
 - Fakten im Dialog: in der EU, dort nicht gespeichert, kein Training.
-- `measured: false`: Gemessen ist das Modell bei DeepSeek selbst (docs/messung-4b-deepseek.md), nicht bei OVHcloud.
-  Ein Lauf mit `OVH_API_KEY=… node scripts/measure-key.mjs ovh` zeigt beides: die Güte bei OVHcloud und ob das
-  Nachdenken aus ist (dann sind die geschriebenen Tokens klein).
+- Angeboten wird OVHcloud jeder Moderation, ohne Messung (PLAN.md 7.2, Nr. 35). Gemessen ist das Modell bei
+  DeepSeek selbst (docs/messung-4b-deepseek.md), nicht bei OVHcloud. Wer Zahlen will: `OVH_API_KEY=… node
+  scripts/measure-key.mjs ovh` zeigt die Güte bei OVHcloud und, an den geschriebenen Tokens, ob das Nachdenken aus
+  ist.
 
 ## Nicht geprüft
 

@@ -339,16 +339,6 @@ export async function openMore(page: Page) {
   return { menu, row: (name: string) => menu.getByRole("menuitem", { name, exact: true }) };
 }
 
-/** The switch that offers the providers of „Eigener Schlüssel“ whose model is not measured yet (src/lib/key-switch.ts),
- *  set for the page that is on a wall: the part of the address's fragment a person would add by hand. The app reads
- *  it and takes it out of the address at once. */
-export async function offerOwnKey(page: Page) {
-  await page.evaluate(() => {
-    location.hash = "eigener-schluessel";
-  });
-  await expect(page).toHaveURL(/\/w\/[0-9a-f]{64}$/);
-}
-
 /** The dialog „Eigener KI-Schlüssel“, opened from the wall's „Mehr“. */
 export async function openOwnKey(page: Page) {
   const { row } = await openMore(page);

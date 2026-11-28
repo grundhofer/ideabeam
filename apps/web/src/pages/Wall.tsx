@@ -52,7 +52,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
-import { customName, offered, providerOf, type KeyProviderId } from "@ideabeam/arrange";
+import { customName, PROVIDERS, providerOf, type KeyProviderId } from "@ideabeam/arrange";
 import {
   areaBox,
   areaHead,
@@ -479,23 +479,21 @@ function OnWall({ wallId }: { wallId: string }) {
   // „Ordnen“ as it stands in this browser: asked, a proposal as a preview, on its way to the wall
   const { arranging, runsLeft } = useArrange();
   // the moderation's own key, in this tab's memory alone, and the providers this tab offers for one
-  const { own, unlocked } = useOwnKey();
-  const providers = offered(unlocked);
+  const { own } = useOwnKey();
   // how the wall names whom a run asks: a provider of the list by its name, an address the moderation typed by its
   // host (or, once its key is gone, as „die eigene Adresse“)
   const keyName = (id: KeyProviderId) =>
     id !== "custom" ? providerOf(id).name : own?.provider === "custom" ? customName(own.url) : t("key.customGone");
-  // the key that is set, as the wall speaks of it: whom it asks, what that one does with the notes, whether its
-  // arrangement is measured. Of an address the moderation typed the app knows nothing, and says so
+  // the key that is set, as the wall speaks of it: whom it asks and what that one does with the notes. Of an address
+  // the moderation typed the app knows nothing, and says so
   const keyOf =
     own === null
       ? null
       : own.provider === "custom"
-        ? { name: customName(own.url), facts: t("key.customFacts"), measured: true }
+        ? { name: customName(own.url), facts: t("key.customFacts") }
         : {
             name: providerOf(own.provider).name,
             facts: providerFacts(t, providerOf(own.provider)),
-            measured: providerOf(own.provider).measured,
           };
   // the dialog that asks first: deleting the wall, having the wall forget oneself, revealing the notes, or taking
   // an arrangement back once the wall has changed since; the dialog of the moderation's own key; and the one that
@@ -1341,9 +1339,8 @@ function OnWall({ wallId }: { wallId: string }) {
           ...(admin && adminToken !== undefined
             ? [{ id: "app-more-adminlink", label: t("wall.copyAdminLink"), onPress: () => copyAdminLink(adminToken) }]
             : []),
-          // the moderation's own key: always, since an address of its own is always offered (the owner's word,
-          // 2026-11-28); the list's providers once their model is measured, or in a tab that was told to
-          // (lib/key-switch.ts)
+          // the moderation's own key: every provider of the list and an address of its own (the owner's word,
+          // 2026-11-28)
           ...(admin ? [{ id: "app-more-key", label: t("key.entry"), onPress: () => setAsking("key") }] : []),
           // the moderation's agenda: the methods not reached yet may change (stage M7)
           ...(admin && state.agenda !== null
@@ -1707,10 +1704,7 @@ function OnWall({ wallId }: { wallId: string }) {
               {/* the moderation's own key is set: who „Ordnen“ asks now, and how to go back to Cloudflare. While a
                   run is out or a proposal stands, the state says what goes on, and this line rests */}
               {admin && keyOf !== null && !paused && (
-                <p className="app-state__note app-muted">
-                  {t("arrange.keyOn", { provider: keyOf.name })}
-                  {!keyOf.measured && <> {t("key.unmeasured", { provider: keyOf.name })}</>}
-                </p>
+                <p className="app-state__note app-muted">{t("arrange.keyOn", { provider: keyOf.name })}</p>
               )}
             </>
           )}
@@ -1976,7 +1970,7 @@ function OnWall({ wallId }: { wallId: string }) {
           what „Ordnen“ does from now on */}
       <OwnKeyAsk
         open={asking === "key" && admin}
-        providers={providers}
+        providers={PROVIDERS}
         current={own}
         onClose={(answer) => {
           setAsking(null);

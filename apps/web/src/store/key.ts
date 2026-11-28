@@ -1,7 +1,6 @@
-// key.ts: the moderation's own key for an AI provider (PLAN.md 4.5), and the switch that offers providers whose
-// model is not measured yet. Both live in this tab's memory and nowhere else: this store is not persisted, nothing
-// here writes to localStorage, sessionStorage or a cookie, and the key enters no address, no log and no sentence.
-// A reload forgets both. The key leaves this store in one direction only: into the header of a request to the
+// key.ts: the moderation's own key for an AI provider or an address of its own (PLAN.md 4.5). It lives in this
+// tab's memory and nowhere else: this store is not persisted, nothing here writes to localStorage, sessionStorage
+// or a cookie, and the key enters no address, no log and no sentence. A reload forgets it. The key leaves this store in one direction only: into the header of a request to the
 // provider it belongs to (lib/key-run.ts). No request to the app's own server and no frame of a wall's socket ever
 // carries it (tests/own-key.spec.ts reads every one of them).
 import { create } from "zustand";
@@ -11,12 +10,8 @@ import type { CustomTarget, ProviderId } from "@ideabeam/arrange";
 export type OwnKey = { provider: ProviderId; key: string } | ({ provider: "custom"; key: string } & CustomTarget);
 
 type Key = {
-  /** The switch that is no part of the interface (lib/key-switch.ts): this tab also offers the providers whose
-   *  model is not measured yet. */
-  unlocked: boolean;
   /** The key „Ordnen“ asks with, or null: the app's own server asks Cloudflare. */
   own: OwnKey | null;
-  unlock(): void;
   /** „Übernehmen“: from now on „Ordnen“ asks this provider. */
   take(own: OwnKey): void;
   /** „Schlüssel entfernen“. */
@@ -24,9 +19,7 @@ type Key = {
 };
 
 export const useOwnKey = create<Key>()((set) => ({
-  unlocked: false,
   own: null,
-  unlock: () => set({ unlocked: true }),
   take: (own) => set({ own }),
   drop: () => set({ own: null }),
 }));

@@ -414,11 +414,8 @@ export function PrivacyDe() {
       <p>
         <strong>Wann.</strong> Nur wenn die Moderation unter „Mehr“ einen eigenen Schlüssel für einen KI-Anbieter
         eingetragen hat („Eigener KI-Schlüssel“). Dann fragt „Ordnen“ diesen Anbieter statt Cloudflare; alles andere an
-        der Wand bleibt, wie es ist. Jeder Moderation bietet die Anwendung an, eine eigene Adresse einzutragen („Eigene
-        Adresse“, unten). Einen Anbieter der Liste bietet sie erst an, wenn gemessen ist, wie gut sein Modell ordnet,
-        und das ist noch für keinen geschehen. Ein Tab zeigt die Anbieter trotzdem, wenn die Adresse den Zusatz{" "}
-        <code>#eigener-schluessel</code> trägt; die Anwendung nimmt ihn sofort aus der Adresse, und nach dem Neuladen
-        gilt er nicht mehr.
+        der Wand bleibt, wie es ist. Jeder Moderation bietet die Anwendung die Anbieter der Liste an und dazu, eine
+        eigene Adresse einzutragen („Eigene Adresse“, unten).
       </p>
       <p>
         <strong>Wohin.</strong> An genau einen Empfänger, den die Moderation gewählt hat: Mistral AI (
@@ -470,10 +467,10 @@ export function PrivacyDe() {
       </p>
       <p>
         <strong>Was im Browser bleibt.</strong> Nichts wird gespeichert, auch nicht im Speicher des Browsers (Abschnitt
-        4). Schlüssel, gewählter Anbieter, eine eigene Adresse mit dem Namen ihres Modells und der Zusatz aus der
-        Adresse liegen nur im Arbeitsspeicher des Tabs; Neuladen oder Schließen des Tabs entfernt sie, „Schlüssel
-        entfernen“ den Schlüssel. Der Schlüssel steht nie in einer Adresse, einem Protokoll oder einer Fehlermeldung,
-        und er geht nie an den Server von {app}.
+        4). Schlüssel, gewählter Anbieter und eine eigene Adresse mit dem Namen ihres Modells liegen nur im
+        Arbeitsspeicher des Tabs; Neuladen oder Schließen des Tabs entfernt sie, „Schlüssel entfernen“ den Schlüssel.
+        Der Schlüssel steht nie in einer Adresse, einem Protokoll oder einer Fehlermeldung, und er geht nie an den
+        Server von {app}.
       </p>
       <p>
         <strong>Abbrechen.</strong> „Abbrechen“ beendet die offenen Anfragen, ebenso die Grenze von 120 Sekunden, nach
