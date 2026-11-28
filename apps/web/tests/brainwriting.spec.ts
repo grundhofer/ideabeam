@@ -167,7 +167,9 @@ test("three people write in three rounds, one with the keyboard alone on a phone
   await page.getByRole("button", { name: "Auszählen", exact: true }).click();
   await expect(page.getByRole("region", { name: "Ergebnis der Wahl" })).toBeVisible();
 
-  // the export: the sheets with their rows in order, without names, then the result of the vote
+  // the export: the sheets with their rows in order, without names, then the result of the vote. The page stands at
+  // its top first: a scroll that arrives after the menu opened closes it again (as in agenda-teams.spec.ts)
+  await page.evaluate(() => window.scrollTo(0, 0));
   const { row } = await openMore(page);
   const [download] = await Promise.all([page.waitForEvent("download"), row("Als Markdown sichern").click()]);
   const file = await readFile(await (download as Download).path(), "utf8");
