@@ -4,7 +4,9 @@
 // and, quiet, for everybody; „In Felder ordnen“ through its preview, „Anwenden“ and „Rückgängig“, by mouse and by
 // keyboard alone; the same with the moderation's own key, whose provider the test answers; „Mehr“ → „Vorlage“; and the
 // export. The rules: packages/shared/test/template.test.ts; the frames: apps/worker/test/templates.test.ts.
+import { readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { expect, test, type Browser, type Download, type Page } from "@playwright/test";
 import { fakeAsk, type ModelRequest } from "@ideabeam/arrange";
 import { frame, know, lookAt, note, openMore, ownAddress, takeOwnKey } from "./app";
@@ -265,4 +267,26 @@ test("while the notes are hidden, the gaps wait for the revealing, and a method 
   await expect(page.getByTestId("template-own")).toHaveText(
     "„Annahmen prüfen“ bringt eigene Felder mit, darum gibt es hier keine Vorlage.",
   );
+});
+
+test("the words of the templates load with `/neu` and the wall, never at the app's start; „None of these“ only with a run with the moderation's own key", () => {
+  // as tests/worker.spec.ts reads the built files for the words of the methods
+  const assets = new URL("../dist/client/assets/", import.meta.url).pathname;
+  const page = readFileSync(new URL("../dist/client/index.html", import.meta.url).pathname, "utf8");
+  const start = [...page.matchAll(/(?:src|href)="\/assets\/([\w.-]+\.js)"/g)].map(([, name]) => name ?? "");
+  const loaded = new Set<string>();
+  for (let file = start.pop(); file !== undefined; file = start.pop()) {
+    if (loaded.has(file)) continue;
+    loaded.add(file);
+    const code = readFileSync(path.join(assets, file), "utf8");
+    for (const [, name] of code.matchAll(/\b(?:import|export)\b[^"'`()]*?["'`]\.\/([\w.-]+\.js)["'`]/g)) {
+      if (name !== undefined) start.push(name);
+    }
+  }
+  const holding = (word: string, files: Iterable<string>) =>
+    [...files].filter((file) => readFileSync(path.join(assets, file), "utf8").includes(word));
+  const all = readdirSync(assets).filter((file) => file.endsWith(".js"));
+  expect(holding("Geschäftsidee auf einer Seite", all)).not.toEqual([]);
+  expect(holding("Geschäftsidee auf einer Seite", loaded)).toEqual([]);
+  expect(holding("None of these", all).every((file) => file.startsWith("key-run-"))).toBe(true);
 });
