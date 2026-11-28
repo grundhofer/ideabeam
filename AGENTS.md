@@ -42,7 +42,8 @@ node scripts/cloudflare-metrics.mjs <account id> <from> <to> [--worker <name>]  
 node scripts/measure-arrange.mjs <address>      # „Ordnen“ on a test board, held against the corpus. Spends 1 of the
                                                 # day's walls, about 270 rows and the run's neurons (130 to 180)
 MISTRAL_API_KEY=… node scripts/measure-key.mjs mistral   # the same with a key of one's own (also openai, anthropic,
-                                                # each with its own variable): the browser's code, run in Node. The
+                                                # and deepseek, measured only and in no list of the app; each with
+                                                # its own variable): the browser's code, run in Node. The
                                                 # provider bills the key's account, six calls for 250 notes
 CLOUDFLARE_ACCOUNT_ID=… sh scripts/preview-deploy.sh     # the preview `ideabeam-vorschau` (environment `vorschau`),
                                                 # at its workers.dev address; on the owner's word

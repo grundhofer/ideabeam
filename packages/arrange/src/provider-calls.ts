@@ -3,7 +3,7 @@
 
 import { readChatAnswer } from "./answers.js";
 import type { ModelRequest } from "./prompts.js";
-import { MISTRAL, OPENAI, THINKING_RESERVE, type Effort, type ProviderModel } from "./providers.js";
+import { DEEPSEEK, MISTRAL, OPENAI, THINKING_RESERVE, type Effort, type ProviderModel } from "./providers.js";
 
 // „Eigener Schlüssel“ (PLAN.md 4.5): what goes to a provider for one question of a run, and what its answer says.
 // Plain functions: a request as an address, headers and a body; an answer as what the model wrote, or why there is
@@ -111,6 +111,31 @@ export function openaiCall(request: ModelRequest, key: string, model: ProviderMo
   };
 }
 
+/** The request to DeepSeek, for measuring only (providers.ts). Its `response_format` takes no schema, only
+ *  `json_object`, which wants the word „json“ in the prompt and the answer's shape described there: the schema goes
+ *  into the system prompt, after the product's own words, which already say „JSON“. `thinking: disabled` keeps
+ *  `deepseek-flash` from thinking; DeepSeek names no seed. */
+export function deepseekCall(request: ModelRequest, key: string, model: ProviderModel): HttpCall {
+  return {
+    url: DEEPSEEK.url,
+    headers: bearer(key),
+    body: {
+      model: model.id,
+      messages: [
+        {
+          role: "system",
+          content: `${request.system}\nThe JSON follows this JSON schema: ${JSON.stringify(request.schema)}`,
+        },
+        { role: "user", content: request.user },
+      ],
+      thinking: { type: model.thinks ? "enabled" : "disabled" },
+      ...(model.thinks ? {} : { temperature: 0 }),
+      max_tokens: limit(request, model),
+      response_format: { type: "json_object" },
+    },
+  };
+}
+
 /** The codes by which OpenAI says that an account has no credit or has reached a limit of what it may spend. It
  *  answers them with the status of a rate limit, 429: only the code tells „add credit“ from „wait“. */
 const OPENAI_SPENT = new Set([
@@ -141,9 +166,14 @@ function writtenText(content: unknown): string | null {
   return parts.length === 0 ? null : parts.join("");
 }
 
-/** What Mistral or OpenAI answered, from the status and the body of the answer, read without trusting its shape.
- *  A model that refused, and an answer cut off at the limit of its tokens, are no answer. */
-export function readChatCompletion(provider: "mistral" | "openai", status: number, body: unknown): ProviderResult {
+/** What Mistral, OpenAI or DeepSeek answered, from the status and the body of the answer, read without trusting its
+ *  shape. A model that refused, and an answer cut off at the limit of its tokens, are no answer. DeepSeek writes
+ *  spaces where its model wrote no JSON: that is an empty answer too. */
+export function readChatCompletion(
+  provider: "mistral" | "openai" | "deepseek",
+  status: number,
+  body: unknown,
+): ProviderResult {
   if (status < 200 || status > 299) {
     return failed(provider === "openai" ? openaiFailure(status, body) : failureOfStatus(status));
   }

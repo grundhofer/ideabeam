@@ -13,6 +13,8 @@
 // answer: a call that fails is one of the names of ProviderFailure.
 import {
   arrange,
+  DEEPSEEK,
+  deepseekCall,
   ENDS_A_RUN,
   HEDGE_AFTER_MS,
   mistralCall,
@@ -26,6 +28,7 @@ import {
   type ProviderFailure,
   type ProviderId,
   type ProviderResult,
+  type TrialId,
   type RunUsage,
   type Theme,
 } from "@ideabeam/arrange";
@@ -77,11 +80,17 @@ function waited(ms: number, signal: AbortSignal): Promise<void> {
  *  it: the address of a wall is the right to join it. A call that got no answer the script may read is
  *  `UNREACHABLE`: no connection, and also an error answer that the provider sent without the header that lets a
  *  browser read it, which looks the same from here. */
-function chatCaller(provider: "mistral" | "openai", key: string, model: string | undefined, fetcher: typeof fetch) {
-  const setting = modelOf(providerOf(provider), model);
-  const caller: Caller = async (request, signal) => {
-    const { url, headers, body } =
-      provider === "mistral" ? mistralCall(request, key, setting) : openaiCall(request, key, setting);
+function chatCaller(
+  provider: "mistral" | "openai" | "deepseek",
+  key: string,
+  model: string | undefined,
+  fetcher: typeof fetch,
+) {
+  // DeepSeek only for scripts/measure-key.mjs: the app's policy does not let a browser reach it (providers.ts)
+  const setting = modelOf(provider === "deepseek" ? DEEPSEEK : providerOf(provider), model);
+  const request = { mistral: mistralCall, openai: openaiCall, deepseek: deepseekCall }[provider];
+  const caller: Caller = async (asked, signal) => {
+    const { url, headers, body } = request(asked, key, setting);
     // the call's own time limit, and the run's end: whichever comes first ends the call
     const limit = new AbortController();
     const end = () => limit.abort();
@@ -113,7 +122,10 @@ function chatCaller(provider: "mistral" | "openai", key: string, model: string |
 
 /** The function a run asks a provider through. Anthropic is asked through its own client, which is loaded only
  *  when it is needed; null: it did not load. */
-async function callerOf(own: { provider: ProviderId; key: string }, options: KeyRunOptions): Promise<Caller | null> {
+async function callerOf(
+  own: { provider: ProviderId | TrialId; key: string },
+  options: KeyRunOptions,
+): Promise<Caller | null> {
   if (own.provider === "anthropic") {
     const client = await import("./key-anthropic").catch(() => null);
     return client === null ? null : client.anthropicCaller(own.key, options.model, options.fetch);
@@ -130,7 +142,7 @@ async function callerOf(own: { provider: ProviderId; key: string }, options: Key
  *  ends the run's asking at once and is the reason; else the reason is what the last failed call said; and where
  *  every call answered and nothing could be made of the answers, `UNUSABLE`. */
 export async function runWithKey(
-  own: { provider: ProviderId; key: string },
+  own: { provider: ProviderId | TrialId; key: string },
   input: ArrangeInput,
   signal: AbortSignal,
   options: KeyRunOptions = {},

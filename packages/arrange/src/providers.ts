@@ -160,6 +160,37 @@ export const ANTHROPIC: Provider<"low" | "medium" | "high" | "xhigh" | "max"> = 
   },
 };
 
+/** A provider that is only measured, never offered: no entry of PROVIDERS, no origin in the app's
+ *  Content-Security-Policy, so no browser of the app can reach it, and none of the facts the interface states. */
+export type TrialId = "deepseek";
+
+export interface TrialProvider<E extends Effort = Effort> {
+  id: TrialId;
+  name: string;
+  url: string;
+  /** The environment variable scripts/measure-key.mjs reads this provider's key from. */
+  keyEnv: string;
+  model: string;
+  models: ReadonlyArray<ProviderModel<E>>;
+}
+
+/** DeepSeek, for scripts/measure-key.mjs alone: the owner's word (2026-11-28) to try it by measuring, not in the app,
+ *  since DeepSeek computes in China. Read on 2026-11-28 at api-docs.deepseek.com, no call with a real key made:
+ *  chat completions in OpenAI's shape at `/chat/completions` without `/v1`; `deepseek-flash` thinks unless
+ *  `thinking` says `disabled`; `response_format` knows `json_object` only, no schema, and wants the word „json“ and
+ *  the answer's shape in the prompt (provider-calls.ts). The price is the one of the peak hours (01:00 to 04:00 and
+ *  06:00 to 10:00 UTC on weekdays); the rest of the day it is half. */
+export const DEEPSEEK: TrialProvider<"none"> = {
+  id: "deepseek",
+  name: "DeepSeek",
+  url: "https://api.deepseek.com/chat/completions",
+  keyEnv: "DEEPSEEK_API_KEY",
+  model: "deepseek-flash",
+  models: [
+    { id: "deepseek-flash", effort: "none", thinks: false, fallbacks: false, usdPerMInput: 0.3, usdPerMOutput: 1.2 },
+  ],
+};
+
 /** The list, in the order the app shows it. */
 export const PROVIDERS: ReadonlyArray<Provider> = [MISTRAL, OPENAI, ANTHROPIC];
 
@@ -178,7 +209,10 @@ export function offered(unlocked: boolean, providers: ReadonlyArray<Provider> = 
 
 /** The setting of the model a provider is asked with: the one it names, or the one a measurement names (`id`). A
  *  model this file does not know is asked as the provider's own would be, under the other id. */
-export function modelOf<E extends Effort>(provider: Provider<E>, id?: string | null): ProviderModel<E> {
+export function modelOf<E extends Effort>(
+  provider: Pick<Provider<E>, "model" | "models"> & { id: string },
+  id?: string | null,
+): ProviderModel<E> {
   const wanted = (id ?? "").trim() || provider.model;
   const known = provider.models.find((model) => model.id === wanted);
   if (known !== undefined) return known;

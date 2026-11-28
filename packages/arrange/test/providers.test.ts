@@ -8,6 +8,8 @@ import {
   anthropicParams,
   assignRequest,
   centsPerWall,
+  DEEPSEEK,
+  deepseekCall,
   ENDS_A_RUN,
   failureOfStatus,
   MISTRAL,
@@ -241,9 +243,45 @@ describe("the request to Anthropic", () => {
   });
 });
 
+describe("the request to DeepSeek, measured only", () => {
+  it("is this address, these two headers and this body, exactly: the schema in the system prompt", () => {
+    expect(deepseekCall(ASSIGN, KEY, modelOf(DEEPSEEK))).toEqual({
+      url: "https://api.deepseek.com/chat/completions",
+      headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
+      body: {
+        model: "deepseek-flash",
+        messages: [
+          { role: "system", content: `${SYSTEM}\nThe JSON follows this JSON schema: ${JSON.stringify(SCHEMA)}` },
+          { role: "user", content: USER },
+        ],
+        thinking: { type: "disabled" },
+        temperature: 0,
+        max_tokens: 70,
+        response_format: { type: "json_object" },
+      },
+    });
+  });
+
+  it("is in no list the app shows", () => {
+    expect(PROVIDERS.map((provider) => provider.id)).not.toContain("deepseek");
+    expect(offered(true).map((provider) => provider.id)).not.toContain("deepseek");
+  });
+
+  it("reads DeepSeek's answer as OpenAI's shape, and its spaces for no JSON as no answer", () => {
+    expect(readChatCompletion("deepseek", 200, chat({ content: '{"1":"A"}' }))).toMatchObject({ ok: true });
+    expect(readChatCompletion("deepseek", 200, chat({ content: "   " }))).toEqual({ ok: false, why: "UNUSABLE" });
+    expect(readChatCompletion("deepseek", 402, null)).toEqual({ ok: false, why: "NO_CREDIT" });
+    expect(readChatCompletion("deepseek", 422, null)).toEqual({ ok: false, why: "REJECTED" });
+  });
+});
+
 describe("the key", () => {
   it("stands in the one header of a request and nowhere else: no address, no body", () => {
-    for (const call of [mistralCall(ASSIGN, KEY, modelOf(MISTRAL)), openaiCall(ASSIGN, KEY, modelOf(OPENAI))]) {
+    for (const call of [
+      mistralCall(ASSIGN, KEY, modelOf(MISTRAL)),
+      openaiCall(ASSIGN, KEY, modelOf(OPENAI)),
+      deepseekCall(ASSIGN, KEY, modelOf(DEEPSEEK)),
+    ]) {
       expect(call.headers.Authorization).toBe(`Bearer ${KEY}`);
       expect(call.url).not.toContain(KEY);
       expect(everything(call.body)).not.toContain(KEY);

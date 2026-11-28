@@ -8,13 +8,18 @@
 // @ideabeam/arrange), in Node: what is measured here is what the product does. No wall is made and the product's
 // server is not involved.
 //
-//   <KEY>=… node scripts/measure-key.mjs mistral|openai|anthropic [--board onboarding|stadtteil|both] [--limit <n>]
+//   <KEY>=… node scripts/measure-key.mjs mistral|openai|anthropic|deepseek [--board onboarding|stadtteil|both] [--limit <n>]
 //                                        [--lang de|en] [--dirty mixed|only] [--runs <n>] [--seed <n>] [--model <id>]
 //   node scripts/measure-key.mjs --selftest
 //
 // **The key** comes from the environment and from nowhere else, one variable per provider: MISTRAL_API_KEY,
-// OPENAI_API_KEY, ANTHROPIC_API_KEY. It is never taken as an argument (arguments end up in the shell's history and
-// in the list of processes) and never printed. It goes to the provider it belongs to, in the header of each call.
+// OPENAI_API_KEY, ANTHROPIC_API_KEY, DEEPSEEK_API_KEY. It is never taken as an argument (arguments end up in the
+// shell's history and in the list of processes) and never printed. It goes to the provider it belongs to, in the
+// header of each call.
+//
+// **DeepSeek** is measured only, by the owner's word (2026-11-28): it is in no list the app shows, and the app's
+// policy does not let a browser reach it, since DeepSeek computes in China. Its API takes no schema for the answer;
+// the schema goes into the prompt (packages/arrange/src/provider-calls.ts, deepseekCall).
 //
 //   --board   the test board of docs/messung/korpus.json: 250 notes in five themes, half German, half English.
 //             `both`: the two boards as one, 500 notes in ten themes, under the first board's question
@@ -56,10 +61,16 @@ const RUN_LIMIT_MS = 120_000;
 const MAX_NOTES = 500;
 const NOTE_TEXT_MAX = 300;
 // the names of the keys' variables, as the usage text states them; the provider list is held against them below
-const KEYS = { mistral: "MISTRAL_API_KEY", openai: "OPENAI_API_KEY", anthropic: "ANTHROPIC_API_KEY" };
+const KEYS = {
+  mistral: "MISTRAL_API_KEY",
+  openai: "OPENAI_API_KEY",
+  anthropic: "ANTHROPIC_API_KEY",
+  // measured only, never offered in the app (packages/arrange/src/providers.ts, DEEPSEEK)
+  deepseek: "DEEPSEEK_API_KEY",
+};
 
 const USAGE =
-  "usage: <KEY>=… node scripts/measure-key.mjs mistral|openai|anthropic [--board onboarding|stadtteil|both] " +
+  "usage: <KEY>=… node scripts/measure-key.mjs mistral|openai|anthropic|deepseek [--board onboarding|stadtteil|both] " +
   "[--limit <n>] [--lang de|en] [--dirty mixed|only] [--runs <n>] [--seed <n>] [--model <id>]\n" +
   "       node scripts/measure-key.mjs --selftest\n" +
   "the key is read from the environment, never from an argument: " +
@@ -141,7 +152,7 @@ async function product() {
     stdin: {
       contents:
         'export { runWithKey } from "./src/lib/key-run.ts";\n' +
-        'export { PROVIDERS, modelOf } from "@ideabeam/arrange";\n',
+        'export { PROVIDERS, DEEPSEEK, modelOf } from "@ideabeam/arrange";\n',
       resolveDir: fileURLToPath(new URL("../apps/web/", import.meta.url)),
       loader: "ts",
     },
@@ -176,16 +187,17 @@ async function selftest() {
   close(mixed.ari, adjustedRand([0, 0, "x", 0, 1, 1], ["a", "a", "a", "b", "b", "b"]), "a note alone is its own group");
   process.stdout.write("measure-key: the score's arithmetic holds\n");
   // the product's code loads, and its list of providers names the variables the usage text names
-  const { PROVIDERS, runWithKey } = await product();
+  const { PROVIDERS, DEEPSEEK, runWithKey } = await product();
   if (typeof runWithKey !== "function") fail("selftest: the product's run did not load");
-  for (const provider of PROVIDERS) {
+  const measurable = [...PROVIDERS, DEEPSEEK];
+  for (const provider of measurable) {
     if (KEYS[provider.id] !== provider.keyEnv) {
       fail(`selftest: the key of ${provider.id} is ${provider.keyEnv} in the product and ${KEYS[provider.id]} here`);
     }
   }
-  if (PROVIDERS.length !== Object.keys(KEYS).length) fail("selftest: the product's list of providers is another");
+  if (measurable.length !== Object.keys(KEYS).length) fail("selftest: the product's list of providers is another");
   process.stdout.write(
-    `measure-key: the product's code loads: ${PROVIDERS.map((provider) => `${provider.id} (${provider.model})`).join(", ")}\n`,
+    `measure-key: the product's code loads: ${measurable.map((provider) => `${provider.id} (${provider.model})`).join(", ")}\n`,
   );
 }
 
@@ -285,8 +297,8 @@ if (tooLong !== undefined) fail(`a note of the corpus is longer than a wall take
 
 // ───────────────────────── the runs ─────────────────────────
 
-const { runWithKey, PROVIDERS, modelOf } = await product();
-const provider = PROVIDERS.find((one) => one.id === providerId);
+const { runWithKey, PROVIDERS, DEEPSEEK, modelOf } = await product();
+const provider = [...PROVIDERS, DEEPSEEK].find((one) => one.id === providerId);
 if (provider === undefined || provider.keyEnv !== KEYS[providerId]) {
   fail(`the product's list of providers does not match this script's for ${providerId}`);
 }
@@ -380,7 +392,7 @@ let failed = false;
 said(
   `${board.id}: ${notes.length} notes for ${provider.name}, ${model}` +
     (options.dirty === "none" ? "" : `, ${notes.filter((note) => note.dirty).length} of them dirty`) +
-    (base === null ? "" : `; every call goes to ${base.origin}, not to ${provider.origin}`),
+    (base === null ? "" : `; every call goes to ${base.origin}, not to ${new URL(provider.url).origin}`),
 );
 for (let n = 1; n <= runs; n++) {
   const outcome = await arrange();
