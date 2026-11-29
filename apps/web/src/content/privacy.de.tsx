@@ -294,7 +294,9 @@ export function PrivacyDe() {
         eingeschlossen, und Gruppen gibt es noch nicht. Nach dem Aufdecken kann jede Person jeden Zettel verschieben und
         Gruppen anlegen, benennen, verschieben, in der Größe ändern und löschen, auf der Fläche wie in der Liste; den
         Text eines Zettels ändert weiter nur, wer ihn geschrieben hat, löschen kann ihn diese Person oder die
-        Moderation.
+        Moderation. Eine Ausnahme ist das Zusammenlegen doppelter Zettel (Abschnitt 3.4, „Doppelte suchen“): Dort gibt
+        die Moderation dem ältesten Zettel einer Gruppe, die dasselbe sagt, einen neuen Text, auch wenn ihn eine andere
+        Person geschrieben hat; er bleibt deren Zettel, und die übrigen Zettel der Gruppe werden gelöscht.
       </p>
       <p>
         <strong>Alle auf der Wand sehen</strong> die Frage (und die Methoden mit ihren eigenen Fragen), die Namen, wer
@@ -373,6 +375,9 @@ export function PrivacyDe() {
           oder, nach dem Aufdecken, der Moderation: Er entfernt dann den Zettel und seinen Ort. Wird eine Gruppe
           gelöscht, bleiben ihre Zettel ohne Gruppe liegen. Man löscht einen Zettel auf der Fläche oder in der Liste
           über „Löschen“, eine Gruppe dort über „Gruppe löschen“; eine Gruppe kann jede Person auf der Wand löschen.
+          Beim Zusammenlegen doppelter Zettel löscht der Server auf den Befehl der Moderation die übrigen Zettel jeder
+          gewählten Gruppe; was er sich für „Rückgängig“ davon merkt und wie lange, steht in Abschnitt 3.4 („Doppelte
+          suchen“).
         </li>
         <li>
           Für alle Löschwege gilt: Cloudflare hält für SQLite-gestützte Durable Objects plattformseitig eine
@@ -445,14 +450,36 @@ export function PrivacyDe() {
         Vorschlag nur im Browser der Moderation, die Zeile für „Rückgängig“ (dazu, welche Felder gefüllt wurden und wie
         groß ihre Rahmen vorher waren), die Grenzen und der Zähler.
       </p>
+      <p id="doppelte">
+        <strong>Doppelte suchen.</strong> Die Moderation kann nach dem Aufdecken, solange alle alle Zettel sehen, die KI
+        fragen lassen, welche Zettel dasselbe sagen („Doppelte suchen“). Dann geht in einer Anfrage an denselben Dienst
+        die Frage der Wand (wie oben) und der Text aller Zettel,{" "}
+        <strong>auch derer in Gruppen, die eine Person angelegt oder umbenannt hat</strong>; nicht mit gehen Zettel, die
+        zu einer Abstimmung gehören, eine Aktion, Entscheidung oder ein messbares Ergebnis tragen oder auf einem Blatt
+        von „Brainwriting 6-3-5“ stehen. Wie oben kann dieselbe Anfrage bis zu viermal hinausgehen, und wie oben gehen
+        keine Namen und keine Kennungen mit. Die Antwort (welche Zettel dasselbe sagen, und je ein vorgeschlagener Text)
+        geht nur an den Browser der Moderation und wird nirgends gespeichert. Die Suche zählt als einer der sechs Läufe
+        der Wand in 24 Stunden und gegen die Rechenzeit (unten, „Der Zähler“). Wählt die Moderation „Zusammenlegen“,
+        speichert die Wand je gewählter Gruppe den neuen Text beim ältesten Zettel (er behält, wer ihn geschrieben hat,
+        seinen Ort, seine Gruppe und seine Kategorie) und löscht die übrigen Zettel der Gruppe; alle auf der Wand sehen
+        das sofort. <strong>Für „Rückgängig“</strong> merkt sich die Wand in einer Zeile das letzte Zusammenlegen: die
+        gelöschten Zettel vollständig (Text, Ort, Gruppe, Kategorie, Zeitpunkte und die Kennung der Person, die sie
+        geschrieben hat, nie ihren Namen) und den Text, den der älteste Zettel vorher hatte. Diese Zeile verschwindet
+        beim Rückgängigmachen, das nächste Zusammenlegen überschreibt sie, sonst geht sie mit der Wand (Abschnitt 3.3,
+        höchstens 30 Tage nach dem letzten Beitritt). Kein Browser bekommt sie; „Rückgängig“ bringt die Zettel unter
+        ihrer alten Kennung zurück, und jeder Browser erfährt wie sonst nur, ob ein Zettel der eigene ist. Mit einem
+        eigenen Schlüssel der Moderation geht die Anfrage an deren Anbieter (Abschnitt 3.5).
+      </p>
       <p>
         <strong>Ohne KI.</strong> Wer nicht will, dass die Zettel an den KI-Dienst gehen, ordnet von Hand: Eine Gruppe,
         die eine Person anlegt, lässt das Ordnen samt ihren Zetteln unberührt, und diese Zettel gehen nie an den
         KI-Dienst. Ebenso eine Gruppe der KI, sobald eine Person sie umbenennt: Ab dann gehen ihre Zettel in späteren
         Läufen nicht mehr hinaus; im Lauf, der die Gruppe angelegt hat, gingen sie hinaus. Das gilt für Umbenennungen ab
         dem 23. November 2026; eine Gruppe, die früher umbenannt wurde, erst, wenn sie erneut umbenannt wird. Noch nicht
-        gebaut und weiter nur geplant ist das Ordnen im Browser; kommt es, wird dieser Abschnitt ergänzt.
-        Rechtsgrundlage wie in Abschnitt 3.7: Das Ordnen ist eine Funktion der Wand, die die Moderation auslöst.
+        gebaut und weiter nur geplant ist das Ordnen im Browser; kommt es, wird dieser Abschnitt ergänzt. Für „Doppelte
+        suchen“ gilt das nicht: Dort gehen auch die Zettel solcher Gruppen hinaus (oben); wer das nicht will, sucht
+        doppelte Zettel nicht mit KI. Rechtsgrundlage wie in Abschnitt 3.7: Das Ordnen und das Suchen doppelter Zettel
+        sind Funktionen der Wand, die die Moderation auslöst.
       </p>
 
       <h3 id="eigener-ki-schluessel">3.5 Ordnen mit eigenem KI-Schlüssel</h3>
@@ -479,7 +506,9 @@ export function PrivacyDe() {
         Sekunden (die erste) oder 12 Sekunden (die übrigen) nicht geantwortet, geht dieselbe Anfrage ein zweites Mal
         daneben hinaus, und die erste lesbare Antwort zählt; eine Anfrage ohne brauchbare Antwort wird einmal
         wiederholt. Dieselben Texte können so bis zu viermal an den Anbieter gehen. Lehnt der Anbieter den Schlüssel,
-        das Konto oder die Anfrage selbst ab, stellt der Lauf keine weitere Anfrage.
+        das Konto oder die Anfrage selbst ab, stellt der Lauf keine weitere Anfrage. „Doppelte suchen“ (Abschnitt 3.4)
+        stellt eine einzige Anfrage mit allen Zetteln, die zusammengelegt werden dürfen, mit derselben Wartezeit von 15
+        Sekunden und derselben Wiederholung.
       </p>
       <p>
         <strong>Was jede Anfrage enthält.</strong> Den Schlüssel (in der Kopfzeile <code>Authorization</code>), den
@@ -489,12 +518,14 @@ export function PrivacyDe() {
         (Abschnitt 3.4, „Ohne KI“): je Zettel eine nummerierte Zeile, in der Reihenfolge, in der sie geschrieben wurden.
         Die Anfragen, die die Zettel den Themen zuordnen, tragen dazu die Themen, die der Anbieter in der ersten Antwort
         genannt hat; bei „In Felder ordnen“ (Abschnitt 3.4) entfällt die erste Anfrage, und die Anfragen tragen statt
-        der Themen die Titel der Felder und die Hinweise der Vorlage. Außerdem gehen das Schema der erwarteten Antwort
-        und technische Angaben mit (etwa, wie lang die Antwort höchstens sein darf). Wie jeder Anfrage fügt der Browser
-        hinzu: die IP-Adresse des Geräts, <code>Origin</code> (die Adresse der Anwendung, nicht die der Wand), die
-        Kennung des Browsers (User-Agent), die bevorzugten Sprachen (Accept-Language) und, je nach Browser, weitere
-        Angaben über Browser und Gerät (Client Hints). Ein Referer und Cookies gehen nicht mit. Nur bei Anthropic kommen
-        Kopfzeilen der Programmbibliothek von Anthropic hinzu, die unter anderem Name und Version des Browsers nennen.
+        der Themen die Titel der Felder und die Hinweise der Vorlage; bei „Doppelte suchen“ trägt die eine Anfrage die
+        Frage und die Texte der Zettel, die zusammengelegt werden dürfen, auch derer in Gruppen (Abschnitt 3.4).
+        Außerdem gehen das Schema der erwarteten Antwort und technische Angaben mit (etwa, wie lang die Antwort
+        höchstens sein darf). Wie jeder Anfrage fügt der Browser hinzu: die IP-Adresse des Geräts, <code>Origin</code>{" "}
+        (die Adresse der Anwendung, nicht die der Wand), die Kennung des Browsers (User-Agent), die bevorzugten Sprachen
+        (Accept-Language) und, je nach Browser, weitere Angaben über Browser und Gerät (Client Hints). Ein Referer und
+        Cookies gehen nicht mit. Nur bei Anthropic kommen Kopfzeilen der Programmbibliothek von Anthropic hinzu, die
+        unter anderem Name und Version des Browsers nennen.
       </p>
       <p>
         <strong>Nicht mit geht</strong>, wer einen Zettel geschrieben hat, kein Name, keine Kennung eines Zettels oder
@@ -609,7 +640,7 @@ export function PrivacyDe() {
         Schlüssel hinter dem <code>#</code> der Adresse trägt, einem Teil, den Browser nie an einen Server senden; die
         Anwendung speichert den Schlüssel und entfernt ihn aus der Adresszeile, sobald der Link geöffnet wird. Wer den
         Moderationslink hat, moderiert die Wand: Er kann sie löschen, und der Server löscht auf seinen Befehl auch
-        einzelne Zettel anderer.
+        einzelne Zettel anderer und gibt beim Zusammenlegen doppelter Zettel einem Zettel anderer einen neuen Text.
       </p>
 
       <h3>3.7 Rechtsgrundlage</h3>
@@ -753,8 +784,9 @@ export function PrivacyDe() {
         <li>
           <strong>Berichtigung:</strong> Ihren Anzeigenamen können Sie auf einer Wand noch nicht selbst ändern; eine
           Funktion dafür gibt es noch nicht. Den Text eines Zettels ändert der Server nur auf den Befehl der Person, die
-          ihn geschrieben hat, auf der Fläche oder in der Liste über „Bearbeiten“. Für eine Berichtigung richten Sie
-          eine Anfrage unter Nennung des Wand-Links an <OperatorEmail />.
+          ihn geschrieben hat, auf der Fläche oder in der Liste über „Bearbeiten“, oder beim Zusammenlegen doppelter
+          Zettel auf den Befehl der Moderation (Abschnitt 3.4). Für eine Berichtigung richten Sie eine Anfrage unter
+          Nennung des Wand-Links an <OperatorEmail />.
         </li>
         <li>
           <strong>Löschung:</strong> Ihre eigenen Angaben löschen Sie auf der Wand selbst, über „Mehr“ und „Meine

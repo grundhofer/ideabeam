@@ -2149,3 +2149,83 @@ const categoryScreens: Screen[] = [
   },
 ];
 checkScreens(categoryScreens, { viewCheck: "src/sebaro/checks/sb-colour-count.js" });
+
+// „Doppelte Zettel erkennen“ (PLAN.md 7.2, no. 41): an open wall whose notes say some things twice, with „Doppelte
+// suchen“ in its „Mehr“; the sets as a form in the surface's place, for the moderation alone (one set left out,
+// a text taken from a note), with „Zusammenlegen“ as the primary action (also at 200 %); and the wall after the merge,
+// with „2 Zettel zusammengelegt.“ and its „Rückgängig“. The Worker behind the build asks its stand-in, which takes notes
+// that begin with the same word as the same.
+const DUPLICATE_NOTES = [
+  "Pausen fehlen im Alltag",
+  "Meetings sind zu lang und haben kein Ergebnis",
+  "Pausen bitte länger",
+  "Kaffee ist alle",
+  "Meetings kürzen",
+];
+/** On an open wall with notes that say some things twice, as its moderation; Ben wrote them and has left. */
+const onDuplicates = (...steps: Step[]) =>
+  then((page) => enter(page, { hidden: false, notes: DUPLICATE_NOTES }), ...steps);
+const duplicatesFound = (page: Page) =>
+  expect(sentence(page)).toHaveText("Vorschlag der KI: 2 Gruppen von Zetteln, die dasselbe sagen. Nur du siehst ihn.");
+
+checkScreens(
+  [
+    {
+      name: "wand-doppelte",
+      path: "/",
+      heading: QUESTION,
+      overlay: "app-more",
+      prepare: onDuplicates(press("Mehr"), (page) =>
+        expect(page.getByRole("menuitem", { name: "Doppelte suchen", exact: true })).toBeVisible(),
+      ),
+    },
+    {
+      name: "wand-doppelte-vorschau",
+      largeText: true,
+      path: "/",
+      heading: QUESTION,
+      view: '[data-sb-view="wand"][data-sb-view-type="form"]',
+      overlay: null,
+      prepare: onDuplicates(
+        press("Mehr"),
+        item("Doppelte suchen"),
+        duplicatesFound,
+        (page) =>
+          page
+            .locator(".app-duplicates__note")
+            .filter({ hasText: "Pausen bitte länger" })
+            .getByRole("button", { name: "Text nehmen" })
+            .click(),
+        (page) =>
+          page
+            .getByRole("group", { name: "Gruppe 2", exact: true })
+            .getByRole("checkbox", { name: "Zusammenlegen" })
+            .uncheck(),
+        (page) => expect(page.locator(".sb-primary-action")).toHaveText("Zusammenlegen"),
+      ),
+    },
+    {
+      name: "wand-doppelte-zusammengelegt",
+      path: "/",
+      heading: QUESTION,
+      view: view("wand"),
+      overlay: null,
+      prepare: onDuplicates(
+        press("Mehr"),
+        item("Doppelte suchen"),
+        duplicatesFound,
+        (page) =>
+          page
+            .getByRole("group", { name: "Gruppe 2", exact: true })
+            .getByRole("checkbox", { name: "Zusammenlegen" })
+            .uncheck(),
+        press("Zusammenlegen"),
+        (page) => expect(page.getByTestId("merged")).toHaveText("2 Zettel zusammengelegt."),
+        (page) =>
+          expect(page.getByRole("button", { name: "Zusammenlegen rückgängig machen", exact: true })).toBeVisible(),
+        press("Alles zeigen"),
+      ),
+    },
+  ],
+  { viewCheck: "src/sebaro/checks/sb-colour-count.js" },
+);

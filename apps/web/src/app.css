@@ -1702,3 +1702,52 @@
     grid-column: 4;
   }
 }
+/* „Doppelte Zettel erkennen“ (PLAN.md 7.2, no. 41): the moderation's preview of the sets in the surface's place
+   (components/Duplicates.tsx, docs/sebaro-luecken.md C44). Each set a group under a 2 px line, as layers are parted;
+   its notes flat rows with hairlines, each with what becomes of it in grey and „Text nehmen“ at its end */
+.app-duplicates__sets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app-duplicates__set {
+  padding-block: var(--sb-space-4);
+  border-block-start: var(--sb-border-width-strong) solid var(--sb-color-text);
+}
+.app-duplicates__group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.app-duplicates__legend {
+  padding: 0;
+  font: var(--sb-type-body-strong);
+  letter-spacing: var(--sb-type-body-strong-tracking);
+}
+.app-duplicates__subhead {
+  margin: var(--sb-space-2) 0 0;
+  font: var(--sb-type-label);
+  letter-spacing: var(--sb-type-label-tracking);
+}
+.app-duplicates__note {
+  gap: var(--sb-space-3);
+}
+.app-duplicates__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.app-duplicates__text .sb-list-row__title {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.app-duplicates__fate {
+  font: var(--sb-type-caption);
+  letter-spacing: var(--sb-type-caption-tracking);
+  color: var(--sb-color-text-muted);
+}
+.app-duplicates__group > .sb-field {
+  margin-block-start: var(--sb-space-3);
+}

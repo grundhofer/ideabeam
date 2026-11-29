@@ -14,6 +14,7 @@
 import {
   arrange,
   customCall,
+  findDuplicates,
   DEEPSEEK,
   deepseekCall,
   ENDS_A_RUN,
@@ -25,6 +26,7 @@ import {
   providerOf,
   readChatCompletion,
   type ArrangeInput,
+  type DuplicatesInput,
   type CustomId,
   type CustomTarget,
   type HttpCall,
@@ -38,7 +40,7 @@ import {
   type RunUsage,
   type Theme,
 } from "@ideabeam/arrange";
-import type { Proposal } from "@ideabeam/shared";
+import type { DuplicateSet, Proposal } from "@ideabeam/shared";
 
 /** How long one call may take before the run takes it as no answer. The Worker gives a call to Workers AI 30
  *  seconds; a provider's model that thinks before it answers may need longer, and nothing is measured yet. With 60,
@@ -162,6 +164,28 @@ async function callerOf(own: KeyTarget, options: KeyRunOptions): Promise<Caller 
   }
 }
 
+/** The function a run asks the provider through, with the key's caller: each call's failure is one of the names of
+ *  ProviderFailure and nothing else, and a failure no further call can get past ends the asking at once. `heard`
+ *  says what the calls said: the failure that ended the asking, and the last one heard. */
+function keyAsk(call: Caller, signal: AbortSignal) {
+  // what the run's calls said about why they failed: the failure that ended the asking, and the last one heard
+  const heard: { ended: ProviderFailure | null; last: ProviderFailure | null } = { ended: null, last: null };
+  const ask: Ask = async (request) => {
+    if (signal.aborted) throw aborted();
+    // the name of the failure and nothing else: an error's message can end up anywhere
+    if (heard.ended !== null) throw new Error(heard.ended);
+    const result = await call(request, signal);
+    if (!result.ok) {
+      heard.last = result.why;
+      if (ENDS_A_RUN.has(result.why)) heard.ended = result.why;
+      throw new Error(result.why);
+    }
+    // a provider counts tokens, not Cloudflare's neurons
+    return { content: result.content, usage: result.usage === null ? null : { neurons: 0, ...result.usage } };
+  };
+  return { ask, heard };
+}
+
 /** Arranges the notes with the moderation's own key: asks its provider for themes and for each note's theme, with
  *  the second call beside a slow one that the Worker makes too, checks every answer, and returns the proposal or
  *  why there is none. `signal` ends the run and every call that is out; the promise then rejects, and whoever ended
@@ -181,21 +205,7 @@ export async function runWithKey(
     const usage = { calls: 0, failed: 0, hedged: 0, neurons: 0, inputTokens: 0, outputTokens: 0 };
     return { ok: false, why: "LOAD", usage };
   }
-  // what the run's calls said about why they failed: the failure that ended the asking, and the last one heard
-  const heard: { ended: ProviderFailure | null; last: ProviderFailure | null } = { ended: null, last: null };
-  const ask: Ask = async (request) => {
-    if (signal.aborted) throw aborted();
-    // the name of the failure and nothing else: an error's message can end up anywhere
-    if (heard.ended !== null) throw new Error(heard.ended);
-    const result = await call(request, signal);
-    if (!result.ok) {
-      heard.last = result.why;
-      if (ENDS_A_RUN.has(result.why)) heard.ended = result.why;
-      throw new Error(result.why);
-    }
-    // a provider counts tokens, not Cloudflare's neurons
-    return { content: result.content, usage: result.usage === null ? null : { neurons: 0, ...result.usage } };
-  };
+  const { ask, heard } = keyAsk(call, signal);
   const run = await arrange(input, ask, { wait: (ms) => waited(ms, signal), hedgeAfter: HEDGE_AFTER_MS });
   if (signal.aborted) throw aborted();
   if (!run.ok) return { ok: false, why: heard.ended ?? heard.last ?? "UNUSABLE", usage: run.usage };
@@ -207,4 +217,29 @@ export async function runWithKey(
     usage: run.usage,
     ...(run.fields === undefined ? {} : { fields: run.fields }),
   };
+}
+
+/** „Doppelte Zettel erkennen“ with the moderation's own key (PLAN.md 7.2, no. 41): the sets, or why there are none. */
+export type KeyDuplicates =
+  { ok: true; sets: DuplicateSet[]; usage: RunUsage } | { ok: false; why: ProviderFailure | "LOAD"; usage: RunUsage };
+
+/** Asks the moderation's provider which notes say the same, with the request and the check of @ideabeam/arrange
+ *  (duplicates.ts) and the same hedge the Worker makes; as `runWithKey`, `signal` ends the run and the promise then
+ *  rejects. */
+export async function duplicatesWithKey(
+  own: KeyTarget,
+  input: DuplicatesInput,
+  signal: AbortSignal,
+  options: KeyRunOptions = {},
+): Promise<KeyDuplicates> {
+  const call = await callerOf(own, options);
+  if (call === null) {
+    const usage = { calls: 0, failed: 0, hedged: 0, neurons: 0, inputTokens: 0, outputTokens: 0 };
+    return { ok: false, why: "LOAD", usage };
+  }
+  const { ask, heard } = keyAsk(call, signal);
+  const run = await findDuplicates(input, ask, { wait: (ms) => waited(ms, signal), hedgeAfter: HEDGE_AFTER_MS });
+  if (signal.aborted) throw aborted();
+  if (!run.ok) return { ok: false, why: heard.ended ?? heard.last ?? "UNUSABLE", usage: run.usage };
+  return { ok: true, sets: run.sets, usage: run.usage };
 }

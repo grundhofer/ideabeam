@@ -117,6 +117,7 @@ import { ScorePanel, ScoreResults, halfScored, scored, type Scores } from "../co
 import { EstimatePanel, EstimateResults, summarySentence } from "../components/Estimate";
 import { ClockControls } from "../components/ClockControls";
 import { CopyKey } from "../components/CopyKey";
+import { DuplicatesPanel } from "../components/Duplicates";
 import { OwnKeyAsk, providerFacts } from "../components/OwnKeyAsk";
 import { QrCode } from "../components/QrCode";
 import { RankPanel } from "../components/Rank";
@@ -131,6 +132,7 @@ import { useLang } from "../i18n";
 import { exportWall, findWall } from "../lib/api";
 import { arrangeable, previewOf, undoAsks } from "../lib/arrange";
 import { fieldMarks, fieldsOf, fieldsPreviewOf } from "../lib/fields";
+import { mayFindDuplicates } from "../lib/duplicates";
 import { clockLine, useClockTurns, workerTime } from "../lib/clock";
 import { sheetIdeas, sheetSendIn, sheetUnsent } from "../lib/sheet-send";
 import { parseEstimate } from "../lib/estimate";
@@ -150,6 +152,7 @@ import { Field } from "../sebaro/react/Field";
 import { Icon } from "../sebaro/react/Icon";
 import { Status } from "../sebaro/react/Status";
 import { useArrange } from "../store/arrange";
+import { useDuplicates } from "../store/duplicates";
 import { useOwnKey } from "../store/key";
 import { useToast } from "../store/toast";
 import { useWall, type Refusal, type Rejected } from "../store/wall";
@@ -456,9 +459,11 @@ function Waiting(props: {
   provider: string | null;
   /** „In Felder ordnen“: the sentence says the notes go into the fields */
   fields: boolean;
+  /** „Doppelte suchen“ (PLAN.md 7.2, no. 41): the sentence says the AI looks for notes that say the same */
+  duplicates?: boolean;
   say(sentence: string): void;
 }) {
-  const { since, notes, provider, fields, say } = props;
+  const { since, notes, provider, fields, duplicates = false, say } = props;
   const { t } = useTranslation();
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
@@ -467,13 +472,17 @@ function Waiting(props: {
   }, [since]);
   // with the moderation's own key the sentence names its provider, and says nothing of how long: that is measured
   // for Cloudflare alone
-  const sentence = fields
+  const sentence = duplicates
     ? provider === null
-      ? t("field.runningState", { count: notes })
-      : t("field.runningStateKey", { count: notes, provider })
-    : provider === null
-      ? t("arrange.runningState", { count: notes })
-      : t("arrange.runningStateKey", { count: notes, provider });
+      ? t("duplicates.runningState", { count: notes })
+      : t("duplicates.runningStateKey", { count: notes, provider })
+    : fields
+      ? provider === null
+        ? t("field.runningState", { count: notes })
+        : t("field.runningStateKey", { count: notes, provider })
+      : provider === null
+        ? t("arrange.runningState", { count: notes })
+        : t("arrange.runningStateKey", { count: notes, provider });
   const shows = seconds >= 1;
   useEffect(() => {
     if (shows) say(sentence);
@@ -516,6 +525,8 @@ function OnWall({ wallId }: { wallId: string }) {
   const sessionKey = useWalls((walls) => walls.walls.find((wall) => wall.id === wallId)?.sessionKey);
   // „Ordnen“ as it stands in this browser: asked, a proposal as a preview, on its way to the wall
   const { arranging, runsLeft } = useArrange();
+  // „Doppelte suchen“ as it stands in this browser (PLAN.md 7.2, no. 41): asked, the sets as a preview, on their way
+  const { finding, found, merged } = useDuplicates();
   // the moderation's own key, in this tab's memory alone, and the providers this tab offers for one
   const { own } = useOwnKey();
   // how the wall names whom a run asks: a provider of the list by its name, an address the moderation typed by its
@@ -582,7 +593,7 @@ function OnWall({ wallId }: { wallId: string }) {
   const filter =
     chosenFilter !== null && categories.some((category) => category.id === chosenFilter) ? chosenFilter : null;
   // the moderation waits for a proposal or looks at one: its own changing of the wall rests
-  const paused = arranging.is !== "idle";
+  const paused = arranging.is !== "idle" || finding.is !== "idle";
   const link = wallLink(location.origin, wallId);
   // Where the wall stands in its agenda: what the step allows, and what is seen of the others' notes (packages/shared,
   // domain/flow.ts). While the notes are hidden this browser holds its own notes alone; of the others' it knows how
@@ -1068,6 +1079,23 @@ function OnWall({ wallId }: { wallId: string }) {
     if (state.arrangeRun === null) return;
     send({ type: "admin.arrange.undo", opId: generateHexId(), runId: state.arrangeRun });
   };
+  // Notes were merged, or a merge was taken back, while this browser was on it („Doppelte Zettel erkennen“): said once
+  // to everybody; the moderation that merged reads „3 Zettel zusammengelegt“ in the state as well
+  const [mergeSeen, setMergeSeen] = useState(state.mergeRun);
+  if (mergeSeen !== state.mergeRun) {
+    setMergeSeen(state.mergeRun);
+    setSaid(
+      state.mergeRun === null
+        ? t("duplicates.saidUndone")
+        : merged?.runId === state.mergeRun
+          ? t("duplicates.merged", { count: merged.notes })
+          : t("duplicates.saidMerged"),
+    );
+  }
+  // the moderation's „Doppelte suchen“: where „Ordnen“ may run, every note seen by everybody, a few notes or more
+  const findsDuplicates = admin && step.can.arrange && !paused && mayFindDuplicates(state, me?.role);
+  // taking the last merge back: the moderation's, in a step that arranges; it loses nothing, so it asks nothing
+  const unmergeable = admin && step.can.arrange && !paused && state.mergeRun !== null;
   // the notes that stay on the wall without a name when this person has the wall forget them
   const ownNotes = me === null ? 0 : notes.filter((note) => note.mine).length;
 
@@ -1238,9 +1266,15 @@ function OnWall({ wallId }: { wallId: string }) {
           written: sheetView.written,
           writers: Math.max(sheetView.written, sheetView.writers),
         });
+  // the sets of „Doppelte suchen“ stand: the state says how many, and that nobody else sees them
+  const dupSentence =
+    finding.is === "preview" || finding.is === "applying"
+      ? t("duplicates.state", { count: finding.choices.length })
+      : null;
   const sentence =
     trouble ??
     proposal ??
+    dupSentence ??
     voteSentence ??
     turnSentence ??
     sheetSentence ??
@@ -1321,7 +1355,7 @@ function OnWall({ wallId }: { wallId: string }) {
   // The AI's budget and a wall's runs go on within 24 hours, at any time of day: the sentence names the time of
   // this device's clock and says „morgen“ where that lies on the next day
   const resumes =
-    rejected?.command !== "arrange" || rejected.resetsAt === undefined
+    (rejected?.command !== "arrange" && rejected?.command !== "duplicates") || rejected.resetsAt === undefined
       ? ""
       : t(laterDay(rejected.resetsAt, rejected.at ?? rejected.resetsAt) ? "reject.whenTomorrow" : "reject.whenToday", {
           time: timeOfDay(lang, rejected.resetsAt),
@@ -1336,12 +1370,15 @@ function OnWall({ wallId }: { wallId: string }) {
           min: "min" in rejected ? rejected.min : undefined,
           runs: WALL_DAILY_RUNS,
           // the moderation's own provider, by its name: nothing else of what it answered enters a sentence
-          provider: rejected.command === "arrange.key" ? keyName(rejected.provider) : undefined,
+          provider:
+            rejected.command === "arrange.key" || rejected.command === "duplicates.key"
+              ? keyName(rejected.provider)
+              : undefined,
         });
   // A run with the moderation's own key that gave no proposal: its sentence is brought into view, above the action
   // zone. On a phone the wall's top takes most of the window, the key that was pressed stands at its bottom, and
   // these sentences are long: without this their end lies under the zone.
-  const keyProblem = rejected?.command === "arrange.key" ? problem : null;
+  const keyProblem = rejected?.command === "arrange.key" || rejected?.command === "duplicates.key" ? problem : null;
   useEffect(() => {
     if (keyProblem === null) return;
     // The zone changes its height in the same moment („Ordnen läuft …“ becomes „Ordnen“ with its lines), and the
@@ -1379,13 +1416,46 @@ function OnWall({ wallId }: { wallId: string }) {
     else if (adminToken !== undefined) ask(wallId, adminToken, lang, "fields");
     else useWall.setState({ rejected: { code: "NOT_ADMIN", command: "arrange" } });
   };
+  // „Doppelte suchen“ (PLAN.md 7.2, no. 41): the same way, to its own route or with the moderation's own key
+  const duplicates = useDuplicates.getState();
+  const startDuplicates = () => {
+    setSaid("");
+    if (own !== null) duplicates.askWithKey(wallId, own, lang);
+    else if (adminToken !== undefined) duplicates.ask(wallId, adminToken, lang);
+    else useWall.setState({ rejected: { code: "NOT_ADMIN", command: "duplicates" } });
+  };
+  const dupPreview = finding.is === "preview" || finding.is === "applying" ? finding : null;
+  const pressMerge = () => {
+    if (!duplicates.apply()) {
+      setSaid(
+        dupPreview !== null && dupPreview.choices.every((choice) => !choice.on)
+          ? t("duplicates.chosenNone")
+          : t("duplicates.textsWrong"),
+      );
+    }
+  };
   // the provider a run that is out asks: the moderation's own, or none: the Worker asks
-  const asked = arranging.is === "running" && arranging.provider !== null ? keyName(arranging.provider) : null;
+  const asked =
+    arranging.is === "running" && arranging.provider !== null
+      ? keyName(arranging.provider)
+      : finding.is === "running" && finding.provider !== null
+        ? keyName(finding.provider)
+        : null;
   const cancelArranging = () => {
+    if (finding.is === "running") {
+      duplicates.cancel();
+      setSaid(t("duplicates.saidCancelled"));
+      return;
+    }
     cancel();
     setSaid(asked === null ? t("arrange.saidCancelled") : t("arrange.saidCancelledKey", { provider: asked }));
   };
   const discardProposal = () => {
+    if (dupPreview !== null) {
+      duplicates.discard();
+      setSaid(t("duplicates.saidDiscarded"));
+      return;
+    }
     // everything goes back to where it lay, and the view to where it looked
     shownAs.current?.lookBack();
     discard();
@@ -1416,16 +1486,16 @@ function OnWall({ wallId }: { wallId: string }) {
   // time is over. Whether the focus stands in the zone is read here, before the change; afterwards it is put where
   // the next step is. After „Anwenden“ that is the wall itself, which the action changed: a key pressed twice must
   // not start the next run. Where the key that had the focus is gone, it is the zone's primary action.
-  const zoneNow = `${arranging.is}:${undoable && !undoAsksFirst}`;
+  const zoneNow = `${arranging.is}:${finding.is}:${undoable && !undoAsksFirst}`;
   const focusInZone = document.activeElement?.closest(".sb-bottom-block") != null;
   const zoneWas = useRef({ zone: zoneNow, is: arranging.is });
   useLayoutEffect(() => {
     const before = zoneWas.current;
-    zoneWas.current = { zone: zoneNow, is: arranging.is };
+    zoneWas.current = { zone: zoneNow, is: arranging.is === "idle" ? finding.is : arranging.is };
     if (before.zone === zoneNow || !focusInZone) return;
     const active = document.activeElement;
     const gone = active === null || active === document.body || !active.isConnected;
-    if (before.is === "applying" && arranging.is === "idle") shownAs.current?.focus();
+    if (before.is === "applying" && arranging.is === "idle" && finding.is === "idle") shownAs.current?.focus();
     else if (gone) document.querySelector<HTMLElement>(".sb-bottom-block .sb-primary-action")?.focus();
     // only when the zone's actions have changed: `focusInZone` is the reading of that render
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1511,18 +1581,24 @@ function OnWall({ wallId }: { wallId: string }) {
   };
   // a step in which nobody writes and the moderation does the one thing there is: the others have no primary action
   const listening = !voting && !deciding && !arranges && !sheeting && (turning || !step.can.write);
-  const applying = arranging.is === "applying";
-  const waiting = arranging.is === "running";
+  const applying = arranging.is === "applying" || finding.is === "applying";
+  const waiting = arranging.is === "running" || finding.is === "running";
+  // the sets of „Doppelte suchen“ stand: the zone is theirs, as it is a proposal's of „Ordnen“
+  const proposing = previewing || dupPreview !== null;
   // the zone's second key: „Neuer Zettel“, then „Abbrechen“, then „Verwerfen“
-  const secondWord = waiting ? t("common.cancel") : previewing ? t("common.discard") : t("note.new");
-  const pressSecond = waiting ? cancelArranging : previewing ? discardProposal : compose;
+  const secondWord = waiting ? t("common.cancel") : proposing ? t("common.discard") : t("note.new");
+  const pressSecond = waiting ? cancelArranging : proposing ? discardProposal : compose;
   // its primary key: „Ordnen“, which shows its own progress while the AI is asked, then „Anwenden“, which shows its
-  // own while the proposal is on its way to the wall
+  // own while the proposal is on its way to the wall; „Doppelte suchen“ shows its progress here too, and its sets
+  // are merged with „Zusammenlegen“ in the same place: one primary action
   const firstBusy = waiting || applying;
-  const firstWord = previewing
-    ? t(applying ? "arrange.applying" : "arrange.apply")
-    : t(waiting ? "arrange.running" : "arrange.start");
-  const pressFirst = previewing ? apply : startArranging;
+  const firstWord =
+    dupPreview !== null
+      ? t(applying ? "duplicates.applying" : "duplicates.apply")
+      : previewing
+        ? t(applying ? "arrange.applying" : "arrange.apply")
+        : t(finding.is === "running" ? "duplicates.running" : waiting ? "arrange.running" : "arrange.start");
+  const pressFirst = dupPreview !== null ? pressMerge : previewing ? apply : startArranging;
   return (
     <View
       name="wand"
@@ -1533,7 +1609,7 @@ function OnWall({ wallId }: { wallId: string }) {
           ? counted
             ? "result"
             : "form"
-          : sheeting
+          : sheeting || dupPreview !== null
             ? "form"
             : deciding
               ? "list"
@@ -1580,6 +1656,11 @@ function OnWall({ wallId }: { wallId: string }) {
           // the moderation's own key: every provider of the list and an address of its own (the owner's word,
           // 2026-11-28)
           ...(admin ? [{ id: "app-more-key", label: t("key.entry"), onPress: () => setAsking("key") }] : []),
+          // „Doppelte suchen“ (PLAN.md 7.2, no. 41): where „Ordnen“ may run and everybody sees every note, from a few
+          // notes on; never a second primary action. Where the texts go stands under the zone while it runs
+          ...(findsDuplicates
+            ? [{ id: "app-more-duplicates", label: t("duplicates.find"), onPress: startDuplicates }]
+            : []),
           // the moderation's template: another one, or none (PLAN.md 7.2, no. 36); not for a method with fields of its own
           ...(admin && state.agenda !== null && takesTemplate(state.agenda.items[0]?.methodId ?? "free")
             ? [{ id: "app-more-template", label: t("template.open"), onPress: () => setAsking("template") }]
@@ -1790,12 +1871,25 @@ function OnWall({ wallId }: { wallId: string }) {
             </div>
             {/* where it goes, under the action that sends it. Before the moderation arranges: where it is computed
                 (PLAN.md 4.2), with the way to the privacy notice's section on it */}
-            {waiting ? (
+            {finding.is === "running" ? (
+              <>
+                <p className="sb-action-hint">
+                  {asked === null ? t("duplicates.findHint") : t("duplicates.findHintKey", { provider: asked })}
+                </p>
+                <p className="sb-action-hint">
+                  {asked === null
+                    ? t("arrange.cancelHint", { runs: WALL_DAILY_RUNS })
+                    : t("arrange.cancelHintKey", { provider: asked })}
+                </p>
+              </>
+            ) : waiting ? (
               <p className="sb-action-hint">
                 {asked === null
                   ? t("arrange.cancelHint", { runs: WALL_DAILY_RUNS })
                   : t("arrange.cancelHintKey", { provider: asked })}
               </p>
+            ) : dupPreview !== null ? (
+              <p className="sb-action-hint">{t("duplicates.applyHint")}</p>
             ) : previewing ? (
               <p className="sb-action-hint">{t("arrange.applyHint")}</p>
             ) : (
@@ -1929,6 +2023,20 @@ function OnWall({ wallId }: { wallId: string }) {
                   fields={arranging.target === "fields"}
                   say={setSaid}
                 />
+              ) : finding.is === "running" ? (
+                <Waiting
+                  since={finding.since}
+                  notes={finding.notes}
+                  provider={asked}
+                  fields={false}
+                  duplicates
+                  say={setSaid}
+                />
+              ) : dupPreview !== null ? (
+                <>
+                  {trouble !== null && dupSentence !== null && <p className="app-state__clock">{dupSentence}</p>}
+                  <p className="app-state__note">{t("duplicates.previewNote")}</p>
+                </>
               ) : preview !== null ? (
                 <>
                   {/* a connection that is cut is said first; the proposal stands all the same */}
@@ -1954,6 +2062,31 @@ function OnWall({ wallId }: { wallId: string }) {
                         {t("field.arrange")}
                       </button>
                       <p className="sb-action-hint">{t("field.arrangeHint")}</p>
+                    </div>
+                  )}
+                  {/* „Doppelte Zettel erkennen“ (PLAN.md 7.2, no. 41): what the last merge did, for the moderation that
+                      merged, said in the state (a live region), and taking it back. „Doppelte suchen“ itself stands in
+                      „Mehr“, where it takes none of the surface's height (docs/sebaro-luecken.md, A29) */}
+                  {admin && merged !== null && merged.runId === state.mergeRun && (
+                    <p className="app-state__note" role="status" data-testid="merged">
+                      {t("duplicates.merged", { count: merged.notes })}
+                    </p>
+                  )}
+                  {admin && found === "none" && (
+                    <p className="app-state__note" role="status" data-testid="duplicates-none">
+                      {t("duplicates.none")}
+                    </p>
+                  )}
+                  {unmergeable && (
+                    <div className="app-state__key">
+                      <button
+                        className="sb-text-action"
+                        type="button"
+                        onClick={() => state.mergeRun !== null && useWall.getState().undoMerge(state.mergeRun)}
+                      >
+                        <Icon name="undo" />
+                        {t("duplicates.undo")}
+                      </button>
                     </div>
                   )}
                   {/* in a step that arranges, „Ordnen“ is the zone's primary action: the way to the next step
@@ -2027,7 +2160,8 @@ function OnWall({ wallId }: { wallId: string }) {
           )}
           {/* a step that votes shows its ballot or its result, neither the surface nor the list; a step that decides
               its actions */}
-          {!voting && !deciding && !sheeting && (
+          {/* (nor the sets of „Doppelte suchen“, which stand in the surface's place for the moderation) */}
+          {!voting && !deciding && !sheeting && dupPreview === null && (
             <Segmented
               legend={t("wall.view")}
               quiet
@@ -2048,7 +2182,7 @@ function OnWall({ wallId }: { wallId: string }) {
             </button>
           )}
           {/* the note categories: every note, or one category's alone, each with how many notes it has here */}
-          {!voting && !deciding && categories.length > 0 && (
+          {!voting && !deciding && dupPreview === null && categories.length > 0 && (
             <CategoryFilter
               categories={categories}
               counts={categoryCount}
@@ -2195,6 +2329,16 @@ function OnWall({ wallId }: { wallId: string }) {
               onDismiss={dismissRejected}
               onAgree={agree}
               onAdd={addAction}
+            />
+          ) : dupPreview !== null ? (
+            <DuplicatesPanel
+              choices={dupPreview.choices}
+              notes={stored.notes}
+              busy={dupPreview.is === "applying"}
+              problem={problem}
+              onDismiss={dismissRejected}
+              onToggle={duplicates.toggle}
+              onText={duplicates.setText}
             />
           ) : mode === "list" ? (
             <WallList {...wall} />

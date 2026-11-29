@@ -23,6 +23,15 @@ import {
   decideStep,
   decideTeamsSet,
   decideTemplateSet,
+  boundNotes,
+  decideMerge,
+  decideUnmerge,
+  mergeable,
+  mergeNumbers,
+  unmergedFor,
+  type MergeCommand,
+  type MergeRecord,
+  type UnmergeCommand,
   decideTurn,
   enterTeams,
   fieldGroupIds,
@@ -381,6 +390,13 @@ export type FieldsNotes =
       fields: Array<{ groupId: string; title: string; prompt: string }>;
     };
 
+/** What the Worker gets when it asks for the notes that may be merged (`duplicatesInput`, „Doppelte Zettel erkennen“):
+ *  as for „Ordnen“, but every note that may be merged, also one in a locked group (domain/merge.ts, `mergeable`). */
+export type DuplicatesNotes =
+  | { kind: "missing" }
+  | { kind: "refused"; code: "NOT_ADMIN" | "PHASE" }
+  | { kind: "notes"; question: string; notes: Array<{ id: string; text: string }> };
+
 /** What `exportFor` answers: no such wall, nobody on it under this session key, or the file. */
 export type WallExport =
   /** Never made, or deleted. */
@@ -528,6 +544,25 @@ export class WallRoom extends DurableObject<Env> {
     return { ...input, fields };
   }
 
+  /** The notes the AI may look at for duplicates, for the Worker's route (src/duplicates.ts): only for the wall's
+   *  admin token, only where every note is seen by everybody in a step that arranges, and only the notes a merge may
+   *  touch (none that a vote names, that carries a record or stands on a sheet: domain/merge.ts). What leaves is a
+   *  note's id and its text: not who wrote it. Reads, and writes nothing. */
+  async duplicatesInput(adminToken: string): Promise<DuplicatesNotes> {
+    if (!this.exists()) return { kind: "missing" };
+    this.migrate();
+    const stored = this.getMeta("adminToken");
+    if (stored === null || !safeEqual(adminToken, stored)) return { kind: "refused", code: "NOT_ADMIN" };
+    const ctx = this.stepNow();
+    if (!ctx.can.arrange || ctx.seen !== "all") return { kind: "refused", code: "PHASE" };
+    const { flow, agenda } = this.readFlow();
+    const notes = mergeable(this.readContent().notes, flow.votes ?? []).map((note) => ({
+      id: note.id,
+      text: note.text,
+    }));
+    return { kind: "notes", question: promptOf(agenda, flow.step, this.getMeta("question") ?? ""), notes };
+  }
+
   /** The wall as Markdown for the person behind a session key (PLAN.md 3.2, `GET /api/walls/:id/export`): through
    *  the same filter as their snapshot (`wallMarkdown` asks `notesFor`), so while the notes are hidden it holds their
    *  own and nobody else's. Only for somebody on the wall: the session key the browser joined with names them, and
@@ -669,6 +704,12 @@ export class WallRoom extends DurableObject<Env> {
         return;
       case "admin.template.set":
         this.handleTemplate(ws, participant, command);
+        return;
+      case "admin.notes.merge":
+        this.handleMerge(ws, participant, command);
+        return;
+      case "admin.merge.undo":
+        this.handleUnmerge(ws, participant, command);
         return;
       case "admin.step.go":
         await this.handleStep(ws, participant, command);
@@ -1213,6 +1254,7 @@ export class WallRoom extends DurableObject<Env> {
       this.readTeams()?.seq ?? 0,
       this.readTemplate().seq,
       this.readCategories().seq,
+      this.readMerged().seq,
     );
   }
 
@@ -1596,6 +1638,164 @@ export class WallRoom extends DurableObject<Env> {
     const frame = JSON.stringify(event);
     this.deliver(event.seq, () => ({ frames: [frame] }));
     this.ack(ws, command.opId, event.seq);
+  }
+
+  /** The moderation merges notes that say the same (`admin.notes.merge`, „Doppelte Zettel erkennen“): the rules decide
+   *  (domain/merge.ts, `decideMerge`), this stores it and tells everyone (`notes.merged`, the same frame for all: a
+   *  merge is only taken where everybody sees every note). Rows (`mergeNumbers`): one for every note that stays (its
+   *  text), one for every note that goes, the layout row (the places of the notes that went), and the row of what the
+   *  wall remembers to take it back (meta 'merged', over the one before). Held by the brake like every change of the
+   *  content. */
+  private handleMerge(ws: WebSocket, participant: Participant, command: MergeCommand): void {
+    const now = Date.now();
+    const content = this.readContent();
+    const decision = decideMerge({
+      command,
+      role: participant.role,
+      ctx: this.stepNow(),
+      notes: content.notes,
+      bound: boundNotes(content.notes, this.readFlow().flow.votes ?? []),
+      last: this.readMerged().record,
+      now,
+    });
+    if (decision.kind === "refused") {
+      this.reject(ws, command.opId, decision.code);
+      return;
+    }
+    const before = this.currentSeq();
+    if (decision.kind === "unchanged") {
+      this.ack(ws, command.opId, before);
+      return;
+    }
+    const brake = wallBrake(this.readDayMark(), before, now, this.dailyRows);
+    if (!brake.allowed) {
+      this.send(ws, { type: "reject", opId: command.opId, code: "DAY_SPENT", resetsAt: brake.resetsAt });
+      return;
+    }
+    const event = {
+      type: "notes.merged",
+      seq: 0,
+      runId: command.opId,
+      source: command.source,
+      kept: decision.kept,
+      deleted: decision.deleted,
+    } satisfies ServerEvent;
+    event.seq = before + mergeNumbers(event);
+    this.ctx.storage.transactionSync(() => {
+      if (brake.fresh) this.setMeta("day", JSON.stringify(brake.mark));
+      decision.kept.forEach((kept, n) =>
+        this.sql.exec(
+          "UPDATE notes SET text = ?, updated_at = ?, seq = ? WHERE id = ?",
+          kept.text,
+          kept.updatedAt,
+          before + n + 1,
+          kept.noteId,
+        ),
+      );
+      const { positions } = this.readPositions();
+      for (const noteId of decision.deleted) {
+        this.sql.exec("DELETE FROM notes WHERE id = ?", noteId);
+        delete positions[noteId];
+      }
+      this.writePositions(positions, event.seq - 1);
+      this.setMeta("merged", JSON.stringify({ seq: event.seq, record: decision.record }));
+    });
+    const frame = JSON.stringify(event);
+    this.deliver(event.seq, () => ({ frames: [frame] }));
+    this.ack(ws, command.opId, event.seq);
+  }
+
+  /** The moderation takes the last merge back (`admin.merge.undo`): the rules decide (domain/merge.ts,
+   *  `decideUnmerge`), this stores it and tells everyone; each person gets the notes that come back with their own
+   *  `mine` (`unmergedFor`). Rows (`mergeNumbers`): one for every note that comes back, one for every note that gets
+   *  its text again, the layout row, and the row of the merge, which goes. Held by the brake like the merge. */
+  private handleUnmerge(ws: WebSocket, participant: Participant, command: UnmergeCommand): void {
+    const now = Date.now();
+    const decision = decideUnmerge({
+      command,
+      role: participant.role,
+      ctx: this.stepNow(),
+      record: this.readMerged().record,
+      note: (id) => {
+        const row = this.sql.exec("SELECT text, updated_at FROM notes WHERE id = ?", id).toArray()[0];
+        return row === undefined ? null : { text: String(row.text), updatedAt: Number(row.updated_at) };
+      },
+      group: (id) => this.sql.exec("SELECT 1 FROM groups WHERE id = ?", id).toArray().length > 0,
+    });
+    if (decision.kind === "refused") {
+      this.reject(ws, command.opId, decision.code);
+      return;
+    }
+    const before = this.currentSeq();
+    if (decision.kind === "unchanged") {
+      this.ack(ws, command.opId, before);
+      return;
+    }
+    const brake = wallBrake(this.readDayMark(), before, now, this.dailyRows);
+    if (!brake.allowed) {
+      this.send(ws, { type: "reject", opId: command.opId, code: "DAY_SPENT", resetsAt: brake.resetsAt });
+      return;
+    }
+    const { restored, kept } = decision;
+    const seq = before + mergeNumbers({ type: "notes.unmerged", notes: restored, kept });
+    this.ctx.storage.transactionSync(() => {
+      if (brake.fresh) this.setMeta("day", JSON.stringify(brake.mark));
+      const { positions } = this.readPositions();
+      let n = before;
+      for (const note of restored) {
+        n += 1;
+        const columns = [NOTE_COLUMNS_PLAIN];
+        const values: Array<string | number | null> = [
+          note.id,
+          note.authorId,
+          note.text,
+          note.x,
+          note.y,
+          note.createdAt,
+          note.updatedAt,
+          n,
+        ];
+        // a note that carries an action or stands on a sheet is never merged (domain/merge.ts): none to restore
+        if (this.noteSteps()) {
+          columns.push("step, action");
+          values.push(note.step ?? 0, null);
+        }
+        if (note.category !== undefined && this.noteCategories()) {
+          columns.push("category");
+          values.push(note.category);
+        }
+        this.sql.exec(
+          `INSERT INTO notes (${columns.join(", ")}) VALUES (${values.map(() => "?").join(", ")})`,
+          ...values,
+        );
+        positions[note.id] = [note.x, note.y, note.groupId];
+      }
+      for (const one of kept) {
+        n += 1;
+        this.sql.exec(
+          "UPDATE notes SET text = ?, updated_at = ?, seq = ? WHERE id = ?",
+          one.text,
+          one.updatedAt,
+          n,
+          one.noteId,
+        );
+      }
+      // written also when no note comes back: it carries the undo's number, which the row that goes cannot
+      this.writePositions(positions, seq);
+      this.sql.exec("DELETE FROM meta WHERE key = 'merged'");
+    });
+    const runId = command.runId;
+    this.deliver(seq, (viewer) => ({ frames: [JSON.stringify(unmergedFor(runId, seq, restored, kept, viewer))] }));
+    this.ack(ws, command.opId, seq);
+  }
+
+  /** What the wall remembers of its last merge, and the number of the change that wrote it; none and 0 where there is
+   *  none (never merged, taken back, or a wall of an older build). One row read. */
+  private readMerged(): { record: MergeRecord | null; seq: number } {
+    const raw = this.getMeta("merged");
+    if (raw === null) return { record: null, seq: 0 };
+    const stored = JSON.parse(raw) as { seq: number; record: MergeRecord };
+    return { record: stored.record, seq: stored.seq };
   }
 
   /** The wall's template and the number of the change that wrote it last; none on a wall that never had one, and
@@ -2439,6 +2639,7 @@ export class WallRoom extends DurableObject<Env> {
     // a step of writing rounds: the sheet in front of this person, and the counts, nothing of any other sheet
     const sheets = agenda.steps[flow.step]?.sheets === true ? sheetRoundOf(flow.sheets, flow.step) : null;
     const template = this.readTemplate();
+    const merged = this.readMerged();
     return {
       type: "sync",
       protocolVersion: PROTOCOL_VERSION,
@@ -2456,6 +2657,7 @@ export class WallRoom extends DurableObject<Env> {
         teams?.seq ?? 0,
         template.seq,
         categories.seq,
+        merged.seq,
       ),
       agenda,
       step: flow.step,
@@ -2478,6 +2680,8 @@ export class WallRoom extends DurableObject<Env> {
       sheet: sheets === null ? null : sheetViewFor(sheets, ideasOf(content.notes, flow.step), participantId),
       // the template with the groups that stand for its fields (protocol 13)
       template: template.template,
+      // the last merge of notes, while it can be taken back (protocol 14)
+      mergeRun: merged.record?.runId ?? null,
     };
   }
 

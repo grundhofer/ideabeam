@@ -19,6 +19,7 @@ import {
   type ClockCommand,
   type ContentCommand,
   type CountCommand,
+  type MergeCommand,
   type RejectCode,
   type RoundCommand,
   type ServerEvent,
@@ -28,10 +29,12 @@ import {
   type TemplateCommand,
   type TemplateRequest,
   type TurnCommand,
+  type UnmergeCommand,
   type WallState,
 } from "@ideabeam/shared";
 import type { KeyProviderId, ProviderFailure } from "@ideabeam/arrange";
 import { findWall, type ArrangeFailure } from "../lib/api";
+import type { DuplicatesFailure } from "../lib/duplicates";
 import type { Arranged } from "../lib/arrange";
 import { workerTime } from "../lib/clock";
 import { WallSocket, type ConnectionStatus } from "../lib/socket";
@@ -57,7 +60,9 @@ type FlowCommand =
   | SheetCommand
   | RoundCommand
   | TemplateCommand
-  | CategoriesCommand;
+  | CategoriesCommand
+  | MergeCommand
+  | UnmergeCommand;
 
 /** A change of this browser that the wall did not take, and so is taken back: the reason, and the kind of command
  *  it was (null: neither a change of the wall's content nor a step of its flow). Beside the wall's own reasons:
@@ -95,7 +100,10 @@ export type Rejected =
       command: "arrange.key";
       /** the provider that was asked: the sentence names it, and nothing else of what it said */
       provider: KeyProviderId;
-    };
+    }
+  /** „Doppelte suchen“ that gave no sets (store/duplicates.ts): the Worker's reasons and the app's own, as for
+   *  „Ordnen“; with the moderation's own key, `provider` names whom it asked */
+  | DuplicatesFailure;
 
 /** A control of the writing's clock as the wall's view asks for it. The store adds the revision of the clock it is
  *  made for. */
@@ -181,6 +189,11 @@ type Live = {
   /** The moderation's note categories, whole (PLAN.md 7.2, no. 38). Nothing shows before the wall has said so, to
    *  everyone at once. */
   setCategories(categories: Category[]): void;
+  /** „Zusammenlegen“ („Doppelte Zettel erkennen“): the chosen sets of notes, each with the text the note that stays
+   *  gets, as one command under `opId`. Nothing shows before the wall has said so, to everyone at once. */
+  mergeNotes(command: MergeCommand): void;
+  /** The moderation's „Rückgängig“ of the last merge. */
+  undoMerge(runId: string): void;
   /** The reason of the last reject has been read. */
   dismissRejected(): void;
 };
@@ -478,6 +491,12 @@ export const useWall = create<Live>()((set, get) => {
       const { step, turns } = get().state;
       const shown = turns.find((turn) => turn.step === step)?.shown ?? 0;
       ask({ type: "admin.turn.next", opId: generateHexId(), step, shown });
+    },
+    mergeNotes(command) {
+      ask(command);
+    },
+    undoMerge(runId) {
+      ask({ type: "admin.merge.undo", opId: generateHexId(), runId });
     },
     look() {
       set((live) => ({ now: workerTime(Date.now(), live.skew) }));

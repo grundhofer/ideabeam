@@ -272,7 +272,9 @@ export function PrivacyEn() {
         hidden, every person changes, moves and deletes only their own notes, the facilitator included, and there are no
         groups yet. After revealing, every person can move any note and create, name, move, resize and delete groups, on
         the surface as in the list; only the person who wrote a note still changes its text, and that person or the
-        facilitator can delete it.
+        facilitator can delete it. One exception is merging duplicate notes (section 3.4, “Find duplicates”): there the
+        facilitator gives the oldest note of a set that says the same a new text, also when another person wrote it; it
+        stays that person’s note, and the other notes of the set are deleted.
       </p>
       <p>
         <strong>Everyone on the wall sees</strong> the question (and the methods with their own questions), the names,
@@ -345,7 +347,9 @@ export function PrivacyEn() {
           The server deletes a <strong>single note</strong> at the command of the person who wrote it, or, after
           revealing, of the facilitator: it then removes the note and its place. When a group is deleted, its notes stay
           where they lie, without a group. A note is deleted on the surface or in the list with “Delete”, a group there
-          with “Delete group”; every person on the wall can delete a group.
+          with “Delete group”; every person on the wall can delete a group. When duplicate notes are merged, the server
+          deletes the other notes of every chosen set at the facilitator’s command; what it keeps of them for “Undo”,
+          and for how long, is in section 3.4 (“Find duplicates”).
         </li>
         <li>
           For every way of deleting: for SQLite-backed Durable Objects Cloudflare keeps a recovery history on the side
@@ -410,14 +414,34 @@ export function PrivacyEn() {
         holds as for grouping: the proposal only in the facilitator’s browser, the row for “Undo” (with which fields
         were filled and how large their frames were before), the limits and the counter.
       </p>
+      <p id="doppelte">
+        <strong>Find duplicates.</strong> After revealing, while everybody sees every note, the facilitator can have the
+        AI asked which notes say the same (“Find duplicates”). Then one request goes to the same service with the wall’s
+        question (as above) and the text of every note,{" "}
+        <strong>also those in groups a person created or renamed</strong>; notes that belong to a vote, carry an action,
+        a decision or a measurable result, or stand on a sheet of “Brainwriting 6-3-5” do not go along. As above the
+        same request may go out up to four times, and as above no names and no identifiers go along. The answer (which
+        notes say the same, and a proposed text for each set) goes only to the facilitator’s browser and is stored
+        nowhere. The search counts as one of the wall’s six runs in 24 hours and against the computing (below, “The
+        counter”). When the facilitator chooses “Merge”, the wall stores for each chosen set the new text with the
+        oldest note (it keeps who wrote it, its place, its group and its category) and deletes the other notes of the
+        set; everyone on the wall sees it at once. <strong>For “Undo”</strong> the wall keeps one row about the last
+        merge: the deleted notes in full (text, place, group, category, times and the identifier of the person who wrote
+        them, never their name) and the text the oldest note had before. This row goes when the merge is undone, the
+        next merge overwrites it, otherwise it goes with the wall (section 3.3, at most 30 days after the last join). No
+        browser gets it; “Undo” brings the notes back under their old identifiers, and every browser learns, as
+        otherwise, only whether a note is its own. With a key of the facilitator’s own the request goes to their
+        provider (section 3.5).
+      </p>
       <p>
         <strong>Without AI.</strong> Whoever does not want the notes to go to the AI service groups by hand: grouping
         leaves a group that a person creates untouched, with its notes, and these notes never go to the AI service. So
         does a group of the AI as soon as a person renames it: from then on its notes no longer go out in later runs; in
         the run that created the group, they went out. This holds for renaming from 23 November 2026; a group renamed
         earlier, only once it is renamed again. Not built yet and still only planned is grouping in the browser; when it
-        comes, this section is extended. Legal basis as in section 3.7: grouping is a function of the wall that the
-        facilitator starts.
+        comes, this section is extended. This does not hold for “Find duplicates”: there the notes of such groups go out
+        too (above); whoever does not want that does not look for duplicates with AI. Legal basis as in section 3.7:
+        grouping and finding duplicates are functions of the wall that the facilitator starts.
       </p>
 
       <h3 id="eigener-ki-schluessel">3.5 Grouping with your own AI key</h3>
@@ -444,7 +468,8 @@ export function PrivacyEn() {
         seconds (the first) or 12 seconds (the others), the same request goes out a second time beside it, and the first
         readable answer counts; a request without a usable answer is repeated once. So the same texts can go to the
         provider up to four times. When the provider refuses the key, the account or the request itself, the run sends
-        no further request.
+        no further request. “Find duplicates” (section 3.4) sends a single request with every note that may be merged,
+        with the same wait of 15 seconds and the same repetition.
       </p>
       <p>
         <strong>What each request contains.</strong> The key (in the header <code>Authorization</code>), the name of the
@@ -453,13 +478,14 @@ export function PrivacyEn() {
         that lie in no group a person created or renamed (section 3.4, “Without AI”): one numbered line per note, in the
         order they were written. The requests that assign the notes to the themes also carry the themes the provider
         named in its first answer; with “Sort into fields” (section 3.4) the first request is left out, and the requests
-        carry the fields’ titles and the template’s hints instead of the themes. In addition the schema of the expected
-        answer and technical details go along (such as how long the answer may be at most). As with every request, the
-        browser adds: the IP address of the device, <code>Origin</code> (the address of the application, not that of the
-        wall), the browser’s identification (User-Agent), the preferred languages (Accept-Language) and, depending on
-        the browser, further details about browser and device (client hints). No referrer and no cookies go along. With
-        Anthropic alone, headers of Anthropic’s program library are added, which name, among other things, the browser’s
-        name and version.
+        carry the fields’ titles and the template’s hints instead of the themes; with “Find duplicates” the one request
+        carries the question and the texts of the notes that may be merged, also those in groups (section 3.4). In
+        addition the schema of the expected answer and technical details go along (such as how long the answer may be at
+        most). As with every request, the browser adds: the IP address of the device, <code>Origin</code> (the address
+        of the application, not that of the wall), the browser’s identification (User-Agent), the preferred languages
+        (Accept-Language) and, depending on the browser, further details about browser and device (client hints). No
+        referrer and no cookies go along. With Anthropic alone, headers of Anthropic’s program library are added, which
+        name, among other things, the browser’s name and version.
       </p>
       <p>
         <strong>What does not go along:</strong> who wrote a note, any name, any identifier of a note or a person, where
@@ -565,7 +591,8 @@ export function PrivacyEn() {
         wall from another device they can copy a facilitator link, which carries this key behind the <code>#</code> of
         the address, a part that browsers never send to a server; the application stores the key and removes it from the
         address bar as soon as the link is opened. Whoever has the facilitator link facilitates the wall: they can
-        delete it, and at their command the server also deletes single notes of other people.
+        delete it, and at their command the server also deletes single notes of other people and, when duplicate notes
+        are merged, gives a note of another person a new text.
       </p>
 
       <h3>3.7 Legal basis</h3>
@@ -703,8 +730,8 @@ export function PrivacyEn() {
         <li>
           <strong>Rectification:</strong> you cannot change your display name on a wall yourself yet; there is no
           function for it yet. The server changes the text of a note only at the command of the person who wrote it, on
-          the surface or in the list with “Edit”. For a rectification send a request that names the wall’s link to{" "}
-          <OperatorEmail />.
+          the surface or in the list with “Edit”, or when duplicate notes are merged at the facilitator’s command
+          (section 3.4). For a rectification send a request that names the wall’s link to <OperatorEmail />.
         </li>
         <li>
           <strong>Erasure:</strong> you delete your own details on the wall itself, with “More” and “Delete my details”;

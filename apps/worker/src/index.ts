@@ -17,6 +17,7 @@ import {
   type ExportError,
 } from "@ideabeam/shared";
 import { proposeFor, refusal } from "./arrange.js";
+import { proposeDuplicatesFor, refusedDuplicates } from "./duplicates.js";
 import { proposeFieldsFor, refused } from "./fields.js";
 import { generateSecret } from "./ids.js";
 import { dailyWalls, WALL_BUDGET_KEY } from "./rate-limiter.js";
@@ -185,6 +186,28 @@ app.post("/api/walls/:id/fields", smallBody, async (c) => {
   const parsed = arrangeRequestSchema.safeParse(body);
   if (!parsed.success) return answer(refused({ error: "INVALID_REQUEST" }));
   return answer(await proposeFieldsFor(c.env, wallId, stub, token.data, parsed.data.language));
+});
+
+// „Doppelte Zettel erkennen“ (PLAN.md 7.2, no. 41, src/duplicates.ts): the same request as „Ordnen“; the answer is
+// sets of notes that say the same. It counts against the wall's runs and the AI's budget like „Ordnen“.
+app.post("/api/walls/:id/duplicates", smallBody, async (c) => {
+  const answer = (outcome: Awaited<ReturnType<typeof proposeDuplicatesFor>>) => {
+    const resetsAt = "resetsAt" in outcome.body ? outcome.body.resetsAt : undefined;
+    const wait = resetsAt === undefined ? null : Math.max(1, Math.ceil((resetsAt - Date.now()) / 1000));
+    return Response.json(outcome.body, {
+      status: outcome.status,
+      headers: wait === null ? {} : { "retry-after": String(wait) },
+    });
+  };
+  const wallId = c.req.param("id");
+  const stub = wallStub(c.env, wallId);
+  if (stub === null) return answer(refusedDuplicates({ error: "WALL_NOT_FOUND" }));
+  const token = adminTokenSchema.safeParse(/^Bearer (.+)$/.exec(c.req.header("authorization") ?? "")?.[1]);
+  if (!token.success) return answer(refusedDuplicates({ error: "NOT_ADMIN" }));
+  const body: unknown = await c.req.json().catch(() => null);
+  const parsed = arrangeRequestSchema.safeParse(body);
+  if (!parsed.success) return answer(refusedDuplicates({ error: "INVALID_REQUEST" }));
+  return answer(await proposeDuplicatesFor(c.env, wallId, stub, token.data, parsed.data.language));
 });
 
 // The wall as Markdown (PLAN.md 3.2), through the same filter as the person's snapshot: the wall's object decides

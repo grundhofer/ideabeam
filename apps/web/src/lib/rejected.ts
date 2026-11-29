@@ -57,14 +57,34 @@ export type RejectKey =
   | "keyUnreachable"
   | "keyUnusable"
   | "keyTimeout"
-  | "keyLoad";
+  | "keyLoad"
+  | "duplicatesNothing"
+  | "duplicatesPhase"
+  | "duplicatesRuns"
+  | "duplicatesFailed"
+  | "duplicatesUnavailable"
+  | "duplicatesTimeout"
+  | "duplicatesUnknown"
+  | "mergeChanged"
+  | "phaseMerge"
+  | "staleMergeUndo";
 
 export function rejectKey(rejected: Rejected): RejectKey {
   // „Ordnen“ gave no proposal: the Worker's reasons, and the app's own
   if (rejected.command === "arrange") return arrangeKey(rejected.code, rejected.resetsAt !== undefined);
   // the same with the moderation's own key: what its provider said, and the app's own reasons
   if (rejected.command === "arrange.key") return ownKeyKey(rejected);
+  // „Doppelte suchen“ gave no sets (PLAN.md 7.2, no. 41): its own sentences where „Ordnen“'s would speak of ordering,
+  // the same ones where they speak of the AI's budget or the connection; with the moderation's own key, its provider's
+  if (rejected.command === "duplicates") return duplicatesKey(rejected.code, rejected.resetsAt !== undefined);
+  if (rejected.command === "duplicates.key") {
+    return rejected.code === "TIMEOUT" || rejected.code === "UNUSABLE"
+      ? "duplicatesFailed"
+      : ownKeyKey({ ...rejected, command: "arrange.key" });
+  }
   const { code, command } = rejected;
+  // a merge the wall did not take, or did not take back
+  const merging = command === "admin.notes.merge" || command === "admin.merge.undo";
   // an arrangement the wall did not take, or did not take back
   const applying = command === "admin.arrange.apply" || command === "admin.fields.apply";
   const undoing = command === "admin.arrange.undo";
@@ -76,6 +96,7 @@ export function rejectKey(rejected: Rejected): RejectKey {
       // An arrangement named a note that is gone: the browser lays the proposal out again and sends it once more
       // (store/arrange.ts); this is the second refusal. A group that is gone: only a change to the group itself
       // meets this (a note dropped into it simply has none).
+      if (merging) return "mergeChanged";
       if (applying) return "applyChanged";
       return command === "group.update" ? "notFoundGroup" : "notFound";
     case "LIMIT":
@@ -84,6 +105,8 @@ export function rejectKey(rejected: Rejected): RejectKey {
     case "CONFLICT":
       // an arrangement touched what is a person's by then (a note in a group made by hand or renamed): refused
       // twice, as above
+      // a merge named a note a vote or a record names by now: refused twice, as above
+      if (merging) return "mergeChanged";
       return applying ? "applyChanged" : "conflict";
     case "INVALID":
       // teams that are not the same people (the moderation's view was behind)
@@ -98,6 +121,8 @@ export function rejectKey(rejected: Rejected): RejectKey {
       // a ballot after the moderation counted, or counting that crossed a step move
       if (command === "ballot.cast" || command === "admin.step.count") return "phaseBallot";
       if (applying || undoing) return "phaseArrange";
+      // a merge, or its undo, that crossed a step into which not everybody sees every note
+      if (merging) return "phaseMerge";
       // the teams crossed a step move: the wall is in a step without teams by now
       if (command === "admin.teams.set") return "phaseTeams";
       // „Nächster Zettel“ that crossed a step move, „Nächste Runde“ that crossed the last round or a step move
@@ -110,6 +135,8 @@ export function rejectKey(rejected: Rejected): RejectKey {
       // wall has left meanwhile (another tab of the moderation moved first). Else: a control of the clock that was
       // made for a clock another control has changed meanwhile.
       if (undoing) return "staleUndo";
+      // a merge that is no longer the wall's last one
+      if (command === "admin.merge.undo") return "staleMergeUndo";
       // a ballot made in a step the wall has left meanwhile
       if (command === "ballot.cast") return "staleBallot";
       // teams made for teams that changed meanwhile (somebody came late, another tab of the moderation swapped)
@@ -171,6 +198,36 @@ function arrangeKey(code: Extract<Rejected, { command: "arrange" }>["code"], tim
     case "INVALID_REQUEST":
     case "UNKNOWN":
       return "arrangeUnknown";
+  }
+}
+
+/** The sentence of „Doppelte suchen“ that gave no sets. Where it is the same as for „Ordnen“ (the AI's budget, the
+ *  connection, the moderation's token), „Ordnen“'s sentence. `timed`: the answer says when it goes on. */
+function duplicatesKey(code: Extract<Rejected, { command: "duplicates" }>["code"], timed: boolean): RejectKey {
+  switch (code) {
+    case "NOTHING_TO_ARRANGE":
+      return "duplicatesNothing";
+    case "PHASE":
+      return "duplicatesPhase";
+    case "WALL_RUNS_SPENT":
+      return "duplicatesRuns";
+    case "AI_FAILED":
+      return "duplicatesFailed";
+    case "AI_UNAVAILABLE":
+      return "duplicatesUnavailable";
+    case "TIMEOUT":
+      return "duplicatesTimeout";
+    case "AI_BUDGET_SPENT":
+      return timed ? "arrangeBudget" : "arrangeBudgetNoTime";
+    case "NOT_ADMIN":
+      return "notAdmin";
+    case "NETWORK":
+      return "arrangeNetwork";
+    case "NO_FIELDS":
+    case "WALL_NOT_FOUND":
+    case "INVALID_REQUEST":
+    case "UNKNOWN":
+      return "duplicatesUnknown";
   }
 }
 
