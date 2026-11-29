@@ -1066,7 +1066,7 @@ Ablehnungen, nie bis `wrangler deploy`. Mehr in `apps/web/CHECKS.md`.
 
 ### Zettel-Kategorien (28.11.2026)
 
-Auf dein Wort vom 28.11.2026 (7.2, Nr. 38), auf dem Zweig `zettel-kategorien`, nicht gepusht, nicht deployt.
+Auf dein Wort vom 28.11.2026 (7.2, Nr. 38). Am 29.11.2026 lokal mit Vorlagen und Brainwriting zusammengeführt, nicht gepusht, nicht deployt.
 
 - **Was es tut.** Die Moderation gibt einer Wand bis zu 6 Kategorien, jede ein Wort und ein Zeichen aus einer festen
   Auswahl von zehn Icons des sebaro-Satzes (Blitz, Fragezeichen, Warndreieck, Daumen hoch, Stern, Herz, Zielscheibe,
@@ -1089,7 +1089,8 @@ Auf dein Wort vom 28.11.2026 (7.2, Nr. 38), auf dem Zweig `zettel-kategorien`, n
 - **Zeilen.** Ein Zettel mit Kategorie ist seine eine Zeile wie ohne; eine Änderung der Kategorie ist das
   `note.update` des Zettels, eine Zeile. Die Kategorien der Wand: eine Zeile je Änderung. Wegnehmen schreibt keine
   Zeile eines Zettels. Eine Wand eines älteren Builds (Schema 5) bekommt die Spalte `category` mit ihren ersten
-  Kategorien, in derselben Transaktion: einmal zwei Zeilen statt einer. Neue Wände haben Schema 6.
+  Kategorien, in derselben Transaktion: einmal zwei Zeilen statt einer. Neue Wände haben Schema 7 (Schema 6 sind die
+  Blätter von „Brainwriting 6-3-5“; beim Zusammenführen am 29.11. nummeriert).
 - **Export:** eine Zeile mit den Kategorien der Wand unter der Methode, und bei jedem Zettel `**Idee:**` vor dem
   Text. **„Ordnen“** bekommt keine Kategorie; die Prompts sind unverändert.
 - **Geprüft:** Regeln, Worker in workerd (Protokoll, Filter verdeckter Zettel, Zeilen, alte Wand), App-Einheiten,
@@ -1101,9 +1102,9 @@ Auf dein Wort vom 28.11.2026 (7.2, Nr. 38), auf dem Zweig `zettel-kategorien`, n
 
 ### Vorlagen mit Lücken-Hinweis (7.2, Nr. 36)
 
-**Stand (28.11.2026, Branch `vorlagen-luecken` auf `d443aed`):** gebaut, von dir nicht abgenommen, nicht deployt,
-nicht gepusht. Protokoll 13 (parallel bauen „Zettel-Kategorien“ und „Brainwriting 6-3-5“ ebenfalls auf 13; die
-führende Sitzung nummeriert beim Zusammenführen).
+**Stand (29.11.2026):** gebaut, am 29.11. lokal mit „Zettel-Kategorien“ und „Brainwriting 6-3-5“ zusammengeführt, von
+dir nicht abgenommen, nicht gepusht, nicht deployt. Alle drei teilen sich Protokoll 13; die Blätter sind Schema 6, die
+Kategorien Schema 7.
 
 - **Vorlagen** (`packages/shared/src/domain/template.ts`, Wörter in `templates/texts.ts`): „Stärken, Schwächen, Chancen,
   Risiken“ (die Kurzbeschreibung sagt: eine Struktur zum Sammeln, keine Analyse), „Problem, Ursachen, Folgen,
@@ -1213,7 +1214,7 @@ führende Sitzung nummeriert beim Zusammenführen).
 | 34 | **DeepSeek anbieten** (28.11.). DeepSeek V4.1 Flash ordnet mit ARI 0,79 bis 0,92 (docs/messung-4b-deepseek.md). DeepSeeks eigene API verbietet einen Schlüssel im Browser und speichert in China | Weglassen; das Modell bei OVHcloud (EU) fest anbieten; eine eigene Adresse eintragbar machen | DeepSeek direkt: weglassen. OVHcloud als fester Anbieter (nicht gemessen, bis ein Lauf mit einem OVH-Schlüssel vorliegt). „Eigene Adresse“: jede Moderation darf eine https-Adresse im Format von OpenAI mit Modell eintragen; dafür erlaubt die Content-Security-Policy jede https-Adresse (docs/sebaro-luecken.md, A4) |
 | 35 | **Messen vor dem Anbieten** (28.11.) | – | „wir messen jetzt nicht mehr. bau bitte einfach weiter!“ Alle Anbieter der Liste stehen jeder Moderation offen, ohne Messung; der Schalter `#eigener-schluessel` und der Satz „noch nicht gemessen“ entfallen. Ersetzt Nr. 20 |
 | 36 | **Vorlagen mit Lücken-Hinweis** (28.11.), aus 2.3 „Später“ | – | „mach 1-3 sofort in voller ausbaustufe“ und „mach so viel wie möglich parallel“. Gebaut: sechs Vorlagen in eigenen Worten (keine Namen oder Texte Dritter, insbesondere kein „Business Model Canvas“ oder „Lean Canvas“, docs/recherche-methoden.md), jedes Feld mit Titel und einer Zeile, was hineingehört; Wahl auf `/neu` und unter „Mehr“ → „Vorlage“; Lücken-Hinweis (leer, weniger als 2 Zettel) als Text; „In Felder ordnen“ über Cloudflare und mit eigenem Schlüssel; Export je Feld. Stand unter „Vorlagen mit Lücken-Hinweis“ in Abschnitt 6 |
-| 37 | **Brainwriting 6-3-5** (28.11.), bisher „Später“ (2.3) | – | „mach 1-3 sofort in voller ausbaustufe“ und „mach so viel wie möglich parallel“. Eine geführte Methode im Katalog, allein und in einer Agenda: Frage vorstellen, Schreibrunden, alle Blätter aufdecken, bündeln (mit „Ordnen“), verdeckt wählen, Ergebnis. Gruppen aus höchstens sechs Personen nach der Zufallsbildung von M4 (drei bis sechs, unter drei eine Gruppe), ein Blatt je Person, je Runde bis zu drei Ideen auf das Blatt vor einem, sichtbar nur dessen frühere Reihen ohne Namen; so viele Runden wie die größte Gruppe Plätze hat, 5 Minuten je Runde (2 bis 10 auf `/neu` und im „Ablauf“), weiter durch den einen Wecker und durch „Nächste Runde“, die letzte Runde wartet auf „Weiter“. Gebaut auf dem Branch `brainwriting-635`, nicht gemergt, nicht deployt; nach dem Review (29.11.) sendet der Browser Ungesendetes beim Verlassen eines Felds und kurz vor Ablauf der Zeit, und nach „Zurück“ hinter das Aufdecken sind die Runden vorbei; Stand in PLAN-METHODEN.md |
+| 37 | **Brainwriting 6-3-5** (28.11.), bisher „Später“ (2.3) | – | „mach 1-3 sofort in voller ausbaustufe“ und „mach so viel wie möglich parallel“. Eine geführte Methode im Katalog, allein und in einer Agenda: Frage vorstellen, Schreibrunden, alle Blätter aufdecken, bündeln (mit „Ordnen“), verdeckt wählen, Ergebnis. Gruppen aus höchstens sechs Personen nach der Zufallsbildung von M4 (drei bis sechs, unter drei eine Gruppe), ein Blatt je Person, je Runde bis zu drei Ideen auf das Blatt vor einem, sichtbar nur dessen frühere Reihen ohne Namen; so viele Runden wie die größte Gruppe Plätze hat, 5 Minuten je Runde (2 bis 10 auf `/neu` und im „Ablauf“), weiter durch den einen Wecker und durch „Nächste Runde“, die letzte Runde wartet auf „Weiter“. Gebaut, am 29.11. lokal zusammengeführt, nicht deployt; nach dem Review (29.11.) sendet der Browser Ungesendetes beim Verlassen eines Felds und kurz vor Ablauf der Zeit, und nach „Zurück“ hinter das Aufdecken sind die Runden vorbei; Stand in PLAN-METHODEN.md |
 | 38 | **Zettel-Kategorien** (28.11.), eines von drei Vorhaben aus 2.3; Nr. 6 sagte „Später höchstens eine Kategorie als Zeichen und Wort, passend zu sebaro“ | – | „mach 1-3 sofort in voller ausbaustufe“. Gebaut (Abschnitt 6, „Zettel-Kategorien“): bis zu 6 Kategorien je Wand, jede ein Wort (bis 24 Zeichen) und ein Zeichen aus sebaros Icon-Satz, ohne Farbe; gesetzt auf `/neu` oder unter „Mehr“ → „Kategorien“, mit drei Vorschlägen; jeder Zettel trägt eine oder keine, gewählt beim Schreiben und Ändern; Filter mit Anzahl je Kategorie; Export nennt sie; „Ordnen“ bekommt sie nicht. Selbst entschieden: keine Farbe neben dem Zeichen (Kernregeln 4 und 20), nur die schreibende Person setzt die Kategorie ihres Zettels, auch auf Wänden mit Methode (PLAN-METHODEN.md 7) |
 
 ### 7.3 Noch offen

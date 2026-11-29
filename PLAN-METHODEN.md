@@ -574,7 +574,7 @@ in sie legen. Ihr Raster hat eigene Spalten je Vorlage (`templateBoxes`), die Gr
 Deine Entscheidung vom 28.11.2026 (PLAN.md 7.2, Nr. 37): „mach 1-3 sofort in voller ausbaustufe“. Bis dahin stand die
 Methode in PLAN.md 2.3 unter „Später“ („Eigene Rundenmechanik, kein Flächen-Feature“).
 
-**Stand (28.11.2026, Branch `brainwriting-635` auf `d443aed`, nicht gemergt):** gebaut, von dir nicht
+**Stand (29.11.2026, lokal mit Vorlagen und Zettel-Kategorien zusammengeführt):** gebaut, von dir nicht
 abgenommen, nicht deployt.
 
 - Methode „Brainwriting 6-3-5“ (`brainwriting`, Ideen sammeln, 3–30 Personen, 50 Minuten) mit eigenen Texten DE/EN
