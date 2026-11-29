@@ -504,12 +504,13 @@ export function PrivacyDe() {
       <p>
         <strong>Ohne KI.</strong> Wer nicht will, dass die Zettel an den KI-Dienst gehen, ordnet von Hand: Eine Gruppe,
         die eine Person anlegt, lässt das Ordnen samt ihren Zetteln unberührt, und diese Zettel gehen nie an den
-        KI-Dienst, auch nicht beim Zusammenfassen. Ebenso eine Gruppe der KI, sobald eine Person sie umbenennt: Ab dann gehen ihre Zettel in späteren
-        Läufen nicht mehr hinaus; im Lauf, der die Gruppe angelegt hat, gingen sie hinaus. Das gilt für Umbenennungen ab
-        dem 23. November 2026; eine Gruppe, die früher umbenannt wurde, erst, wenn sie erneut umbenannt wird. Noch nicht
-        gebaut und weiter nur geplant ist das Ordnen im Browser; kommt es, wird dieser Abschnitt ergänzt. Dasselbe gilt
-        für „Doppelte suchen“ (oben): Auch dort gehen die Zettel solcher Gruppen nicht hinaus. Rechtsgrundlage wie in
-        Abschnitt 3.7: Das Ordnen, das Zusammenfassen und das Suchen doppelter Zettel sind Funktionen der Wand, die die Moderation auslöst.
+        KI-Dienst, auch nicht beim Zusammenfassen. Ebenso eine Gruppe der KI, sobald eine Person sie umbenennt: Ab dann
+        gehen ihre Zettel in späteren Läufen nicht mehr hinaus; im Lauf, der die Gruppe angelegt hat, gingen sie hinaus.
+        Das gilt für Umbenennungen ab dem 23. November 2026; eine Gruppe, die früher umbenannt wurde, erst, wenn sie
+        erneut umbenannt wird. Noch nicht gebaut und weiter nur geplant ist das Ordnen im Browser; kommt es, wird dieser
+        Abschnitt ergänzt. Dasselbe gilt für „Doppelte suchen“ (oben): Auch dort gehen die Zettel solcher Gruppen nicht
+        hinaus. Rechtsgrundlage wie in Abschnitt 3.7: Das Ordnen, das Zusammenfassen und das Suchen doppelter Zettel
+        sind Funktionen der Wand, die die Moderation auslöst.
       </p>
 
       <h3 id="eigener-ki-schluessel">3.5 Ordnen mit eigenem KI-Schlüssel</h3>
@@ -548,14 +549,17 @@ export function PrivacyDe() {
         (Abschnitt 3.4, „Ohne KI“): je Zettel eine nummerierte Zeile, in der Reihenfolge, in der sie geschrieben wurden.
         Die Anfragen, die die Zettel den Themen zuordnen, tragen dazu die Themen, die der Anbieter in der ersten Antwort
         genannt hat; bei „In Felder ordnen“ (Abschnitt 3.4) entfällt die erste Anfrage, und die Anfragen tragen statt
-        der Themen die Titel der Felder und die Hinweise der Vorlage (bei eigenen Feldern die der Moderation); bei „Doppelte suchen“ trägt die eine Anfrage die
-        Frage und die Texte der Zettel, die zusammengelegt werden dürfen, wie oben ohne die in Gruppen, die eine Person
-        angelegt oder umbenannt hat (Abschnitt 3.4). Bei „Zusammenfassen“ (Abschnitt 3.4) geht je Lauf eine einzige Anfrage hinaus, wiederholt wie oben, mit den Titeln der Gruppen, die Zettel enthalten, und den Texten dieser Zettel unter ihrer Gruppe, ohne die Gruppen, die eine Person angelegt oder umbenannt hat. Außerdem gehen das Schema der erwarteten Antwort und technische
-        Angaben mit (etwa, wie lang die Antwort höchstens sein darf). Wie jeder Anfrage fügt der Browser hinzu: die
-        IP-Adresse des Geräts, <code>Origin</code> (die Adresse der Anwendung, nicht die der Wand), die Kennung des
-        Browsers (User-Agent), die bevorzugten Sprachen (Accept-Language) und, je nach Browser, weitere Angaben über
-        Browser und Gerät (Client Hints). Ein Referer und Cookies gehen nicht mit. Nur bei Anthropic kommen Kopfzeilen
-        der Programmbibliothek von Anthropic hinzu, die unter anderem Name und Version des Browsers nennen.
+        der Themen die Titel der Felder und die Hinweise der Vorlage (bei eigenen Feldern die der Moderation); bei
+        „Doppelte suchen“ trägt die eine Anfrage die Frage und die Texte der Zettel, die zusammengelegt werden dürfen,
+        wie oben ohne die in Gruppen, die eine Person angelegt oder umbenannt hat (Abschnitt 3.4). Bei „Zusammenfassen“
+        (Abschnitt 3.4) geht je Lauf eine einzige Anfrage hinaus, wiederholt wie oben, mit den Titeln der Gruppen, die
+        Zettel enthalten, und den Texten dieser Zettel unter ihrer Gruppe, ohne die Gruppen, die eine Person angelegt
+        oder umbenannt hat. Außerdem gehen das Schema der erwarteten Antwort und technische Angaben mit (etwa, wie lang
+        die Antwort höchstens sein darf). Wie jeder Anfrage fügt der Browser hinzu: die IP-Adresse des Geräts,{" "}
+        <code>Origin</code> (die Adresse der Anwendung, nicht die der Wand), die Kennung des Browsers (User-Agent), die
+        bevorzugten Sprachen (Accept-Language) und, je nach Browser, weitere Angaben über Browser und Gerät (Client
+        Hints). Ein Referer und Cookies gehen nicht mit. Nur bei Anthropic kommen Kopfzeilen der Programmbibliothek von
+        Anthropic hinzu, die unter anderem Name und Version des Browsers nennen.
       </p>
       <p>
         <strong>Nicht mit geht</strong>, wer einen Zettel geschrieben hat, kein Name, keine Kennung eines Zettels oder

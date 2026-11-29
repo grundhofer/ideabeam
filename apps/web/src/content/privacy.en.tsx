@@ -463,13 +463,12 @@ export function PrivacyEn() {
       <p>
         <strong>Without AI.</strong> Whoever does not want the notes to go to the AI service groups by hand: grouping
         leaves a group that a person creates untouched, with its notes, and these notes never go to the AI service, not
-        when summarising either. So
-        does a group of the AI as soon as a person renames it: from then on its notes no longer go out in later runs; in
-        the run that created the group, they went out. This holds for renaming from 23 November 2026; a group renamed
-        earlier, only once it is renamed again. Not built yet and still only planned is grouping in the browser; when it
-        comes, this section is extended. The same holds for “Find duplicates” (above): there too the notes of such
-        groups do not go out. Legal basis as in section 3.7: grouping, summarising and finding duplicates are functions of the wall
-        that the facilitator starts.
+        when summarising either. So does a group of the AI as soon as a person renames it: from then on its notes no
+        longer go out in later runs; in the run that created the group, they went out. This holds for renaming from 23
+        November 2026; a group renamed earlier, only once it is renamed again. Not built yet and still only planned is
+        grouping in the browser; when it comes, this section is extended. The same holds for “Find duplicates” (above):
+        there too the notes of such groups do not go out. Legal basis as in section 3.7: grouping, summarising and
+        finding duplicates are functions of the wall that the facilitator starts.
       </p>
 
       <h3 id="eigener-ki-schluessel">3.5 Grouping with your own AI key</h3>
@@ -506,14 +505,17 @@ export function PrivacyEn() {
         that lie in no group a person created or renamed (section 3.4, “Without AI”): one numbered line per note, in the
         order they were written. The requests that assign the notes to the themes also carry the themes the provider
         named in its first answer; with “Sort into fields” (section 3.4) the first request is left out, and the requests
-        carry the fields’ titles and the template’s hints (with own fields the facilitator’s) instead of the themes; with “Find duplicates” the one request
-        carries the question and the texts of the notes that may be merged, as above without those in groups a person
-        created or renamed (section 3.4). With “Summarise” (section 3.4) one single request goes out per run, repeated as above, with the titles of the groups that hold notes and the texts of those notes under their group, without the groups a person created or renamed. In addition the schema of the expected answer and technical details go along
-        (such as how long the answer may be at most). As with every request, the browser adds: the IP address of the
-        device, <code>Origin</code> (the address of the application, not that of the wall), the browser’s identification
-        (User-Agent), the preferred languages (Accept-Language) and, depending on the browser, further details about
-        browser and device (client hints). No referrer and no cookies go along. With Anthropic alone, headers of
-        Anthropic’s program library are added, which name, among other things, the browser’s name and version.
+        carry the fields’ titles and the template’s hints (with own fields the facilitator’s) instead of the themes;
+        with “Find duplicates” the one request carries the question and the texts of the notes that may be merged, as
+        above without those in groups a person created or renamed (section 3.4). With “Summarise” (section 3.4) one
+        single request goes out per run, repeated as above, with the titles of the groups that hold notes and the texts
+        of those notes under their group, without the groups a person created or renamed. In addition the schema of the
+        expected answer and technical details go along (such as how long the answer may be at most). As with every
+        request, the browser adds: the IP address of the device, <code>Origin</code> (the address of the application,
+        not that of the wall), the browser’s identification (User-Agent), the preferred languages (Accept-Language) and,
+        depending on the browser, further details about browser and device (client hints). No referrer and no cookies go
+        along. With Anthropic alone, headers of Anthropic’s program library are added, which name, among other things,
+        the browser’s name and version.
       </p>
       <p>
         <strong>What does not go along:</strong> who wrote a note, any name, any identifier of a note or a person, where
