@@ -22,6 +22,9 @@
 // A note's category (PLAN.md 7.2, no. 38) stands under its text as sign and word, beside „Deiner“; it is chosen under
 // the text when a note is written or changed. Under a filter („Nur zeigen“) the list holds the notes of one category;
 // a heading counts what it shows, and a new note gets the filter's category.
+//
+// The wall's summary (PLAN.md 7.2, no. 39) stands at the top of the list, and each group's sentences under its heading
+// (components/SummaryParts.tsx).
 import { memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -45,6 +48,7 @@ import { MenuButton, type MenuEntry } from "../sebaro/react/Menu";
 import { DeleteGroupAsk, DeleteNoteAsk, MoveAsk, quoted, titleOf, toldOfMove } from "./Asks";
 import { CategoryMark, CategoryPick } from "./CategoryParts";
 import { HiddenNotes } from "./HiddenNotes";
+import { GroupSummary, SummarySection } from "./SummaryParts";
 import type { WallProps } from "./Surface";
 
 // The count of characters shows once the text comes near the limit, as on the surface.
@@ -242,6 +246,7 @@ export const WallList = memo(function WallList({
   fields,
   categories = NO_CATEGORIES,
   filter = null,
+  summary = null,
 }: WallProps) {
   const { t } = useTranslation();
   // The notes listed: under a filter those of its category alone. Where a note or a frame finds its place, every note
@@ -249,6 +254,11 @@ export const WallList = memo(function WallList({
   const notes = useMemo(
     () => (filter === null ? allNotes : allNotes.filter((note) => inCategory(note, filter))),
     [allNotes, filter],
+  );
+  // the summary's sentences about each group, by the group's id
+  const summarySaid = useMemo(
+    () => new Map((summary?.summary.groups ?? []).map((group) => [group.groupId, group.text])),
+    [summary],
   );
   const categoryById = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories]);
   const root = useRef<HTMLElement>(null);
@@ -550,6 +560,8 @@ export const WallList = memo(function WallList({
           </>
         )}
       </div>
+      {/* the wall's summary, once the moderation took one over (PLAN.md 7.2, no. 39): at the top of the list */}
+      {summary !== null && <SummarySection view={summary} withGroups={false} id="app-h-summary" />}
       {/* the others' notes while the wall is hidden: how many, and nothing else */}
       {hidden !== null && <HiddenNotes count={hidden} />}
       {none && <p className="sb-list-end app-list__none">{t(hidden === null ? "list.empty" : "list.emptyHidden")}</p>}
@@ -609,6 +621,8 @@ export const WallList = memo(function WallList({
                 )}
               </div>
             )}
+            {/* the summary's sentences about the group, under its heading */}
+            {summarySaid.has(group.id) && <GroupSummary text={summarySaid.get(group.id) ?? ""} />}
             {rows.length > 0 ? (
               <ul className="sb-list" aria-labelledby={heading}>
                 {rows.map(noteRow)}

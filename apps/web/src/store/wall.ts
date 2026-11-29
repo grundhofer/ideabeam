@@ -24,11 +24,13 @@ import {
   type ServerEvent,
   type SheetCommand,
   type StepCommand,
+  type SummaryCommand,
   type TeamsCommand,
   type TemplateCommand,
   type TemplateRequest,
   type TurnCommand,
   type WallState,
+  type WallSummary,
 } from "@ideabeam/shared";
 import type { KeyProviderId, ProviderFailure } from "@ideabeam/arrange";
 import { findWall, type ArrangeFailure } from "../lib/api";
@@ -57,7 +59,8 @@ type FlowCommand =
   | SheetCommand
   | RoundCommand
   | TemplateCommand
-  | CategoriesCommand;
+  | CategoriesCommand
+  | SummaryCommand;
 
 /** A change of this browser that the wall did not take, and so is taken back: the reason, and the kind of command
  *  it was (null: neither a change of the wall's content nor a step of its flow). Beside the wall's own reasons:
@@ -181,6 +184,9 @@ type Live = {
   /** The moderation's note categories, whole (PLAN.md 7.2, no. 38). Nothing shows before the wall has said so, to
    *  everyone at once. */
   setCategories(categories: Category[]): void;
+  /** The moderation's summary of the wall as it takes it over from the AI's preview, or none: takes it away (PLAN.md
+   *  7.2, no. 39). Nothing shows before the wall has said so, to everyone at once. */
+  setSummary(summary: WallSummary | null): void;
   /** The reason of the last reject has been read. */
   dismissRejected(): void;
 };
@@ -473,6 +479,9 @@ export const useWall = create<Live>()((set, get) => {
     },
     setCategories(categories) {
       ask({ type: "admin.categories.set", opId: generateHexId(), categories });
+    },
+    setSummary(summary) {
+      ask({ type: "admin.summary.set", opId: generateHexId(), summary });
     },
     nextTurn() {
       const { step, turns } = get().state;

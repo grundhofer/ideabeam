@@ -1,4 +1,4 @@
-// key-run.ts: „Ordnen“ with the moderation's own key (PLAN.md 4.5): the run of @ideabeam/arrange, the same prompts
+// key-run.ts: „Ordnen“ (and „Zusammenfassen“, PLAN.md 7.2, no. 39) with the moderation's own key (PLAN.md 4.5): the run of @ideabeam/arrange, the same prompts
 // and the same check of every answer the Worker uses, asked of the moderation's provider straight from this
 // browser. Nothing of it goes to the app's own server: not the key, not a note, not the answer.
 //
@@ -24,6 +24,7 @@ import {
   ovhCall,
   providerOf,
   readChatCompletion,
+  summarise,
   type ArrangeInput,
   type CustomId,
   type CustomTarget,
@@ -36,6 +37,8 @@ import {
   type ProviderResult,
   type TrialId,
   type RunUsage,
+  type SummaryInput,
+  type SummaryTexts,
   type Theme,
 } from "@ideabeam/arrange";
 import type { Proposal } from "@ideabeam/shared";
@@ -162,6 +165,26 @@ async function callerOf(own: KeyTarget, options: KeyRunOptions): Promise<Caller 
   }
 }
 
+/** What a run asks through, with the moderation's key: the provider's answer, or the name of the failure and nothing
+ *  else (an error's message can end up anywhere). `heard` says why calls failed: the failure that ended the asking (no
+ *  further call can get past it: the key, the account, the request's shape), and the last one heard. */
+function askThrough(call: Caller, signal: AbortSignal) {
+  const heard: { ended: ProviderFailure | null; last: ProviderFailure | null } = { ended: null, last: null };
+  const ask: Ask = async (request) => {
+    if (signal.aborted) throw aborted();
+    if (heard.ended !== null) throw new Error(heard.ended);
+    const result = await call(request, signal);
+    if (!result.ok) {
+      heard.last = result.why;
+      if (ENDS_A_RUN.has(result.why)) heard.ended = result.why;
+      throw new Error(result.why);
+    }
+    // a provider counts tokens, not Cloudflare's neurons
+    return { content: result.content, usage: result.usage === null ? null : { neurons: 0, ...result.usage } };
+  };
+  return { ask, heard };
+}
+
 /** Arranges the notes with the moderation's own key: asks its provider for themes and for each note's theme, with
  *  the second call beside a slow one that the Worker makes too, checks every answer, and returns the proposal or
  *  why there is none. `signal` ends the run and every call that is out; the promise then rejects, and whoever ended
@@ -181,21 +204,7 @@ export async function runWithKey(
     const usage = { calls: 0, failed: 0, hedged: 0, neurons: 0, inputTokens: 0, outputTokens: 0 };
     return { ok: false, why: "LOAD", usage };
   }
-  // what the run's calls said about why they failed: the failure that ended the asking, and the last one heard
-  const heard: { ended: ProviderFailure | null; last: ProviderFailure | null } = { ended: null, last: null };
-  const ask: Ask = async (request) => {
-    if (signal.aborted) throw aborted();
-    // the name of the failure and nothing else: an error's message can end up anywhere
-    if (heard.ended !== null) throw new Error(heard.ended);
-    const result = await call(request, signal);
-    if (!result.ok) {
-      heard.last = result.why;
-      if (ENDS_A_RUN.has(result.why)) heard.ended = result.why;
-      throw new Error(result.why);
-    }
-    // a provider counts tokens, not Cloudflare's neurons
-    return { content: result.content, usage: result.usage === null ? null : { neurons: 0, ...result.usage } };
-  };
+  const { ask, heard } = askThrough(call, signal);
   const run = await arrange(input, ask, { wait: (ms) => waited(ms, signal), hedgeAfter: HEDGE_AFTER_MS });
   if (signal.aborted) throw aborted();
   if (!run.ok) return { ok: false, why: heard.ended ?? heard.last ?? "UNUSABLE", usage: run.usage };
@@ -207,4 +216,30 @@ export async function runWithKey(
     usage: run.usage,
     ...(run.fields === undefined ? {} : { fields: run.fields }),
   };
+}
+
+/** A summary, or why there is none: as `KeyRun`. */
+export type KeySummary =
+  { ok: true; texts: SummaryTexts; usage: RunUsage } | { ok: false; why: ProviderFailure | "LOAD"; usage: RunUsage };
+
+/** „Zusammenfassen“ with the moderation's own key (PLAN.md 7.2, no. 39): the summary's one request of
+ *  @ideabeam/arrange (summary.ts) and its strict check, asked of the moderation's provider straight from this browser,
+ *  with its second try and the call beside a slow one as the Worker makes them. `signal` ends the run; the promise then
+ *  rejects. Why there is none: as for „Ordnen“ (`runWithKey`). */
+export async function summariseWithKey(
+  own: KeyTarget,
+  input: SummaryInput,
+  signal: AbortSignal,
+  options: KeyRunOptions = {},
+): Promise<KeySummary> {
+  const call = await callerOf(own, options);
+  if (call === null) {
+    const usage = { calls: 0, failed: 0, hedged: 0, neurons: 0, inputTokens: 0, outputTokens: 0 };
+    return { ok: false, why: "LOAD", usage };
+  }
+  const { ask, heard } = askThrough(call, signal);
+  const run = await summarise(input, ask, { wait: (ms) => waited(ms, signal), hedgeAfter: HEDGE_AFTER_MS });
+  if (signal.aborted) throw aborted();
+  if (!run.ok) return { ok: false, why: heard.ended ?? heard.last ?? "UNUSABLE", usage: run.usage };
+  return { ok: true, texts: run.texts, usage: run.usage };
 }

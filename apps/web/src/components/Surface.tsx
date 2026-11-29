@@ -113,6 +113,7 @@ import { Icon } from "../sebaro/react/Icon";
 import { DeleteGroupAsk, DeleteNoteAsk, MoveAsk, quoted, titleOf, toldOfMove } from "./Asks";
 import { CategoryMark, CategoryPick } from "./CategoryParts";
 import { HiddenNotes } from "./HiddenNotes";
+import type { SummaryView } from "./SummaryParts";
 
 /** What the wall asks of the view that shows it, the surface or the list. */
 export type WallHandle = {
@@ -177,6 +178,9 @@ export type WallProps = {
   categories?: readonly Category[];
   /** The category whose notes are shown alone, or null: every note. A new note gets it. */
   filter?: string | null;
+  /** The wall's summary (PLAN.md 7.2, no. 39), or null: none. The list shows it at its top and each group's sentences
+   *  under the group's heading; the surface leaves it to the column beside it (pages/Wall.tsx). */
+  summary?: SummaryView | null;
 };
 
 // The count of characters shows once the text comes near the limit: before, it would only be noise.

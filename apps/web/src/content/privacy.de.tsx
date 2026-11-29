@@ -199,6 +199,17 @@ export function PrivacyDe() {
           neu an. Welche Felder leer sind, rechnet jeder Browser aus dem, was er ohnehin hat; gespeichert wird es nicht.
         </li>
         <li>
+          <strong>Zusammenfassung:</strong> übernimmt die Moderation eine Zusammenfassung der KI (Abschnitt 3.4,
+          „Zusammenfassen“), speichert die Wand in einer Zeile deren Texte, wie die Moderation sie übernommen und
+          vielleicht geändert hat: die Zusammenfassung der ganzen Wand (höchstens 1.000 Zeichen), je Gruppe ein oder
+          zwei Sätze (höchstens 400 Zeichen) mit der Kennung der Gruppe, und einen Fingerabdruck der Gruppen, aus denen
+          sie entstand (eine Prüfzahl aus Kennungen, Titeln und Zetteltexten, aus der sich nichts davon zurückrechnen
+          lässt). Damit sagt jeder Browser selbst, ob die Wand sich seitdem geändert hat; gespeichert wird das nicht.
+          Alle auf der Wand sehen die Zusammenfassung, und die Datei von „Als Markdown sichern“ enthält sie, als Text
+          der KI gekennzeichnet. Wer sie geschrieben oder übernommen hat, steht nicht darin. Entfernt die Moderation
+          sie, behält die Zeile nur die laufende Nummer der Änderung; sonst geht sie mit der Wand (Abschnitt 3.3).
+        </li>
+        <li>
           <strong>Stimmen:</strong> in einem Schritt, in dem gewählt wird, je Person ein Stimmzettel: welche Optionen
           (Gruppen oder Zettel) sie wie viele Punkte gibt, die Kennung der Person und die laufende Nummer der Änderung.
           Wer neu abgibt, überschreibt den eigenen Stimmzettel. Beim Auszählen speichert die Wand das Ergebnis: je
@@ -445,6 +456,19 @@ export function PrivacyDe() {
         Vorschlag nur im Browser der Moderation, die Zeile für „Rückgängig“ (dazu, welche Felder gefüllt wurden und wie
         groß ihre Rahmen vorher waren), die Grenzen und der Zähler.
       </p>
+      <p id="zusammenfassen">
+        <strong>Zusammenfassen.</strong> Sobald die Wand Gruppen mit Zetteln hat und alle alle Zettel sehen, kann die
+        Moderation die KI die Wand zusammenfassen lassen („Zusammenfassen“). An denselben Dienst geht dann eine Anfrage
+        mit der Frage der Wand (oder der eigenen Frage der Methode, wie oben),{" "}
+        <strong>den Titeln der Gruppen, die Zettel enthalten, und den Texten dieser Zettel</strong>, je Gruppe unter
+        ihrer Nummer, und der Sprache, in der die KI schreiben soll (der des Browsers der Moderation). Nicht mit gehen
+        Namen, Kennungen, Orte, Kategorien und Zettel, die in keiner Gruppe liegen. Bleibt eine Antwort aus, geht die
+        Anfrage wie oben ein zweites Mal daneben hinaus, und eine unbrauchbare Antwort wird einmal wiederholt: Dieselben
+        Texte können so bis zu viermal an den Dienst gehen. Die Antwort (ein bis zwei Sätze je Gruppe, zwei bis vier für
+        die ganze Wand) geht nur an den Browser der Moderation, wo sie sie lesen und ändern kann; gespeichert wird erst,
+        was sie mit „Übernehmen“ übernimmt (Abschnitt 3.1, „Zusammenfassung“). Ein Lauf zählt gegen dieselben Grenzen
+        und denselben Zähler wie „Ordnen“. Mit eigenem Schlüssel gilt Abschnitt 3.5.
+      </p>
       <p>
         <strong>Ohne KI.</strong> Wer nicht will, dass die Zettel an den KI-Dienst gehen, ordnet von Hand: Eine Gruppe,
         die eine Person anlegt, lässt das Ordnen samt ihren Zetteln unberührt, und diese Zettel gehen nie an den
@@ -489,12 +513,14 @@ export function PrivacyDe() {
         (Abschnitt 3.4, „Ohne KI“): je Zettel eine nummerierte Zeile, in der Reihenfolge, in der sie geschrieben wurden.
         Die Anfragen, die die Zettel den Themen zuordnen, tragen dazu die Themen, die der Anbieter in der ersten Antwort
         genannt hat; bei „In Felder ordnen“ (Abschnitt 3.4) entfällt die erste Anfrage, und die Anfragen tragen statt
-        der Themen die Titel der Felder und die Hinweise der Vorlage. Außerdem gehen das Schema der erwarteten Antwort
-        und technische Angaben mit (etwa, wie lang die Antwort höchstens sein darf). Wie jeder Anfrage fügt der Browser
-        hinzu: die IP-Adresse des Geräts, <code>Origin</code> (die Adresse der Anwendung, nicht die der Wand), die
-        Kennung des Browsers (User-Agent), die bevorzugten Sprachen (Accept-Language) und, je nach Browser, weitere
-        Angaben über Browser und Gerät (Client Hints). Ein Referer und Cookies gehen nicht mit. Nur bei Anthropic kommen
-        Kopfzeilen der Programmbibliothek von Anthropic hinzu, die unter anderem Name und Version des Browsers nennen.
+        der Themen die Titel der Felder und die Hinweise der Vorlage. Bei „Zusammenfassen“ (Abschnitt 3.4) geht je Lauf
+        eine einzige Anfrage hinaus, wiederholt wie oben, mit den Titeln der Gruppen, die Zettel enthalten, und den
+        Texten dieser Zettel unter ihrer Gruppe. Außerdem gehen das Schema der erwarteten Antwort und technische Angaben
+        mit (etwa, wie lang die Antwort höchstens sein darf). Wie jeder Anfrage fügt der Browser hinzu: die IP-Adresse
+        des Geräts, <code>Origin</code> (die Adresse der Anwendung, nicht die der Wand), die Kennung des Browsers
+        (User-Agent), die bevorzugten Sprachen (Accept-Language) und, je nach Browser, weitere Angaben über Browser und
+        Gerät (Client Hints). Ein Referer und Cookies gehen nicht mit. Nur bei Anthropic kommen Kopfzeilen der
+        Programmbibliothek von Anthropic hinzu, die unter anderem Name und Version des Browsers nennen.
       </p>
       <p>
         <strong>Nicht mit geht</strong>, wer einen Zettel geschrieben hat, kein Name, keine Kennung eines Zettels oder

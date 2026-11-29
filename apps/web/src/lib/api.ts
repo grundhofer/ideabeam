@@ -1,5 +1,6 @@
-// api.ts: the four requests the app makes beside a wall's socket: make a wall, ask what a wall asks, ask for a
-// proposal of how to arrange a wall's notes, and fetch the wall as Markdown. All go to the app's own origin, to the
+// api.ts: the requests the app makes beside a wall's socket: make a wall, ask what a wall asks, ask for a
+// proposal of how to arrange a wall's notes (or put them into fields), ask for a summary of it, and fetch the wall as
+// Markdown. All go to the app's own origin, to the
 // Worker under /api/. A failure is a value, not an exception: the view says in a sentence what is wrong and what to
 // do.
 import {
@@ -9,6 +10,7 @@ import {
   createWallResponseSchema,
   EXPORT_SESSION_SCHEME,
   fieldsResponseSchema,
+  summaryResponseSchema,
   wallInfoSchema,
   type AgendaItemRequest,
   type ArrangeErrorCode,
@@ -18,6 +20,7 @@ import {
   type CreateWallResponse,
   type FieldsResponse,
   type MethodId,
+  type SummaryResponse,
   type TemplateRequest,
   type WallInfo,
 } from "@ideabeam/shared";
@@ -197,6 +200,48 @@ export async function proposeFields(
     ...(resetsAt === undefined ? {} : { resetsAt }),
     ...(min === undefined ? {} : { min }),
   };
+}
+
+/** A summary of the wall with what the run cost, or why there is none: as `Proposed`. */
+export type Summarised =
+  { ok: true; answer: SummaryResponse } | { ok: false; why: ArrangeFailure; resetsAt?: number; min?: number };
+
+/** „Zusammenfassen“ (PLAN.md 7.2, no. 39): asks the Worker to have the AI sum the wall's groups up. The same request
+ *  as „Ordnen“ (admin token in the header, the language as the body), to its own address; the Worker reads the groups
+ *  and their notes from the wall. */
+export async function proposeSummary(
+  wallId: string,
+  adminToken: string,
+  language: ArrangeLanguage,
+  signal?: AbortSignal,
+): Promise<Summarised> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/walls/${encodeURIComponent(wallId)}/summary`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ language }),
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { ok: false, why: "NETWORK" };
+  }
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { ok: false, why: "UNKNOWN" };
+  }
+  if (response.ok) {
+    const answer = summaryResponseSchema.safeParse(body);
+    return answer.success ? { ok: true, answer: answer.data } : { ok: false, why: "UNKNOWN" };
+  }
+  const refused = arrangeErrorSchema.safeParse(body);
+  if (!refused.success) return { ok: false, why: "UNKNOWN" };
+  const { error, resetsAt } = refused.data;
+  return { ok: false, why: error, ...(resetsAt === undefined ? {} : { resetsAt }) };
 }
 
 /** The wall as Markdown with the name to save it under, or why there is none: the wall is gone (`unknown`), this

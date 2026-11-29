@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Sebastian Grundhöfer
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { GROUP_TITLE_MAX } from "@ideabeam/shared";
+import { GROUP_TITLE_MAX, SUMMARY_GROUP_MAX, SUMMARY_OVERALL_MAX } from "@ideabeam/shared";
 import { clip } from "./answers.js";
 import { modelSetting, neuronsOf } from "./model.js";
 import { MAX_THEMES, type ModelRequest } from "./prompts.js";
@@ -14,6 +14,10 @@ import type { Ask, ArrangeStep, ModelAnswer } from "./run.js";
 // Its rule: **a note belongs with the notes that begin with the same word.** The themes are the first words of the
 // notes, the most frequent first; a note whose first word is no theme goes to the last one. A test that wants two
 // groups writes notes that begin with two words.
+//
+// A summary (summary.ts) it writes from the groups in the prompt: for each group its title, how many notes it holds and
+// its first note; for the whole wall how many groups there are and their titles. In German where the system prompt
+// asks for German.
 //
 // It reads the notes back out of the prompt, so it knows the prompts' layout (prompts.ts) and breaks with it: the
 // tests of this package hold the two together. It is no model and must never stand in for one in a deployment.
@@ -70,9 +74,37 @@ function assignedOf(request: ModelRequest): unknown {
   return Object.fromEntries(notes.map((text, index) => [String(index + 1), byWord.get(firstWord(text)) ?? last]));
 }
 
+function summaryOf(request: ModelRequest): unknown {
+  const german = request.system.includes("in German.");
+  const blocks = request.user.split("\n\n").filter((block) => /^Group \d+: /u.test(block));
+  const groups = blocks.map((block) => {
+    const [head = "", ...lines] = block.split("\n");
+    const title = head.replace(/^Group \d+: /u, "");
+    const notes = lines.map((line) => line.replace(/^- /u, ""));
+    return { title, notes };
+  });
+  const said = groups.map(({ title, notes }) =>
+    clip(
+      german
+        ? `${title}: ${notes.length} Zettel, zuerst „${notes[0] ?? ""}“.`
+        : `${title}: ${notes.length} notes, first "${notes[0] ?? ""}".`,
+      SUMMARY_GROUP_MAX,
+    ),
+  );
+  const titles = groups.map((group) => group.title).join(", ");
+  const overall = clip(
+    german
+      ? `Die Wand hat ${groups.length} Gruppen: ${titles}. Das sagt der Platzhalter der KI.`
+      : `The board has ${groups.length} groups: ${titles}. This is what the stand-in of the AI says.`,
+    SUMMARY_OVERALL_MAX,
+  );
+  return { groups: Object.fromEntries(said.map((text, index) => [String(index + 1), text])), overall };
+}
+
 const ANSWERS: Record<ArrangeStep, (request: ModelRequest) => unknown> = {
   themes: themesOf,
   assign: assignedOf,
+  summary: summaryOf,
 };
 
 /** The stand-in, as the function a run asks through. What it says a call used is reckoned from the lengths of the

@@ -9,6 +9,8 @@ import type { MethodId, Step } from "./method.js";
 import { areaAt, roleOf, teamCounts, type TeamArea, type Teams } from "./teams.js";
 import { notesFor, type Seen, type StoredNote } from "./visibility.js";
 import { CATALOGUE } from "../methods/catalogue.js";
+import { groupSummaryLines, summaryLines } from "./summary-export.js";
+import type { WallSummary } from "./summary.js";
 import { emptyFieldLine, templateLines } from "./template-export.js";
 import type { WallTemplate } from "./template.js";
 import type { ConsentResult, EstimateResult, EstimateSummary, RankingResult, VoteResult } from "./vote.js";
@@ -71,6 +73,9 @@ type VoteKind = RankingResult["kind"];
 //  - **A note's category before its text** (domain/categories.ts): `- **Idee:** …`, the word as the moderation typed
 //    it, escaped like every text; a line under the method names the wall's categories in their order. A note whose
 //    category was taken away carries none.
+//  - **The summary of the AI** (PLAN.md 7.2, no. 39, domain/summary-export.ts): a section „Zusammenfassung“ under the
+//    head, marked as written by the AI and taken over by the moderation, and the sentences about a group under its
+//    heading; a line where the groups have changed since.
 //  - **The fixed words in the language of whoever asks** (`de` or `en`, as „Ordnen“ takes it: a wall has no
 //    language of its own). They stand in the table below and nowhere else; the Worker writes the file, so they
 //    cannot come from the app's string tables.
@@ -101,6 +106,8 @@ export interface ExportInput {
   template?: WallTemplate | null;
   /** The wall's note categories (domain/categories.ts). Left out: none. */
   categories?: readonly Category[];
+  /** The wall's summary as the moderation took it over (domain/summary.ts). Left out: none. */
+  summary?: WallSummary | null;
   /** The participant the export is for. */
   viewer: string;
   /** The moment of the export, milliseconds since 1970: the date in the file and in its name. */
@@ -512,6 +519,7 @@ export function wallMarkdown(input: ExportInput): string {
   // the sheets of „Brainwriting 6-3-5“, before the result of the vote on them
   lines.push(...sheetLines(notes, input.language));
   lines.push(...categoriesLine(input.categories, input.language));
+  lines.push(...summaryLines(input.summary, groups, notes, input.language, escapeMarkdown));
   const results = input.results ?? [];
   const rankings = results.filter(
     (result): result is RankingResult => result.kind !== "estimate" && result.kind !== "consent",
@@ -556,6 +564,7 @@ export function wallMarkdown(input: ExportInput): string {
   for (const group of groups) {
     const title = group.title.trim() === "" ? words.untitled : escapeMarkdown(group.title);
     lines.push(`## ${title}`, "");
+    lines.push(...groupSummaryLines(input.summary, group.id, input.language, escapeMarkdown));
     const texts = inGroup.get(group.id) ?? [];
     if (texts.length === 0) {
       lines.push(`_${emptyFieldLine(input.template, group.id, input.language, escapeMarkdown) ?? words.emptyGroup}_`);
@@ -696,6 +705,7 @@ function agendaMarkdown(
   }
   if (notes.length === 0 && groups.length === 0) lines.push(`_${writing ? words.noneOwn : words.none}_`, "");
   if (input.template) lines.push(...templateLines(input.template, groups, notes, language, writing, escapeMarkdown));
+  lines.push(...summaryLines(input.summary, groups, notes, language, escapeMarkdown));
   // a group belongs to the method of its earliest note; one without notes to the last method with notes
   const groupItem = new Map<string, number>();
   for (const note of notes) {
@@ -756,6 +766,7 @@ function agendaMarkdown(
       if ((groupItem.get(group.id) ?? lastWithNotes) !== at) continue;
       const title = group.title.trim() === "" ? words.untitled : escapeMarkdown(group.title);
       body.push(`## ${title}`, "");
+      body.push(...groupSummaryLines(input.summary, group.id, language, escapeMarkdown));
       const texts = notes.filter((note) => note.groupId === group.id).map((note) => said(note));
       if (texts.length === 0) {
         body.push(`_${emptyFieldLine(input.template, group.id, language, escapeMarkdown) ?? words.emptyGroup}_`);

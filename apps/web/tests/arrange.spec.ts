@@ -1048,10 +1048,19 @@ test("the prompts and the providers' clients are in files that load only for a r
   const holding = (part: string) => scripts.filter((file) => code.get(file)?.includes(part));
 
   // the Worker's stand-in and the names of Cloudflare's models: still in no file of the app
-  for (const part of ["Notes that begin with", "@cf/"]) expect(holding(part), part).toEqual([]);
+  for (const part of ["Notes that begin with", "Das sagt der Platzhalter der KI", "@cf/"]) {
+    expect(holding(part), part).toEqual([]);
+  }
 
   // every part of a prompt is in one file, the same one: the run with a key
-  const prompts = ["sticky notes", "Assign every note", "Which themes do these notes fall into"];
+  // (and those of „Zusammenfassen“, PLAN.md 7.2, no. 39: packages/arrange/src/summary.ts)
+  const prompts = [
+    "sticky notes",
+    "Assign every note",
+    "Which themes do these notes fall into",
+    "You summarise the result of a brainstorming board",
+    "Groups of sticky notes",
+  ];
   const [run, ...others] = [...new Set(prompts.flatMap(holding))];
   expect(others).toEqual([]);
   expect(run).toMatch(/^key-run-[\w-]+\.js$/);

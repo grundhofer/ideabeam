@@ -144,6 +144,7 @@ const STATUS: Record<ArrangeError["error"], number> = {
   AI_FAILED: 502,
   AI_UNAVAILABLE: 503,
   NO_FIELDS: 409,
+  NO_GROUPS: 409,
 };
 
 export const refusal = (body: ArrangeError): ArrangeOutcome => ({ status: STATUS[body.error], body });

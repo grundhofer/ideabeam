@@ -63,6 +63,14 @@
 // revealing. Under it the moderation finds „In Felder ordnen“ wherever „Ordnen“ is offered: the AI puts the notes
 // that lie in no field into the fields, through the same preview, „Anwenden“ and „Rückgängig“ (store/arrange.ts).
 // „Mehr“ → „Vorlage“ changes the template (components/TemplateDialog.tsx).
+//
+// „KI-Zusammenfassung“ (PLAN.md 7.2, no. 39): once the wall holds groups with notes and every note is seen by
+// everybody, the moderation finds „Zusammenfassen“ in the wall's bar beside „Neue Gruppe“ where „Ordnen“ is offered,
+// else (and on a phone) under „Mehr“. The dialog first says where the texts go, then shows the AI's texts as a preview
+// (components/SummaryDialog.tsx, store/summary.ts), and „Übernehmen“ shows them to everybody: at the top of the list
+// with each group's sentences under its heading, and in the column beside the surface (components/SummaryParts.tsx).
+// A quiet line says when the groups have changed since. „Mehr“ → „Zusammenfassung entfernen“ takes it away, after a
+// question.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
@@ -91,6 +99,8 @@ import {
   stepHint,
   stepName,
   stepReveals,
+  summarySource,
+  summaryStale,
   takesTemplate,
   templateTexts,
   THIN_BELOW,
@@ -124,6 +134,8 @@ import { SheetPanel, type SheetSent } from "../components/Sheet";
 import { Segmented } from "../components/Segmented";
 import { Surface, type WallHandle } from "../components/Surface";
 import { TeamsDialog } from "../components/Teams";
+import { SummaryDialog } from "../components/SummaryDialog";
+import { SummarySection, type SummaryView } from "../components/SummaryParts";
 import { TemplateDialog } from "../components/TemplateDialog";
 import { View } from "../components/View";
 import { WallList } from "../components/WallList";
@@ -150,6 +162,7 @@ import { Field } from "../sebaro/react/Field";
 import { Icon } from "../sebaro/react/Icon";
 import { Status } from "../sebaro/react/Status";
 import { useArrange } from "../store/arrange";
+import { useSummary } from "../store/summary";
 import { useOwnKey } from "../store/key";
 import { useToast } from "../store/toast";
 import { useWall, type Refusal, type Rejected } from "../store/wall";
@@ -444,6 +457,8 @@ function Person({ person, you }: { person: Participant; you: boolean }) {
 
 // below this width the people stand under the surface, behind their heading; from it on, beside the surface
 const NARROW = "(max-width: 63.99rem)";
+// below the first page breakpoint (640 px) the wall's bar has no room for „Zusammenfassen“: it stands under „Mehr“
+const PHONE = "(max-width: 39.99rem)";
 
 /** While the AI arranges: one sentence that says what happens, and how long it has taken so far. Both stand once the
  *  answer has taken a second (a run that is refused answers at once, and never worked), the sentence as large as the
@@ -507,6 +522,7 @@ function OnWall({ wallId }: { wallId: string }) {
     setAgenda,
     setTemplate,
     setCategories,
+    setSummary,
     nextTurn,
     writeSheet,
     nextRound,
@@ -516,6 +532,8 @@ function OnWall({ wallId }: { wallId: string }) {
   const sessionKey = useWalls((walls) => walls.walls.find((wall) => wall.id === wallId)?.sessionKey);
   // „Ordnen“ as it stands in this browser: asked, a proposal as a preview, on its way to the wall
   const { arranging, runsLeft } = useArrange();
+  // „Zusammenfassen“ as it stands in this browser: asked, the AI's texts as a preview (store/summary.ts)
+  const { summarising } = useSummary();
   // the moderation's own key, in this tab's memory alone, and the providers this tab offers for one
   const { own } = useOwnKey();
   // how the wall names whom a run asks: a provider of the list by its name, an address the moderation typed by its
@@ -537,7 +555,18 @@ function OnWall({ wallId }: { wallId: string }) {
   // an arrangement back once the wall has changed since; the dialog of the moderation's own key; and the one that
   // shows the wall's link as a QR code
   const [asking, setAsking] = useState<
-    "delete" | "erase" | "reveal" | "undo" | "key" | "qr" | "teams" | "agenda" | "template" | "categories" | null
+    | "delete"
+    | "erase"
+    | "reveal"
+    | "undo"
+    | "key"
+    | "qr"
+    | "teams"
+    | "agenda"
+    | "template"
+    | "categories"
+    | "summaryRemove"
+    | null
   >(null);
   // The wall as its surface or as its list: the browser's choice, else the list in a narrow window (lib/wall-view.ts).
   // Either one answers the wall's two actions, „Neuer Zettel“ and „Neue Gruppe“.
@@ -581,6 +610,22 @@ function OnWall({ wallId }: { wallId: string }) {
   const [chosenFilter, setFilter] = useState<string | null>(null);
   const filter =
     chosenFilter !== null && categories.some((category) => category.id === chosenFilter) ? chosenFilter : null;
+  // The wall's summary (PLAN.md 7.2, no. 39), as everybody sees it: with the groups' titles as they stand, and whether
+  // the groups it was made from have changed since, worked out here from what this browser holds (no row is written
+  // for it). What the AI may sum up: the groups that hold notes, once every note is seen by everybody.
+  const summarySourceNow = useMemo(() => summarySource(stored.groups, stored.notes), [stored.groups, stored.notes]);
+  const summaryView: SummaryView | null = useMemo(
+    () =>
+      state.summary === null
+        ? null
+        : {
+            summary: state.summary,
+            titles: new Map(stored.groups.map((group) => [group.id, group.title])),
+            stale: summaryStale(state.summary, summarySourceNow),
+          },
+    [state.summary, stored.groups, summarySourceNow],
+  );
+  const summaryTitles = useMemo(() => new Map(stored.groups.map((group) => [group.id, group.title])), [stored.groups]);
   // the moderation waits for a proposal or looks at one: its own changing of the wall rests
   const paused = arranging.is !== "idle";
   const link = wallLink(location.origin, wallId);
@@ -1379,6 +1424,36 @@ function OnWall({ wallId }: { wallId: string }) {
     else if (adminToken !== undefined) ask(wallId, adminToken, lang, "fields");
     else useWall.setState({ rejected: { code: "NOT_ADMIN", command: "arrange" } });
   };
+  // „Zusammenfassen“ (PLAN.md 7.2, no. 39): the moderation's, once the wall holds groups with notes and every note is
+  // seen by everybody; never while it waits for a proposal or looks at one. With a key of its own its provider is
+  // asked, else the Worker.
+  const summarisable = admin && !paused && step.seen === "all" && state.hidden === 0 && summarySourceNow.length > 0;
+  const summaryStore = useSummary.getState();
+  // on a phone „Zusammenfassen“ stands under „Mehr“ alone, where the bar beside „Neue Gruppe“ has no room
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches);
+  useEffect(() => {
+    const query = window.matchMedia(PHONE);
+    const follow = () => setPhone(query.matches);
+    query.addEventListener?.("change", follow);
+    return () => query.removeEventListener?.("change", follow);
+  }, []);
+  // the list is what the wall shows: it holds the summary at its top, the column then does not
+  const listShown = !voting && sheetView === null && !deciding && mode === "list";
+  const startSummary = () => {
+    setSaid("");
+    if (own !== null) summaryStore.askWithKey(wallId, own, lang);
+    else if (adminToken !== undefined) summaryStore.ask(wallId, adminToken, lang);
+    else useSummary.setState({ summarising: { is: "failed", failure: { code: "NOT_ADMIN" } } });
+  };
+  // the summary was taken over or taken away while this browser was on the wall: said once, to everybody
+  const [summaryWas, setSummaryWas] = useState(state.summary);
+  if (summaryWas !== state.summary) {
+    setSummaryWas(state.summary);
+    if ((summaryWas === null) !== (state.summary === null) || summaryWas?.overall !== state.summary?.overall) {
+      setSaid(state.summary === null ? t("aiSummary.saidRemoved") : t("aiSummary.saidTaken"));
+    }
+    if (state.summary === null && asking === "summaryRemove") setAsking(null);
+  }
   // the provider a run that is out asks: the moderation's own, or none: the Worker asks
   const asked = arranging.is === "running" && arranging.provider !== null ? keyName(arranging.provider) : null;
   const cancelArranging = () => {
@@ -1457,6 +1532,8 @@ function OnWall({ wallId }: { wallId: string }) {
     fields: fieldMarksOf,
     categories,
     filter,
+    // the wall's summary: the list shows it at its top and each group's sentences under its heading
+    summary: summaryView,
   };
 
   // The wall's tools stand in its head, out of the content's way: the link as a key, and in „Mehr“ what belongs to
@@ -1588,6 +1665,11 @@ function OnWall({ wallId }: { wallId: string }) {
           ...(admin && state.agenda !== null
             ? [{ id: "app-more-agenda", label: t("wall.agenda.open"), onPress: () => setAsking("agenda") }]
             : []),
+          // „Zusammenfassen“ where „Ordnen“ is not offered, and on a phone (else it stands in the wall's bar): the dialog
+          // asks first
+          ...(summarisable && (!arranges || phone)
+            ? [{ id: "app-more-summary", label: t("aiSummary.start"), onPress: () => summaryStore.offer() }]
+            : []),
           // the moderation's note categories, in every step (PLAN.md 7.2, no. 38)
           ...(admin
             ? [{ id: "app-more-categories", label: t("category.open"), onPress: () => setAsking("categories") }]
@@ -1602,6 +1684,17 @@ function OnWall({ wallId }: { wallId: string }) {
           // with what deletes, and asks first. Right after the run it stands in the action zone and acts at once.
           ...(undoable && undoAsksFirst
             ? [{ id: "app-more-undo", label: t("arrange.undoName"), danger: true, onPress: () => setAsking("undo") }]
+            : []),
+          // the summary the moderation took over: taking it away loses its texts, and asks first
+          ...(admin && state.summary !== null
+            ? [
+                {
+                  id: "app-more-summary-remove",
+                  label: t("aiSummary.remove"),
+                  danger: true,
+                  onPress: () => setAsking("summaryRemove"),
+                },
+              ]
             : []),
           { id: "app-more-erase", label: t("wall.erase"), danger: true, onPress: () => setAsking("erase") },
           ...(admin
@@ -2047,6 +2140,20 @@ function OnWall({ wallId }: { wallId: string }) {
               <span>{t("group.new")}</span>
             </button>
           )}
+          {/* „Zusammenfassen“ (PLAN.md 7.2, no. 39): the moderation's, where „Ordnen“ is offered and groups hold notes;
+              the dialog says where the texts go before anything is sent (core rule 16). Here, beside „Neue Gruppe“,
+              it takes none of the surface's height; on a phone under „Mehr“ */}
+          {arranges && summarisable && !phone && (
+            <button
+              className="sb-text-action app-tool"
+              type="button"
+              aria-label={t("aiSummary.start")}
+              onClick={() => summaryStore.offer()}
+            >
+              <Icon name="file-text" />
+              <span className="app-tool__word">{t("aiSummary.start")}</span>
+            </button>
+          )}
           {/* the note categories: every note, or one category's alone, each with how many notes it has here */}
           {!voting && !deciding && categories.length > 0 && (
             <CategoryFilter
@@ -2225,6 +2332,11 @@ function OnWall({ wallId }: { wallId: string }) {
                 rankingResults(one, true)
               ),
             )}
+          {/* the wall's summary (PLAN.md 7.2, no. 39): beside the surface, under it on a phone, with each group's
+              sentences; the list shows it at its top */}
+          {summaryView !== null && !listShown && (
+            <SummarySection view={summaryView} withGroups id="app-h-summary-side" />
+          )}
           {/* the rounds of the estimates, together, beside the surface in the steps after them */}
           {!voting && estimatesUpTo(state.results, state.step).length > 0 && (
             <EstimateResults results={estimatesUpTo(state.results, state.step)} compact />
@@ -2365,6 +2477,41 @@ function OnWall({ wallId }: { wallId: string }) {
           onClose={() => setAsking(null)}
         />
       )}
+      {/* „Zusammenfassen“: the question first (from „Mehr“), the waiting, the AI's texts to edit, or why there are none */}
+      {admin && (
+        <SummaryDialog
+          open={summarising.is !== "idle"}
+          summarising={summarising}
+          titles={summaryTitles}
+          keyOf={keyOf}
+          providerName={keyName}
+          onStart={startSummary}
+          onEdit={summaryStore.edit}
+          onTake={summaryStore.take}
+          onClose={() => {
+            if (summarising.is === "preview") setSaid(t("aiSummary.saidDiscarded"));
+            summaryStore.close();
+          }}
+        />
+      )}
+      {/* taking the summary away: its texts are gone for everybody */}
+      <Dialog
+        id="app-dlg-summary-remove"
+        open={asking === "summaryRemove" && admin && state.summary !== null}
+        title={t("aiSummary.removeTitle")}
+        text={t("aiSummary.removeText")}
+        onClose={(value) => {
+          setAsking(null);
+          if (value === "confirm") setSummary(null);
+        }}
+      >
+        <button className="sb-secondary-action" value="cancel" data-sb-dialog-cancel>
+          {t("common.cancel")}
+        </button>
+        <button className="sb-danger-action sb-danger-action--outlined" value="confirm">
+          {t("aiSummary.removeConfirm")}
+        </button>
+      </Dialog>
       {admin && (
         <CategoriesDialog
           open={asking === "categories"}

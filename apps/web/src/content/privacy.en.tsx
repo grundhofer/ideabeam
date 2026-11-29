@@ -181,6 +181,17 @@ export function PrivacyEn() {
           which fields are empty; it is not stored.
         </li>
         <li>
+          <strong>Summary:</strong> if the facilitator takes over a summary by the AI (section 3.4, “Summarise”), the
+          wall stores in one row its texts as the facilitator took them over and perhaps changed them: the summary of
+          the whole wall (at most 1,000 characters), one or two sentences per group (at most 400 characters) with the
+          group’s identifier, and a fingerprint of the groups it was made from (a check number from identifiers, titles
+          and note texts, from which none of them can be worked back). With it every browser tells by itself whether the
+          wall has changed since; that is not stored. Everyone on the wall sees the summary, and the file of “Save as
+          Markdown” holds it, marked as the AI’s text. Who wrote or took it over is not in it. If the facilitator
+          removes it, the row keeps only the running number of the change; otherwise it goes with the wall (section
+          3.3).
+        </li>
+        <li>
           <strong>Votes:</strong> in a step in which people vote, one ballot per person: which options (groups or notes)
           it gives how many points, the identifier of the person and the running number of the change. Casting again
           overwrites one’s own ballot. When the votes are counted, the wall stores the result: for each option its title
@@ -410,6 +421,19 @@ export function PrivacyEn() {
         holds as for grouping: the proposal only in the facilitator’s browser, the row for “Undo” (with which fields
         were filled and how large their frames were before), the limits and the counter.
       </p>
+      <p id="zusammenfassen">
+        <strong>Summarise.</strong> As soon as the wall has groups with notes and everyone sees every note, the
+        facilitator can have the AI summarise the wall (“Summarise”). One request then goes to the same service with the
+        wall’s question (or the own question of the method, as above),{" "}
+        <strong>the titles of the groups that hold notes and the texts of those notes</strong>, each group under its
+        number, and the language the AI is to write in (that of the facilitator’s browser). Names, identifiers, places,
+        categories and notes in no group do not go along. If an answer does not come, the request goes out a second time
+        beside it as above, and an unusable answer is asked once more: the same texts can so go to the service up to
+        four times. The answer (one or two sentences per group, two to four for the whole wall) goes only to the
+        facilitator’s browser, where it can be read and changed; only what the facilitator takes over with “Take over”
+        is stored (section 3.1, “Summary”). A run counts against the same limits and the same counter as grouping. With
+        your own key, section 3.5 applies.
+      </p>
       <p>
         <strong>Without AI.</strong> Whoever does not want the notes to go to the AI service groups by hand: grouping
         leaves a group that a person creates untouched, with its notes, and these notes never go to the AI service. So
@@ -453,13 +477,14 @@ export function PrivacyEn() {
         that lie in no group a person created or renamed (section 3.4, “Without AI”): one numbered line per note, in the
         order they were written. The requests that assign the notes to the themes also carry the themes the provider
         named in its first answer; with “Sort into fields” (section 3.4) the first request is left out, and the requests
-        carry the fields’ titles and the template’s hints instead of the themes. In addition the schema of the expected
-        answer and technical details go along (such as how long the answer may be at most). As with every request, the
-        browser adds: the IP address of the device, <code>Origin</code> (the address of the application, not that of the
-        wall), the browser’s identification (User-Agent), the preferred languages (Accept-Language) and, depending on
-        the browser, further details about browser and device (client hints). No referrer and no cookies go along. With
-        Anthropic alone, headers of Anthropic’s program library are added, which name, among other things, the browser’s
-        name and version.
+        carry the fields’ titles and the template’s hints instead of the themes. With “Summarise” (section 3.4) one
+        single request goes out per run, repeated as above, with the titles of the groups that hold notes and the texts
+        of those notes under their group. In addition the schema of the expected answer and technical details go along
+        (such as how long the answer may be at most). As with every request, the browser adds: the IP address of the
+        device, <code>Origin</code> (the address of the application, not that of the wall), the browser’s identification
+        (User-Agent), the preferred languages (Accept-Language) and, depending on the browser, further details about
+        browser and device (client hints). No referrer and no cookies go along. With Anthropic alone, headers of
+        Anthropic’s program library are added, which name, among other things, the browser’s name and version.
       </p>
       <p>
         <strong>What does not go along:</strong> who wrote a note, any name, any identifier of a note or a person, where
