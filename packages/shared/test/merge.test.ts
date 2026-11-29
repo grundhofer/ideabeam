@@ -16,6 +16,7 @@ import {
   duplicatesResponseSchema,
   DUPLICATES_MIN_NOTES,
   initialWallState,
+  MAX_NOTES,
   mergeable,
   mergeNumbers,
   MERGE_SET_MAX,
@@ -25,6 +26,7 @@ import {
   serverEventSchema,
   stepContext,
   unmergedFor,
+  type Category,
   type MergeRecord,
   type Note,
   type Participant,
@@ -61,13 +63,19 @@ const NOTES = [
 const merge = (sets: Array<{ noteIds: string[]; text: string }>, opId = id("e")) => ({ opId, sets });
 
 describe("which notes may be merged", () => {
-  it("not a note with a record, an idea of a sheet, or an option of a vote", () => {
+  it("not a note with a record, an idea of a sheet, an option of a vote, or in a locked group", () => {
     const notes = [
-      { id: id("1"), createdAt: 3 },
-      { id: id("2"), createdAt: 2, action: { who: "", due: "" } },
-      { id: id("3"), createdAt: 1, sheet: { n: 1, row: 1 } },
-      { id: id("4"), createdAt: 4 },
-      { id: id("5"), createdAt: 0 },
+      { id: id("1"), createdAt: 3, groupId: id("a") },
+      { id: id("2"), createdAt: 2, groupId: null, action: { who: "", due: "" } },
+      { id: id("3"), createdAt: 1, groupId: null, sheet: { n: 1, row: 1 } },
+      { id: id("4"), createdAt: 4, groupId: null },
+      { id: id("5"), createdAt: 0, groupId: null },
+      // a group a person made or renamed (or a field): its notes are a person's, as with „Ordnen“, and stay away
+      { id: id("6"), createdAt: 5, groupId: id("b") },
+    ];
+    const groups = [
+      { id: id("a"), locked: false },
+      { id: id("b"), locked: true },
     ];
     const votes = [
       {
@@ -77,9 +85,9 @@ describe("which notes may be merged", () => {
         ],
       },
     ];
-    expect([...boundNotes(notes, votes)].sort()).toEqual([id("2"), id("3"), id("4")]);
+    expect([...boundNotes(notes, votes, groups)].sort()).toEqual([id("2"), id("3"), id("4"), id("6")]);
     // the others, in the wall's order
-    expect(mergeable(notes, votes).map((note) => note.id)).toEqual([id("5"), id("1")]);
+    expect(mergeable(notes, votes, groups).map((note) => note.id)).toEqual([id("5"), id("1")]);
   });
 
   it("are asked about by the moderation alone, once everybody sees every note, from a few notes on", () => {
@@ -220,6 +228,8 @@ describe("taking a merge back", () => {
     record,
     note: (noteId: string) => now[noteId] ?? null,
     group: (groupId: string) => groupId === id("g"),
+    count: 10,
+    categories: [{ id: id("c"), word: "Zeit", sign: "flash" }] satisfies Category[],
     ...more,
   });
 
@@ -233,6 +243,24 @@ describe("taking a merge back", () => {
         { noteId: id("3"), text: "Zu viele Meetings", updatedAt: NOW + 51 },
       ],
     });
+  });
+
+  it("brings a note back without a category the moderation took away since", () => {
+    const decision = decideUnmerge(input({ categories: [] }));
+    const { category, ...rest } = record.sets[0]?.gone[0] as StoredNote;
+    expect(category).toBe(id("c"));
+    expect(decision.kind === "changed" && decision.restored[0]).toEqual(rest);
+    expect(decision.kind === "changed" && "category" in (decision.restored[0] ?? {})).toBe(false);
+  });
+
+  it("is refused where the notes that come back would bring the wall over its limit", () => {
+    // two come back: up to MAX_NOTES - 2 there is room, one more and there is not
+    expect(decideUnmerge(input({ count: MAX_NOTES - 2 })).kind).toBe("changed");
+    expect(decideUnmerge(input({ count: MAX_NOTES - 1 }))).toEqual({ kind: "refused", code: "LIMIT" });
+    // a set that stays merged brings nobody back, and needs no room
+    const changed = (noteId: string) => (noteId === id("1") ? null : (now[noteId] ?? null));
+    expect(decideUnmerge(input({ count: MAX_NOTES - 1, note: changed })).kind).toBe("changed");
+    expect(decideUnmerge(input({ count: MAX_NOTES, note: changed }))).toEqual({ kind: "refused", code: "LIMIT" });
   });
 
   it("leaves a set merged whose note that stayed was changed or deleted since", () => {

@@ -67,7 +67,8 @@ export type RejectKey =
   | "duplicatesUnknown"
   | "mergeChanged"
   | "phaseMerge"
-  | "staleMergeUndo";
+  | "staleMergeUndo"
+  | "limitMergeUndo";
 
 export function rejectKey(rejected: Rejected): RejectKey {
   // „Ordnen“ gave no proposal: the Worker's reasons, and the app's own
@@ -100,6 +101,8 @@ export function rejectKey(rejected: Rejected): RejectKey {
       if (applying) return "applyChanged";
       return command === "group.update" ? "notFoundGroup" : "notFound";
     case "LIMIT":
+      // taking a merge back would bring the wall over its notes' limit: others wrote notes since
+      if (command === "admin.merge.undo") return "limitMergeUndo";
       // an arrangement makes groups, never notes: the limit it can meet is the groups'
       return command === "group.create" || applying ? "limitGroups" : "limit";
     case "CONFLICT":

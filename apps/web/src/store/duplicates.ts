@@ -12,7 +12,14 @@ import { create } from "zustand";
 import { generateHexId, promptOf, type ArrangeLanguage, type ArrangeSource, type DuplicateSet } from "@ideabeam/shared";
 import type { KeyProviderId } from "@ideabeam/arrange";
 import { proposeDuplicates } from "../lib/api";
-import { duplicateNotes, mergeCommandOf, standing, type Choice, type DuplicatesFailure } from "../lib/duplicates";
+import {
+  duplicateNotes,
+  mergeCommandOf,
+  standing,
+  type Choice,
+  type DuplicatesFailure,
+  type MergeHold,
+} from "../lib/duplicates";
 import { ARRANGE_WAIT_MS } from "./arrange";
 import type { OwnKey } from "./key";
 import { useWall } from "./wall";
@@ -47,9 +54,9 @@ type Duplicates = {
   setText(at: number, text: string): void;
   /** „Verwerfen“. */
   discard(): void;
-  /** „Zusammenlegen“: the chosen sets, laid against the wall as it stands, as one command. False: nothing is sent (a
-   *  chosen text is empty or too long, or nothing chosen is left). */
-  apply(): boolean;
+  /** „Zusammenlegen“: the chosen sets, laid against the wall as it stands, as one command. Null: sent, or no preview
+   *  stands (a merge is on its way already); else why nothing is sent (`MergeHold`). */
+  apply(): MergeHold | null;
   /** The wall was left. */
   reset(): void;
 };
@@ -181,13 +188,13 @@ export const useDuplicates = create<Duplicates>()((set, get) => {
     },
     apply() {
       const now = get().finding;
-      if (now.is !== "preview") return false;
+      if (now.is !== "preview") return null;
       const wall = useWall.getState();
       const command = mergeCommandOf(now.choices, wall.state, generateHexId(), now.source);
-      if (command === null) return false;
+      if (typeof command === "string") return command;
       set({ finding: { ...now, is: "applying", opId: command.opId, again: false } });
       wall.mergeNotes(command);
-      return true;
+      return null;
     },
     reset() {
       const asked = waiting;
@@ -222,7 +229,7 @@ useWall.subscribe((wall, before) => {
   // once more, under a new name.
   if ((refused.code === "NOT_FOUND" || refused.code === "CONFLICT") && !finding.again) {
     const command = mergeCommandOf(choices, wall.state, generateHexId(), source);
-    if (command !== null) {
+    if (typeof command !== "string") {
       useDuplicates.setState({ finding: { is: "applying", choices, source, opId: command.opId, again: true } });
       useWall.getState().mergeNotes(command);
       return;

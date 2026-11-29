@@ -13,6 +13,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   duplicatesResponseSchema,
   generateHexId,
+  MAX_NOTES,
+  type Category,
   type DuplicatesResponse,
   type Note,
   type ServerEvent,
@@ -150,6 +152,32 @@ describe("the route /duplicates", () => {
     expect(await said(anna.socket, merge)).toBe("CONFLICT");
   });
 
+  it("never hands over a note in a group a person made or renamed, and refuses a merge that names one", async () => {
+    const { wallId, adminToken } = await createWall();
+    const anna = await join(wallId, "Anna", { adminToken });
+    const ids: string[] = [];
+    for (const text of ["Eins", "Zwei", "Drei", "Vier", "Fünf"]) ids.push(await write(anna.socket, text));
+    // a group made by hand is locked, as with „Ordnen“: its notes are a person's (privacy notice 3.4, „Ohne KI“)
+    const group = generateHexId();
+    expect(
+      await ask(anna.socket, { type: "group.create", groupId: group, title: "Von Hand", x: 0, y: 0, w: 300, h: 300 }),
+    ).toBe("ack");
+    expect(
+      await ask(anna.socket, { type: "notes.move", moves: [{ noteId: ids[1], x: 10, y: 10, groupId: group }] }),
+    ).toBe("ack");
+    const ai = scriptedAi(answering([]));
+    expect((await setsOf(await duplicatesRoute(wallId, adminToken, ai))).sets).toEqual([]);
+    expect(ai.calls[0]?.user).toContain("1. Eins\n2. Drei\n3. Vier\n4. Fünf");
+    expect(ai.calls[0]?.user).not.toContain("Zwei");
+    const merge = {
+      type: "admin.notes.merge",
+      opId: generateHexId(),
+      source: "service",
+      sets: [{ noteIds: [ids[0], ids[1]], text: "x" }],
+    };
+    expect(await said(anna.socket, merge)).toBe("CONFLICT");
+  });
+
   it("is the moderation's, after revealing, from a few notes on", async () => {
     const ai = scriptedAi(answering([]));
     const hidden = await createHiddenWall();
@@ -207,6 +235,10 @@ describe("merging over the socket", () => {
     expect(
       await ask(anna.socket, { type: "group.create", groupId: group, title: "Zeit", x: 0, y: 0, w: 400, h: 400 }),
     ).toBe("ack");
+    // a group as a run of „Ordnen“ leaves it: not locked (one made by hand is, and its notes are never merged)
+    await runInDurableObject(stubOf(wallId), (_instance, state) => {
+      state.storage.sql.exec("UPDATE groups SET locked = 0 WHERE id = ?", group);
+    });
     const first = await write(ben.socket, "Pausen fehlen", 20, 30);
     const second = await write(anna.socket, "Mehr Pausen", 500, 600);
     const third = await write(ben.socket, "Pausen!", 700, 800);
@@ -315,6 +347,70 @@ describe("merging over the socket", () => {
     expect(back.mergeRun).toBeNull();
     // nothing to take back any more
     expect(await rowsWritten(wallId, async () => expect(await said(anna.socket, undo)).toBe("ack"))).toBe(0);
+  });
+
+  it("is not taken back where the notes that come back would bring the wall over its limit", async () => {
+    const { wallId, anna, first, second, third } = await wall();
+    const opId = generateHexId();
+    expect(
+      await said(anna.socket, {
+        type: "admin.notes.merge",
+        opId,
+        source: "service",
+        sets: [{ noteIds: [first, second, third], text: "Zusammen" }],
+      }),
+    ).toBe("ack");
+    // others filled the wall up to MAX_NOTES since (written straight into the table: 498 notes of the socket's take long)
+    await runInDurableObject(stubOf(wallId), (_instance, state) => {
+      const have = Number(state.storage.sql.exec("SELECT COUNT(*) AS n FROM notes").one().n);
+      for (let n = have; n < MAX_NOTES; n += 1) {
+        state.storage.sql.exec(
+          "INSERT INTO notes (id, author_id, text, x0, y0, created_at, updated_at, seq) VALUES (?, ?, ?, 0, 0, ?, ?, 0)",
+          generateHexId(),
+          anna.you,
+          `Zettel ${n}`,
+          Date.now(),
+          Date.now(),
+        );
+      }
+    });
+    const undo = { type: "admin.merge.undo", opId: generateHexId(), runId: opId };
+    expect(await rowsWritten(wallId, async () => expect(await said(anna.socket, undo)).toBe("LIMIT"))).toBe(0);
+    // the record stays: with room again, it can be taken back
+    expect((await resync(anna.socket)).mergeRun).toBe(opId);
+    await runInDurableObject(stubOf(wallId), (_instance, state) => {
+      state.storage.sql.exec("DELETE FROM notes WHERE id IN (SELECT id FROM notes WHERE text LIKE 'Zettel %' LIMIT 2)");
+    });
+    expect(await said(anna.socket, { ...undo, opId: generateHexId() })).toBe("ack");
+    expect((await resync(anna.socket)).notes).toHaveLength(MAX_NOTES);
+  });
+
+  it("brings a note back without a category the moderation took away since", async () => {
+    const { wallId, anna, ben, first, second } = await wall();
+    const idea: Category = { id: generateHexId(), word: "Idee", sign: "flash" };
+    expect(await ask(anna.socket, { type: "admin.categories.set", categories: [idea] })).toBe("ack");
+    expect(
+      await ask(anna.socket, { type: "note.update", noteId: second, text: "Mehr Pausen", category: idea.id }),
+    ).toBe("ack");
+    const opId = generateHexId();
+    expect(
+      await said(anna.socket, {
+        type: "admin.notes.merge",
+        opId,
+        source: "service",
+        sets: [{ noteIds: [first, second], text: "Zusammen" }],
+      }),
+    ).toBe("ack");
+    expect(await ask(anna.socket, { type: "admin.categories.set", categories: [] })).toBe("ack");
+    expect(await said(anna.socket, { type: "admin.merge.undo", opId: generateHexId(), runId: opId })).toBe("ack");
+    const told = (await ben.socket.waitFor((event) => event.type === "notes.unmerged")) as Unmerged;
+    expect(told.notes.map((note) => [note.id, note.category])).toEqual([[second, undefined]]);
+    // the frame and a fresh sync agree, and the row holds no stale category
+    expect((await resync(ben.socket)).notes.find((note) => note.id === second)?.category).toBeUndefined();
+    await runInDurableObject(stubOf(wallId), (_instance, state) => {
+      const row = state.storage.sql.exec("SELECT category FROM notes WHERE id = ?", second).one();
+      expect(row.category).toBeNull();
+    });
   });
 
   it("leaves a set merged whose note that stayed was changed since; an older merge is stale", async () => {

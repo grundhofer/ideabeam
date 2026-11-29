@@ -2166,7 +2166,7 @@ const DUPLICATE_NOTES = [
 const onDuplicates = (...steps: Step[]) =>
   then((page) => enter(page, { hidden: false, notes: DUPLICATE_NOTES }), ...steps);
 const duplicatesFound = (page: Page) =>
-  expect(sentence(page)).toHaveText("Vorschlag der KI: 2 Gruppen von Zetteln, die dasselbe sagen. Nur du siehst ihn.");
+  expect(sentence(page)).toHaveText("Vorschlag der KI: 2 Doppel aus Zetteln, die dasselbe sagen. Nur du siehst ihn.");
 
 checkScreens(
   [
@@ -2198,7 +2198,7 @@ checkScreens(
             .click(),
         (page) =>
           page
-            .getByRole("group", { name: "Gruppe 2", exact: true })
+            .getByRole("group", { name: "Doppel 2", exact: true })
             .getByRole("checkbox", { name: "Zusammenlegen" })
             .uncheck(),
         (page) => expect(page.locator(".sb-primary-action")).toHaveText("Zusammenlegen"),
@@ -2216,7 +2216,7 @@ checkScreens(
         duplicatesFound,
         (page) =>
           page
-            .getByRole("group", { name: "Gruppe 2", exact: true })
+            .getByRole("group", { name: "Doppel 2", exact: true })
             .getByRole("checkbox", { name: "Zusammenlegen" })
             .uncheck(),
         press("Zusammenlegen"),

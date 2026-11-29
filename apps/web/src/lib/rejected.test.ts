@@ -215,6 +215,14 @@ test("an arrangement the wall refuses has sentences of its own, not a note's and
 test("a full wall says which kind of thing it is full of", () => {
   expect(rejectKey({ code: "LIMIT", command: "note.create" })).toBe("limit");
   expect(rejectKey({ code: "LIMIT", command: "group.create" })).toBe("limitGroups");
+  // taking a merge back that would bring the wall over its limit: others wrote notes since
+  expect(rejectKey({ code: "LIMIT", command: "admin.merge.undo" })).toBe("limitMergeUndo");
+  expect(i18n.t("reject.limitMergeUndo", { max: MAX_NOTES })).toBe(
+    "Die gelöschten Zettel passen nicht mehr auf die Wand: Mehr als 500\u00a0Zettel gehen nicht darauf, und inzwischen kamen neue dazu. Lösch Zettel, dann lässt sich das Zusammenlegen zurücknehmen.",
+  );
+  expect(i18n.t("reject.limitMergeUndo", { max: MAX_NOTES, lng: "en" })).toBe(
+    "The deleted notes no longer fit on the wall: it holds no more than 500 notes, and new ones have been written since. Delete some notes, then the merge can be undone.",
+  );
   expect(i18n.t("reject.limitGroups", { max: MAX_GROUPS })).toBe(
     "Mehr als 80\u00a0Gruppen passen nicht auf eine Wand. Lösch eine, dann ist wieder Platz.",
   );

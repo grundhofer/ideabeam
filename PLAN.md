@@ -1161,8 +1161,9 @@ Protokoll 14 (beim Zusammenführen neu zu nummerieren), kein neues Schema.
   steht unter der Aktionszone, solange gesucht wird. Angeboten nur, solange alle alle Zettel sehen (`ctx.seen === "all"` in einem Schritt,
   der ordnet), und ab `DUPLICATES_MIN_NOTES` = 4 Zetteln, die zusammengelegt werden dürfen
   (`packages/shared/src/domain/merge.ts`, `duplicatesRefusal`). Die KI nennt Gruppen von 2 bis 12 Zetteln, die
-  dasselbe sagen, höchstens 50, je mit einem Satz für den Zettel, der bleibt. Die Vorschau steht für die Moderation
-  allein an der Stelle der Fläche: je Gruppe ein Häkchen (alle an), die Texte, wer bleibt und wer geht, das Feld mit
+  dasselbe sagen, höchstens 50, je mit einem Satz für den Zettel, der bleibt (in der Oberfläche heißt so eine Gruppe
+  „Doppel“, „Doppel 1“, damit sie nicht mit den Rahmen auf der Fläche verwechselt wird). Die Vorschau steht für die
+  Moderation allein an der Stelle der Fläche: je Doppel ein Häkchen (alle an), die Texte, wer bleibt und wer geht, das Feld mit
   dem Satz der KI, „Text nehmen“ je Zettel und „Vorschlag der KI nehmen“. „Zusammenlegen“ sendet die gewählten
   Gruppen in einem Befehl (`admin.notes.merge`), „Verwerfen“ lässt alles, wie es war.
 - **Die Regel des Zusammenlegens** (`decideMerge`, getestet): je Gruppe bleibt der älteste Zettel (`createdAt`, dann
@@ -1171,15 +1172,21 @@ Protokoll 14 (beim Zusammenführen neu zu nummerieren), kein neues Schema.
   (`CONFLICT`), lehnt den ganzen Befehl ab; der Browser legt die Auswahl einmal neu an die Wand und sendet noch einmal.
 - **Gebundene Zettel** (`boundNotes`): eine Option einer Abstimmung (ihre Stimmzettel und ihr Ergebnis nennen sie),
   ein Zettel mit Protokoll (Aktion, Entscheidung, messbares Ergebnis) und eine Idee auf einem Blatt. Sie gehen nicht
-  an die KI und werden nie zusammengelegt: lieber ablehnen als Daten verlieren. Anders als „Ordnen“ nimmt die Suche
-  auch Zettel in Gruppen, die eine Person angelegt oder umbenannt hat: Doppelte stehen oft in verschiedenen Gruppen.
+  an die KI und werden nie zusammengelegt: lieber ablehnen als Daten verlieren. Ebenso, wie bei „Ordnen“, ein Zettel
+  in einer gesperrten Gruppe (eine Person hat sie angelegt oder umbenannt, oder ein Feld einer Vorlage): So hält die
+  Zusage der Datenschutzerklärung 3.4, „Ohne KI“, dass solche Zettel nie an den KI-Dienst gehen. (Der erste Bau nahm
+  sie mit und schrieb die Zusage um; die Durchsicht vom 29.11. fand, dass das kein Wort von dir gedeckt hat, darum
+  zurück auf die alte Zusage. Wer Doppelte über solche Gruppen hinweg suchen will, wäre eine eigene Frage an dich.)
 - **Rückgängig** (`decideUnmerge`, getestet): Die Wand merkt sich das letzte Zusammenlegen in einer Zeile
   (meta `merged`: die gelöschten Zettel ganz, mit Person, Ort, Gruppe, Kategorie, Zeitpunkten, und Text und Zeitpunkt
   des bleibenden Zettels vorher und nachher). `admin.merge.undo` bringt die Zettel unter ihren Kennungen zurück, in
   ihre Gruppe, wo sie noch steht, und gibt dem bleibenden Zettel Text und Zeitpunkt zurück, aber nur für eine Gruppe,
   deren bleibender Zettel seither niemand geändert oder gelöscht hat; die bleibt zusammengelegt. Ein späteres
   Zusammenlegen schreibt über die Zeile, ein `admin.merge.undo` für ein älteres ist `STALE` (wie bei „Ordnen“). Die
-  Zeile ist unabhängig von der des Ordnens: beide lassen sich je für sich zurücknehmen.
+  Zeile ist unabhängig von der des Ordnens: beide lassen sich je für sich zurücknehmen. Ein zurückkehrender Zettel
+  trägt seine Kategorie nur, wenn die Wand sie noch anbietet (`knownCategory`). Brächte Rückgängig die Wand über 500
+  Zettel (andere haben seither geschrieben), lehnt die Wand es mit `LIMIT` ab und behält die Zeile; ein eigener Satz
+  sagt, dass erst Platz sein muss.
 - **Alle sehen es sofort:** `notes.merged` (gleich für alle, es gibt nichts Verdecktes) und `notes.unmerged` (je
   Empfänger, `mine` der zurückkehrenden Zettel). `mergeRun` im `sync`. Die Moderation liest im Stand „2 Zettel
   zusammengelegt.“ (angesagt) und „Zusammenlegen rückgängig machen“, alle anderen hören einen Satz.
@@ -1195,8 +1202,8 @@ Protokoll 14 (beim Zusammenführen neu zu nummerieren), kein neues Schema.
   Zeile für „Rückgängig“: k + d + 2 (eine Gruppe aus 3 Zetteln: 1 + 2 + 2 = 5). Rückgängig: je zurückkehrendem und je
   zurückgesetztem Zettel eine, die Layout-Zeile, das Löschen der Merkzeile: r + k + 2. Die Suche beim Worker: die zwei
   Zeilen des Zählers wie „Ordnen“. Kein Schreiben je Ereignis dazu. Beides unterliegt der Bremse des Tages.
-- **Datenschutz:** 3.1 (die neue Befugnis), 3.3 (Löschen beim Zusammenlegen), 3.4 („Doppelte suchen“: was geht, auch
-  aus von Hand angelegten Gruppen, was für „Rückgängig“ wie lange bleibt), 3.5 (die eine Anfrage mit eigenem
+- **Datenschutz:** 3.1 (die neue Befugnis), 3.3 (Löschen beim Zusammenlegen), 3.4 („Doppelte suchen“: was geht, nichts
+  aus von Hand angelegten oder umbenannten Gruppen, was für „Rückgängig“ wie lange bleibt), 3.5 (die eine Anfrage mit eigenem
   Schlüssel), 3.6 und 7 (Berichtigung), deutsch und englisch.
 - **Geprüft:** Regeln (`packages/shared/test/merge.test.ts`), Anfrage und Prüfung (`packages/arrange/test/
   duplicates.test.ts`), Worker in workerd (`apps/worker/test/duplicates.test.ts`: Route mit eigener KI, wer darf,
@@ -1211,6 +1218,10 @@ Protokoll 14 (beim Zusammenführen neu zu nummerieren), kein neues Schema.
   Satz, der leer oder zu lang ist, sendet nichts und steht als Fehler am Feld. (3) Rückgängig, das nichts mehr
   zurückholen kann, nimmt das Zusammenlegen trotzdem zurück (die Zeile geht, nichts ändert sich) und sagt es. (4) Die
   Sätze für Budget, Verbindung und eigenen Schlüssel sind die von „Ordnen“; einige nennen „von Hand ordnen“ als Weg.
+  (5) Die Antwort darf so lang werden, wie die Doppel brauchen, die sie halten kann: `maxTokens` = 100 + 120 je
+  möglichem Doppel (höchstens die Hälfte der Zettel, höchstens 50), also bis 6 100; vorher war sie bei 4 000 gedeckelt
+  und eine Antwort mit vielen Doppeln wäre abgeschnitten worden. Ob ein Doppel wirklich unter 120 Token bleibt, gehört
+  zur offenen Messung mit einem echten Modell.
 
 ## 7 Risiken und offene Fragen
 
@@ -1278,7 +1289,7 @@ Protokoll 14 (beim Zusammenführen neu zu nummerieren), kein neues Schema.
 | 36 | **Vorlagen mit Lücken-Hinweis** (28.11.), aus 2.3 „Später“ | – | „mach 1-3 sofort in voller ausbaustufe“ und „mach so viel wie möglich parallel“. Gebaut: sechs Vorlagen in eigenen Worten (keine Namen oder Texte Dritter, insbesondere kein „Business Model Canvas“ oder „Lean Canvas“, docs/recherche-methoden.md), jedes Feld mit Titel und einer Zeile, was hineingehört; Wahl auf `/neu` und unter „Mehr“ → „Vorlage“; Lücken-Hinweis (leer, weniger als 2 Zettel) als Text; „In Felder ordnen“ über Cloudflare und mit eigenem Schlüssel; Export je Feld. Stand unter „Vorlagen mit Lücken-Hinweis“ in Abschnitt 6 |
 | 37 | **Brainwriting 6-3-5** (28.11.), bisher „Später“ (2.3) | – | „mach 1-3 sofort in voller ausbaustufe“ und „mach so viel wie möglich parallel“. Eine geführte Methode im Katalog, allein und in einer Agenda: Frage vorstellen, Schreibrunden, alle Blätter aufdecken, bündeln (mit „Ordnen“), verdeckt wählen, Ergebnis. Gruppen aus höchstens sechs Personen nach der Zufallsbildung von M4 (drei bis sechs, unter drei eine Gruppe), ein Blatt je Person, je Runde bis zu drei Ideen auf das Blatt vor einem, sichtbar nur dessen frühere Reihen ohne Namen; so viele Runden wie die größte Gruppe Plätze hat, 5 Minuten je Runde (2 bis 10 auf `/neu` und im „Ablauf“), weiter durch den einen Wecker und durch „Nächste Runde“, die letzte Runde wartet auf „Weiter“. Gebaut, am 29.11. lokal zusammengeführt, nicht deployt; nach dem Review (29.11.) sendet der Browser Ungesendetes beim Verlassen eines Felds und kurz vor Ablauf der Zeit, und nach „Zurück“ hinter das Aufdecken sind die Runden vorbei; Stand in PLAN-METHODEN.md |
 | 38 | **Zettel-Kategorien** (28.11.), eines von drei Vorhaben aus 2.3; Nr. 6 sagte „Später höchstens eine Kategorie als Zeichen und Wort, passend zu sebaro“ | – | „mach 1-3 sofort in voller ausbaustufe“. Gebaut (Abschnitt 6, „Zettel-Kategorien“): bis zu 6 Kategorien je Wand, jede ein Wort (bis 24 Zeichen) und ein Zeichen aus sebaros Icon-Satz, ohne Farbe; gesetzt auf `/neu` oder unter „Mehr“ → „Kategorien“, mit drei Vorschlägen; jeder Zettel trägt eine oder keine, gewählt beim Schreiben und Ändern; Filter mit Anzahl je Kategorie; Export nennt sie; „Ordnen“ bekommt sie nicht. Selbst entschieden: keine Farbe neben dem Zeichen (Kernregeln 4 und 20), nur die schreibende Person setzt die Kategorie ihres Zettels, auch auf Wänden mit Methode (PLAN-METHODEN.md 7) |
-| 41 | **Doppelte Zettel erkennen** (29.11.2026), aus 2.2 „Dubletten finden und stapeln“; eines von drei Vorhaben, die nebeneinander gebaut werden | – | „bau gerne weiter“, und die Wahl von „KI-Zusammenfassung“, „Eigene Vorlagen“ und „Doppelte Zettel erkennen“. Gebaut (Abschnitt 6, „Doppelte Zettel erkennen“): „Doppelte suchen“ für die Moderation unter „Mehr“, wo „Ordnen“ angeboten wird, nur solange alle alle Zettel sehen, ab 4 Zetteln; die KI nennt Gruppen von 2 und mehr Zetteln, die dasselbe sagen, je mit einem Satz; Vorschau nur für die Moderation mit Häkchen und änderbarem Text; „Zusammenlegen“ in einem Befehl; „Rückgängig“ wie nach „Ordnen“; über Cloudflare (ein Lauf der Wand) und mit eigenem Schlüssel. **Eine neue Befugnis der Moderation über fremde Zettel:** Löschen durfte sie fremde Zettel schon (`mayDeleteNote`), den Text eines fremden Zettels ändern nicht (`mayEditNote`: nur, wer ihn schrieb). Beim Zusammenlegen gibt sie dem ältesten Zettel einer Gruppe einen neuen Text, auch einem fremden; er bleibt der Zettel seiner Person („Deiner“), die ihn danach wieder ändern kann. Sonst ändert die Moderation keinen fremden Text. Selbst entschieden: Zettel mit Stimmen einer Abstimmung, mit einem Protokoll (Aktion, Entscheidung, messbares Ergebnis) oder auf einem Blatt von „Brainwriting 6-3-5“ gehen nicht an die KI, und ein Zusammenlegen, das einen solchen nennt, lehnt die Wand ganz ab |
+| 41 | **Doppelte Zettel erkennen** (29.11.2026), aus 2.2 „Dubletten finden und stapeln“; eines von drei Vorhaben, die nebeneinander gebaut werden | – | „bau gerne weiter“, und die Wahl von „KI-Zusammenfassung“, „Eigene Vorlagen“ und „Doppelte Zettel erkennen“. Gebaut (Abschnitt 6, „Doppelte Zettel erkennen“): „Doppelte suchen“ für die Moderation unter „Mehr“, wo „Ordnen“ angeboten wird, nur solange alle alle Zettel sehen, ab 4 Zetteln; die KI nennt Gruppen von 2 und mehr Zetteln, die dasselbe sagen, je mit einem Satz; Vorschau nur für die Moderation mit Häkchen und änderbarem Text; „Zusammenlegen“ in einem Befehl; „Rückgängig“ wie nach „Ordnen“; über Cloudflare (ein Lauf der Wand) und mit eigenem Schlüssel. **Eine neue Befugnis der Moderation über fremde Zettel:** Löschen durfte sie fremde Zettel schon (`mayDeleteNote`), den Text eines fremden Zettels ändern nicht (`mayEditNote`: nur, wer ihn schrieb). Beim Zusammenlegen gibt sie dem ältesten Zettel einer Gruppe einen neuen Text, auch einem fremden; er bleibt der Zettel seiner Person („Deiner“), die ihn danach wieder ändern kann. Sonst ändert die Moderation keinen fremden Text. Selbst entschieden: Zettel mit Stimmen einer Abstimmung, mit einem Protokoll (Aktion, Entscheidung, messbares Ergebnis) oder auf einem Blatt von „Brainwriting 6-3-5“ gehen nicht an die KI, und ein Zusammenlegen, das einen solchen nennt, lehnt die Wand ganz ab; ebenso, wie bei „Ordnen“, Zettel in Gruppen, die eine Person angelegt oder umbenannt hat (die Zusage „Ohne KI“ der Datenschutzerklärung bleibt, wie sie war) |
 
 ### 7.3 Noch offen
 

@@ -831,7 +831,7 @@
     "fieldsNone": "This wall has no fields any more for the AI to put notes into.",
     "fieldsNonePlaced": "The AI put no note into a field. Every note stays where it lies.",
     "invalidTemplate": "This method brings fields of its own and takes no template.",
-    "duplicatesNothing": "Too few notes to look for duplicates: the AI needs at least {{min}} that belong to no vote, record or sheet.",
+    "duplicatesNothing": "Too few notes to look for duplicates: the AI needs at least {{min}} that belong to no vote, record or sheet and lie in no group created or renamed by hand.",
     "duplicatesPhase": "The AI looks for duplicates only once everybody sees every note.",
     "duplicatesRuns": "This wall has asked the AI {{runs}} times in 24\u00a0hours, which is the most: grouping and finding duplicates count together. {{when}} it works again.",
     "duplicatesFailed": "The AI gave no usable answer. Try again, or merge duplicate notes by hand.",
@@ -840,7 +840,8 @@
     "duplicatesUnknown": "Looking for duplicates did not work: the server answered unexpectedly. Try again.",
     "mergeChanged": "The wall changed twice while merging, and nothing was merged. Your choice still stands: try again.",
     "phaseMerge": "Notes are merged only while everybody sees every note.",
-    "staleMergeUndo": "Notes have been merged again since: only the last merge can be undone."
+    "staleMergeUndo": "Notes have been merged again since: only the last merge can be undone.",
+    "limitMergeUndo": "The deleted notes no longer fit on the wall: it holds no more than {{max}} notes, and new ones have been written since. Delete some notes, then the merge can be undone."
   },
   "key": {
     "entry": "Own AI key …",
@@ -1155,8 +1156,8 @@
   },
   "duplicates": {
     "find": "Find duplicates",
-    "findHint": "“Find duplicates” sends the question and the texts of the notes, without names, to Cloudflare’s AI service Workers AI, as “Group notes” does, also the notes in groups created or renamed by hand.",
-    "findHintKey": "“Find duplicates” sends the question and the texts of the notes, without names, with your key straight from this browser to {{provider}}, also the notes in groups created or renamed by hand.",
+    "findHint": "“Find duplicates” sends the question and the texts of the notes, without names, to Cloudflare’s AI service Workers AI, as “Group notes” does. Notes in groups created or renamed by hand do not go along.",
+    "findHintKey": "“Find duplicates” sends the question and the texts of the notes, without names, with your key straight from this browser to {{provider}}. Notes in groups created or renamed by hand do not go along.",
     "running": "Finding duplicates …",
     "runningState_one": "The AI is looking for duplicates among 1\u00a0note. It usually takes less than half a minute.",
     "runningState_other": "The AI is looking for duplicates among {{count}}\u00a0notes. It usually takes less than half a minute.",
@@ -1182,6 +1183,7 @@
     "applying": "Merging …",
     "applyHint": "“Merge” stores the notes on the server of {{app}} in the EU. Everyone on the wall sees them at once; “Undo” brings the deleted ones back.",
     "chosenNone": "No set chosen. Choose at least one, or discard the proposal.",
+    "chosenGone": "Too few notes that can be merged are left of the chosen sets: they were deleted meanwhile or are now part of something. Nothing was merged. Discard the proposal, or search again.",
     "textsWrong": "A text is empty or too long. It is marked red at its set.",
     "saidDiscarded": "Proposal discarded. The wall is as it was.",
     "saidCancelled": "Search cancelled.",

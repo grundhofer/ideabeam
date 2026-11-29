@@ -1426,13 +1426,8 @@ function OnWall({ wallId }: { wallId: string }) {
   };
   const dupPreview = finding.is === "preview" || finding.is === "applying" ? finding : null;
   const pressMerge = () => {
-    if (!duplicates.apply()) {
-      setSaid(
-        dupPreview !== null && dupPreview.choices.every((choice) => !choice.on)
-          ? t("duplicates.chosenNone")
-          : t("duplicates.textsWrong"),
-      );
-    }
+    const held = duplicates.apply();
+    if (held !== null) setSaid(t(`duplicates.${held}`));
   };
   // the provider a run that is out asks: the moderation's own, or none: the Worker asks
   const asked =

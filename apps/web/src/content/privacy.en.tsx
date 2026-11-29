@@ -417,21 +417,20 @@ export function PrivacyEn() {
       <p id="doppelte">
         <strong>Find duplicates.</strong> After revealing, while everybody sees every note, the facilitator can have the
         AI asked which notes say the same (“Find duplicates”). Then one request goes to the same service with the wall’s
-        question (as above) and the text of every note,{" "}
-        <strong>also those in groups a person created or renamed</strong>; notes that belong to a vote, carry an action,
-        a decision or a measurable result, or stand on a sheet of “Brainwriting 6-3-5” do not go along. As above the
-        same request may go out up to four times, and as above no names and no identifiers go along. The answer (which
-        notes say the same, and a proposed text for each set) goes only to the facilitator’s browser and is stored
-        nowhere. The search counts as one of the wall’s six runs in 24 hours and against the computing (below, “The
-        counter”). When the facilitator chooses “Merge”, the wall stores for each chosen set the new text with the
-        oldest note (it keeps who wrote it, its place, its group and its category) and deletes the other notes of the
-        set; everyone on the wall sees it at once. <strong>For “Undo”</strong> the wall keeps one row about the last
-        merge: the deleted notes in full (text, place, group, category, times and the identifier of the person who wrote
-        them, never their name) and the text the oldest note had before. This row goes when the merge is undone, the
-        next merge overwrites it, otherwise it goes with the wall (section 3.3, at most 30 days after the last join). No
-        browser gets it; “Undo” brings the notes back under their old identifiers, and every browser learns, as
-        otherwise, only whether a note is its own. With a key of the facilitator’s own the request goes to their
-        provider (section 3.5).
+        question (as above) and the text of the notes. As with grouping, notes in groups a person created or renamed do
+        not go along (below, “Without AI”); nor do notes that belong to a vote, carry an action, a decision or a
+        measurable result, or stand on a sheet of “Brainwriting 6-3-5”. As above the same request may go out up to four
+        times, and as above no names and no identifiers go along. The answer (which notes say the same, and a proposed
+        text for each set) goes only to the facilitator’s browser and is stored nowhere. The search counts as one of the
+        wall’s six runs in 24 hours and against the computing (below, “The counter”). When the facilitator chooses
+        “Merge”, the wall stores for each chosen set the new text with the oldest note (it keeps who wrote it, its
+        place, its group and its category) and deletes the other notes of the set; everyone on the wall sees it at once.{" "}
+        <strong>For “Undo”</strong> the wall keeps one row about the last merge: the deleted notes in full (text, place,
+        group, category, times and the identifier of the person who wrote them, never their name) and the text the
+        oldest note had before. This row goes when the merge is undone, the next merge overwrites it, otherwise it goes
+        with the wall (section 3.3, at most 30 days after the last join). No browser gets it; “Undo” brings the notes
+        back under their old identifiers, and every browser learns, as otherwise, only whether a note is its own. With a
+        key of the facilitator’s own the request goes to their provider (section 3.5).
       </p>
       <p>
         <strong>Without AI.</strong> Whoever does not want the notes to go to the AI service groups by hand: grouping
@@ -439,9 +438,9 @@ export function PrivacyEn() {
         does a group of the AI as soon as a person renames it: from then on its notes no longer go out in later runs; in
         the run that created the group, they went out. This holds for renaming from 23 November 2026; a group renamed
         earlier, only once it is renamed again. Not built yet and still only planned is grouping in the browser; when it
-        comes, this section is extended. This does not hold for “Find duplicates”: there the notes of such groups go out
-        too (above); whoever does not want that does not look for duplicates with AI. Legal basis as in section 3.7:
-        grouping and finding duplicates are functions of the wall that the facilitator starts.
+        comes, this section is extended. The same holds for “Find duplicates” (above): there too the notes of such
+        groups do not go out. Legal basis as in section 3.7: grouping and finding duplicates are functions of the wall
+        that the facilitator starts.
       </p>
 
       <h3 id="eigener-ki-schluessel">3.5 Grouping with your own AI key</h3>
@@ -479,13 +478,13 @@ export function PrivacyEn() {
         order they were written. The requests that assign the notes to the themes also carry the themes the provider
         named in its first answer; with “Sort into fields” (section 3.4) the first request is left out, and the requests
         carry the fields’ titles and the template’s hints instead of the themes; with “Find duplicates” the one request
-        carries the question and the texts of the notes that may be merged, also those in groups (section 3.4). In
-        addition the schema of the expected answer and technical details go along (such as how long the answer may be at
-        most). As with every request, the browser adds: the IP address of the device, <code>Origin</code> (the address
-        of the application, not that of the wall), the browser’s identification (User-Agent), the preferred languages
-        (Accept-Language) and, depending on the browser, further details about browser and device (client hints). No
-        referrer and no cookies go along. With Anthropic alone, headers of Anthropic’s program library are added, which
-        name, among other things, the browser’s name and version.
+        carries the question and the texts of the notes that may be merged, as above without those in groups a person
+        created or renamed (section 3.4). In addition the schema of the expected answer and technical details go along
+        (such as how long the answer may be at most). As with every request, the browser adds: the IP address of the
+        device, <code>Origin</code> (the address of the application, not that of the wall), the browser’s identification
+        (User-Agent), the preferred languages (Accept-Language) and, depending on the browser, further details about
+        browser and device (client hints). No referrer and no cookies go along. With Anthropic alone, headers of
+        Anthropic’s program library are added, which name, among other things, the browser’s name and version.
       </p>
       <p>
         <strong>What does not go along:</strong> who wrote a note, any name, any identifier of a note or a person, where

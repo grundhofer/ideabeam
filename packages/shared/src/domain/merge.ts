@@ -3,6 +3,8 @@
 
 import {
   DUPLICATES_MIN_NOTES,
+  MAX_NOTES,
+  type Group,
   type MergeCommand,
   type Note,
   type ParticipantRole,
@@ -10,6 +12,7 @@ import {
   type ServerEvent,
   type UnmergeCommand,
 } from "../protocol.js";
+import { knownCategory, type Category } from "./categories.js";
 import type { StepContext } from "./flow.js";
 import type { VoteRound } from "./vote.js";
 import { noteFor, type StoredNote } from "./visibility.js";
@@ -22,8 +25,10 @@ import { noteFor, type StoredNote } from "./visibility.js";
 //    And only from DUPLICATES_MIN_NOTES notes on that may be merged (`duplicatesRefusal`).
 //  - **Which notes.** Not a note that carries something beside its text that a merge would lose (`bound`): a vote's
 //    option (its ballots and its result name it), a record of the moderation (an action, a decision, a result:
-//    `Note.action`), an idea on a sheet of „Brainwriting 6-3-5“ (`Note.sheet`). Such notes never go to the AI, and a
-//    merge that names one is refused as a whole (`CONFLICT`).
+//    `Note.action`), an idea on a sheet of „Brainwriting 6-3-5“ (`Note.sheet`). Nor a note in a locked group (one a
+//    person made or renamed, or a field of a template): as with „Ordnen“, such a group and its notes are a person's,
+//    and their notes never go to the AI (privacy notice 3.4, „Ohne KI“). Such notes never go to the AI, and a merge
+//    that names one is refused as a whole (`CONFLICT`).
 //  - **What a merge does** (`decideMerge`). Per set the earliest note stays (by `createdAt`, then by id: the order of
 //    the wall), with its writer, its place, its group and its category; its text becomes the chosen one. The other
 //    notes of the set are deleted. All of it or nothing: a note that is gone (`NOT_FOUND`) or bound (`CONFLICT`)
@@ -37,7 +42,10 @@ import { noteFor, type StoredNote } from "./visibility.js";
 //    under their ids, at their places, into their groups (where a group is gone, without one), with their categories,
 //    and gives the notes that stayed their text again; but only for a set whose note that stayed nobody has changed or
 //    deleted since: such a set stays merged. Only the last merge: another one writes over the record, and an undo made
-//    for an older one is refused (`STALE`), as with „Ordnen“.
+//    for an older one is refused (`STALE`), as with „Ordnen“. A note that comes back has the category it had where the
+//    wall still offers it, and none where the moderation took it away since (`knownCategory`). An undo that would bring
+//    the wall over MAX_NOTES (others wrote notes since the merge) is refused (`LIMIT`): it keeps the record, and the
+//    moderation can take it back once there is room.
 
 /** What the wall remembers of its last merge, so that it can be taken back. Never leaves the wall's object: the notes
  *  that went carry their writer. */
@@ -54,13 +62,21 @@ export interface MergeRecord {
 }
 
 /** A note as the rules of merging ask about it. */
-export type MergeNote = Pick<Note, "id" | "createdAt"> & Partial<Pick<Note, "action" | "sheet">>;
+export type MergeNote = Pick<Note, "id" | "createdAt" | "groupId"> & Partial<Pick<Note, "action" | "sheet">>;
 
 /** The notes a merge must not touch: those that carry a record (an action, a decision, a result), an idea of a sheet,
- *  or that a vote of the wall has as an option. */
-export function boundNotes(notes: readonly MergeNote[], votes: readonly Pick<VoteRound, "options">[]): Set<string> {
+ *  that a vote of the wall has as an option, or that lie in a locked group. */
+export function boundNotes(
+  notes: readonly MergeNote[],
+  votes: readonly Pick<VoteRound, "options">[],
+  groups: readonly Pick<Group, "id" | "locked">[],
+): Set<string> {
+  const locked = new Set(groups.filter((group) => group.locked).map((group) => group.id));
   const bound = new Set<string>();
-  for (const note of notes) if (note.action !== undefined || note.sheet !== undefined) bound.add(note.id);
+  for (const note of notes) {
+    if (note.action !== undefined || note.sheet !== undefined) bound.add(note.id);
+    else if (note.groupId !== null && locked.has(note.groupId)) bound.add(note.id);
+  }
   for (const round of votes) {
     for (const option of round.options) if (option.kind === "note") bound.add(option.id);
   }
@@ -68,8 +84,12 @@ export function boundNotes(notes: readonly MergeNote[], votes: readonly Pick<Vot
 }
 
 /** The notes that may be merged, and go to the AI: every note that is not bound, in the wall's order. */
-export function mergeable<T extends MergeNote>(notes: readonly T[], votes: readonly Pick<VoteRound, "options">[]): T[] {
-  const bound = boundNotes(notes, votes);
+export function mergeable<T extends MergeNote>(
+  notes: readonly T[],
+  votes: readonly Pick<VoteRound, "options">[],
+  groups: readonly Pick<Group, "id" | "locked">[],
+): T[] {
+  const bound = boundNotes(notes, votes, groups);
   return notes.filter((note) => !bound.has(note.id)).sort(earlier);
 }
 
@@ -169,6 +189,10 @@ export interface UnmergeInput {
   note(id: string): Pick<Note, "text" | "updatedAt"> | null;
   /** Whether the wall holds a group. */
   group(id: string): boolean;
+  /** How many notes the wall holds now. */
+  count: number;
+  /** The categories the wall offers now. */
+  categories: readonly Category[];
 }
 
 /** What the moderation's `admin.merge.undo` makes of the wall: see the head of this file. Nothing to take back (the
@@ -190,9 +214,16 @@ export function decideUnmerge(input: UnmergeInput): UnmergeDecision {
     for (const note of set.gone) {
       // an id that is taken again (it never is: ids are 128 random bits) is not written over
       if (input.note(note.id) !== null) continue;
-      restored.push({ ...note, groupId: note.groupId !== null && input.group(note.groupId) ? note.groupId : null });
+      const { category, ...rest } = note;
+      const known = knownCategory(input.categories, category);
+      restored.push({
+        ...rest,
+        ...(known === undefined ? {} : { category: known }),
+        groupId: note.groupId !== null && input.group(note.groupId) ? note.groupId : null,
+      });
     }
   }
+  if (input.count + restored.length > MAX_NOTES) return { kind: "refused", code: "LIMIT" };
   return { kind: "changed", restored, kept };
 }
 

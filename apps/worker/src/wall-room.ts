@@ -391,7 +391,8 @@ export type FieldsNotes =
     };
 
 /** What the Worker gets when it asks for the notes that may be merged (`duplicatesInput`, „Doppelte Zettel erkennen“):
- *  as for „Ordnen“, but every note that may be merged, also one in a locked group (domain/merge.ts, `mergeable`). */
+ *  as for „Ordnen“, every note that lies in no locked group, and of them only those a merge may touch (domain/merge.ts,
+ *  `mergeable`). */
 export type DuplicatesNotes =
   | { kind: "missing" }
   | { kind: "refused"; code: "NOT_ADMIN" | "PHASE" }
@@ -546,7 +547,8 @@ export class WallRoom extends DurableObject<Env> {
 
   /** The notes the AI may look at for duplicates, for the Worker's route (src/duplicates.ts): only for the wall's
    *  admin token, only where every note is seen by everybody in a step that arranges, and only the notes a merge may
-   *  touch (none that a vote names, that carries a record or stands on a sheet: domain/merge.ts). What leaves is a
+   *  touch (none that a vote names, that carries a record, stands on a sheet or lies in a locked group: a locked group
+   *  is a person's, as with „Ordnen“, domain/merge.ts). What leaves is a
    *  note's id and its text: not who wrote it. Reads, and writes nothing. */
   async duplicatesInput(adminToken: string): Promise<DuplicatesNotes> {
     if (!this.exists()) return { kind: "missing" };
@@ -556,7 +558,8 @@ export class WallRoom extends DurableObject<Env> {
     const ctx = this.stepNow();
     if (!ctx.can.arrange || ctx.seen !== "all") return { kind: "refused", code: "PHASE" };
     const { flow, agenda } = this.readFlow();
-    const notes = mergeable(this.readContent().notes, flow.votes ?? []).map((note) => ({
+    const content = this.readContent();
+    const notes = mergeable(content.notes, flow.votes ?? [], content.groups).map((note) => ({
       id: note.id,
       text: note.text,
     }));
@@ -1654,7 +1657,7 @@ export class WallRoom extends DurableObject<Env> {
       role: participant.role,
       ctx: this.stepNow(),
       notes: content.notes,
-      bound: boundNotes(content.notes, this.readFlow().flow.votes ?? []),
+      bound: boundNotes(content.notes, this.readFlow().flow.votes ?? [], content.groups),
       last: this.readMerged().record,
       now,
     });
@@ -1721,6 +1724,8 @@ export class WallRoom extends DurableObject<Env> {
         return row === undefined ? null : { text: String(row.text), updatedAt: Number(row.updated_at) };
       },
       group: (id) => this.sql.exec("SELECT 1 FROM groups WHERE id = ?", id).toArray().length > 0,
+      count: Number(this.sql.exec("SELECT COUNT(*) AS n FROM notes").one().n),
+      categories: this.readCategories().categories,
     });
     if (decision.kind === "refused") {
       this.reject(ws, command.opId, decision.code);

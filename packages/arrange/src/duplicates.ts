@@ -71,9 +71,17 @@ export function duplicatesRequest(
       required: ["sets"],
       additionalProperties: false,
     },
-    // a set takes some twenty tokens for its numbers and up to a hundred for its sentence
-    maxTokens: Math.min(4000, 200 + notes.length * 30),
+    maxTokens: duplicatesTokens(notes.length),
   };
+}
+
+/** How long the answer may be, in tokens: room for every set it can hold. A set takes some twenty tokens for its
+ *  numbers and up to a hundred for its sentence (at most NOTE_TEXT_MAX characters), and there are at most half as many
+ *  sets as notes, and never more than MERGE_SETS_MAX; a hundred more for the frame of the JSON. Never less than that:
+ *  an answer cut off is no JSON, and the run would be spent for nothing. Whether a set stays under 120 tokens with a
+ *  real model is not measured yet (PLAN.md 6, „Doppelte Zettel erkennen“). */
+export function duplicatesTokens(count: number): number {
+  return 100 + Math.min(MERGE_SETS_MAX, Math.floor(count / 2)) * 120;
 }
 
 /** A set as the check reads it: the places of its notes in the list (from 0) and its text. */

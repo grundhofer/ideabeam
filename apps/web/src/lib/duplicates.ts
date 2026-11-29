@@ -43,9 +43,10 @@ export interface Choice {
 }
 
 /** The notes that may go to the AI, in the wall's order, as the Worker reads them: every note this browser shows
- *  that carries no record, no idea of a sheet and is no option of a vote. Id and text. */
+ *  that carries no record, no idea of a sheet, is no option of a vote and lies in no locked group. Id and text. */
 export function duplicateNotes(state: WallState): Array<{ id: string; text: string }> {
-  return mergeable(shown(state).notes, state.votes).map((note) => ({ id: note.id, text: note.text }));
+  const content = shown(state);
+  return mergeable(content.notes, state.votes, content.groups).map((note) => ({ id: note.id, text: note.text }));
 }
 
 /** Whether the moderation may ask now: where „Ordnen“ may run, every note seen by everybody, a few notes or more. */
@@ -62,7 +63,7 @@ export function standing<T extends { noteIds: string[] }>(
   votes: WallState["votes"],
 ): T[] {
   const there = new Set(content.notes.map((note) => note.id));
-  const bound = boundNotes(content.notes, votes);
+  const bound = boundNotes(content.notes, votes, content.groups);
   return sets
     .map((set) => ({ ...set, noteIds: set.noteIds.filter((noteId) => there.has(noteId) && !bound.has(noteId)) }))
     .filter((set) => set.noteIds.length >= 2);
@@ -74,21 +75,27 @@ export function noteText(text: string): string | null {
   return trimmed === "" || trimmed.length > NOTE_TEXT_MAX ? null : trimmed;
 }
 
-/** „Zusammenlegen“: the command for the chosen sets with their texts, laid against the wall as it stands; null:
- *  nothing chosen is left, or a chosen text is no note's text. */
+/** Why „Zusammenlegen“ sends nothing, as the key of its sentence (`duplicates.*`): no set is chosen, a chosen text
+ *  is no note's text, or of the chosen sets none has two notes left that a merge may touch (deleted meanwhile, or
+ *  bound by now). */
+export type MergeHold = "chosenNone" | "textsWrong" | "chosenGone";
+
+/** „Zusammenlegen“: the command for the chosen sets with their texts, laid against the wall as it stands, or why
+ *  nothing is sent (`MergeHold`). */
 export function mergeCommandOf(
   choices: readonly Choice[],
   state: WallState,
   opId: string,
   source: ArrangeSource,
-): MergeCommand | null {
+): MergeCommand | MergeHold {
   const chosen = choices.filter((choice) => choice.on);
+  if (chosen.length === 0) return "chosenNone";
   const texts = chosen.map((choice) => noteText(choice.text));
-  if (texts.some((text) => text === null)) return null;
+  if (texts.some((text) => text === null)) return "textsWrong";
   const sets = standing(
     chosen.map((choice, at) => ({ noteIds: choice.noteIds, text: texts[at] ?? "" })),
     shown(state),
     state.votes,
   );
-  return sets.length === 0 ? null : { type: "admin.notes.merge", opId, source, sets };
+  return sets.length === 0 ? "chosenGone" : { type: "admin.notes.merge", opId, source, sets };
 }

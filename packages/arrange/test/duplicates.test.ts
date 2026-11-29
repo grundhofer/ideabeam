@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { duplicatesResponseSchema, MERGE_SET_MAX, MERGE_SETS_MAX, NOTE_TEXT_MAX } from "@ideabeam/shared";
 import {
   duplicatesRequest,
+  duplicatesTokens,
   fakeAsk,
   findDuplicates,
   readDuplicates,
@@ -58,6 +59,17 @@ describe("the request", () => {
       additionalProperties: false,
     });
     expect(schema.additionalProperties).toBe(false);
+  });
+
+  it("leaves the answer room for every set it can hold, a full sentence each", () => {
+    // a set: some twenty tokens for its numbers, up to a hundred for its sentence of NOTE_TEXT_MAX characters
+    const perSet = 120;
+    expect(duplicatesRequest("Q", NOTES, "de").maxTokens).toBe(duplicatesTokens(NOTES.length));
+    expect(duplicatesTokens(5)).toBeGreaterThanOrEqual(2 * perSet);
+    // sixty notes hold thirty sets; a hundred and more hold MERGE_SETS_MAX, never more
+    expect(duplicatesTokens(60)).toBeGreaterThanOrEqual(30 * perSet);
+    expect(duplicatesTokens(100)).toBeGreaterThanOrEqual(MERGE_SETS_MAX * perSet);
+    expect(duplicatesTokens(500)).toBe(duplicatesTokens(100));
   });
 });
 

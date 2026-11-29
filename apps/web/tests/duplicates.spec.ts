@@ -27,7 +27,7 @@ async function find(page: Page) {
   return row("Doppelte suchen");
 }
 const panel = (page: Page) => page.locator(".app-duplicates");
-const set = (page: Page, n: number) => panel(page).getByRole("group", { name: `Gruppe ${n}`, exact: true });
+const set = (page: Page, n: number) => panel(page).getByRole("group", { name: `Doppel ${n}`, exact: true });
 
 /** An open wall whose notes Ben wrote and Anna moderates, Anna's browser on it. */
 async function wallWithNotes(page: Page) {
@@ -67,7 +67,7 @@ test("ACCEPTANCE: „Doppelte suchen“, the preview for the moderation alone, a
   await other.keyboard.press("Escape");
   await (await find(page)).click();
   await expect(sentence(page)).toHaveText(
-    "Vorschlag der KI: 2 Gruppen von Zetteln, die dasselbe sagen. Nur du siehst ihn.",
+    "Vorschlag der KI: 2 Doppel aus Zetteln, die dasselbe sagen. Nur du siehst ihn.",
   );
   await expect(panel(page)).toBeVisible();
   await expect(panel(other)).toHaveCount(0);
@@ -172,7 +172,7 @@ test("with the moderation's own key: the provider is asked once with the notes' 
   await takeOwnKey(page, "Mistral", "ideabeam-test-key-7f3a9c1e5b2d8a4f6c0e");
   await (await find(page)).click();
   await expect(sentence(page)).toHaveText(
-    "Vorschlag der KI: 2 Gruppen von Zetteln, die dasselbe sagen. Nur du siehst ihn.",
+    "Vorschlag der KI: 2 Doppel aus Zetteln, die dasselbe sagen. Nur du siehst ihn.",
   );
   expect(asked).toHaveLength(1);
   expect(asked[0]).toContain("1. Pausen fehlen\n2. Meetings sind zu lang\n3. Pausen bitte länger");

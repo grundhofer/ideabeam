@@ -142,9 +142,25 @@ test("which notes may go to the AI, and when the moderation may ask", () => {
     ...NOTES,
     note(6, "Aktion", { action: { who: "", due: "" } }),
     note(7, "Idee", { sheet: { n: 1, row: 1 } }),
+    // a group a person made or renamed: its notes never go to the AI, as with „Ordnen“
+    note(8, "Von Hand", { groupId: id(90) }),
+    // a group of the AI's that nobody renamed: its notes go
+    note(9, "Pausen geordnet", { groupId: id(91) }),
   ];
+  const group = (n: number, locked: boolean) => ({
+    id: id(n),
+    title: "G",
+    titleSource: locked ? ("person" as const) : ("ki" as const),
+    locked,
+    x: 0,
+    y: 0,
+    w: 300,
+    h: 300,
+    ord: n,
+  });
   const open = stateOf(
     sync(withBound, {
+      groups: [group(90, true), group(91, false)],
       votes: [{ step: 0, options: [{ id: id(4), kind: "note" }], omitted: 0, limit: 3, counted: false }],
     }),
   );
@@ -153,6 +169,7 @@ test("which notes may go to the AI, and when the moderation may ask", () => {
     "Meetings zu lang",
     "Pausen bitte",
     "Meetings kürzen",
+    "Pausen geordnet",
   ]);
   expect(mayFindDuplicates(open, "admin")).toBe(true);
   expect(mayFindDuplicates(open, "member")).toBe(false);
@@ -173,9 +190,10 @@ test("the command takes the chosen sets with their texts, and leaves out notes t
     source: "service",
     sets: [{ noteIds: [id(1), id(3)], text: "Mehr Pausen" }],
   });
-  // a chosen text that is empty: nothing is sent
-  expect(mergeCommandOf([{ ...choices[0]!, text: " " }], state, id(99), "service")).toBeNull();
-  expect(mergeCommandOf([{ ...choices[0]!, on: false }], state, id(99), "service")).toBeNull();
+  // a chosen text that is empty, nothing chosen, or no chosen set with two notes left: nothing is sent, and why
+  expect(mergeCommandOf([{ ...choices[0]!, text: " " }], state, id(99), "service")).toBe("textsWrong");
+  expect(mergeCommandOf([{ ...choices[0]!, on: false }], state, id(99), "service")).toBe("chosenNone");
+  expect(mergeCommandOf([choices[1]!], state, id(99), "service")).toBe("chosenGone");
   expect(standing([{ noteIds: [id(2), id(5)] }], { notes: state.notes, groups: [] }, [])).toEqual([]);
 });
 
@@ -199,7 +217,7 @@ test("„Doppelte suchen“ asks the Worker; the sets stand, all chosen, with th
   useDuplicates.getState().setText(0, "Pausen fehlen");
   useDuplicates.getState().toggle(1, false);
   expect(sent(socket)).toEqual([]);
-  expect(useDuplicates.getState().apply()).toBe(true);
+  expect(useDuplicates.getState().apply()).toBeNull();
   const [command] = sent(socket) as Merge[];
   expect(command).toMatchObject({
     type: "admin.notes.merge",
