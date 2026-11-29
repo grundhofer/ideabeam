@@ -3,7 +3,8 @@
 
 import type { ArrangeLanguage } from "../protocol.js";
 import { templateTexts } from "../templates/texts.js";
-import { fieldPrompt } from "./fields.js";
+import { CUSTOM_TEMPLATE } from "./custom-template.js";
+import { fieldPrompt, inLanguage } from "./fields.js";
 import { fieldGaps, THIN_BELOW, type WallTemplate } from "./template.js";
 
 // The template in the export (domain/export.ts, PLAN.md 7.2, no. 36): the notes stand under their field like under
@@ -11,11 +12,13 @@ import { fieldGaps, THIN_BELOW, type WallTemplate } from "./template.js";
 // fields, a line that names the fields still empty and thin, and, in an empty field, the line that it is empty and
 // what belongs there. While notes are hidden a person's file holds their own notes, and a field that looks empty
 // to them may not be: then no line about the gaps. The template's name, description and prompts are the catalogue's
-// words and stand in the export's language; the fields' titles are the groups' and stand as the wall has them.
+// words and stand in the export's language; the fields' titles are the groups' and stand as the wall has them. A
+// custom template („Eigene Felder“) has no description, and its prompts are the wall's own text, as they were typed.
 
 const WORDS = {
   de: {
     template: "Vorlage",
+    custom: "Eigene Felder",
     empty: (prompt: string) => (prompt === "" ? "Leeres Feld." : `Leeres Feld. Hierher gehört: ${prompt}`),
     gaps: (empty: string[], all: number) =>
       `${empty.length} von ${all} ${all === 1 ? "Feld" : "Feldern"} leer: ${empty.join(", ")}.`,
@@ -24,6 +27,7 @@ const WORDS = {
   },
   en: {
     template: "Template",
+    custom: "Own fields",
     empty: (prompt: string) => (prompt === "" ? "Empty field." : `Empty field. What belongs here: ${prompt}`),
     gaps: (empty: string[], all: number) =>
       `${empty.length} of ${all} ${all === 1 ? "field" : "fields"} empty: ${empty.join(", ")}.`,
@@ -45,8 +49,11 @@ export function templateLines(
 ): string[] {
   const words = WORDS[language];
   // the template's name and description are the catalogue's words, not the wall's: in the export's language
-  const texts = templateTexts(language, template.id);
-  const lines = [`**${words.template}: ${escape(texts.name)}** ${escape(texts.short)}`, ""];
+  const head =
+    template.id === CUSTOM_TEMPLATE
+      ? `**${words.template}: ${words.custom}**`
+      : `**${words.template}: ${escape(templateTexts(language, template.id).name)}** ${escape(templateTexts(language, template.id).short)}`;
+  const lines = [head, ""];
   if (writing) return lines;
   const titles = new Map(groups.map((group) => [group.id, group.title]));
   const gaps = fieldGaps(template, groups, notes);
@@ -70,5 +77,5 @@ export function emptyFieldLine(
 ): string | null {
   const field = template?.fields.find((one) => one.groupId === groupId);
   if (template === null || template === undefined || field === undefined) return null;
-  return WORDS[language].empty(escape(fieldPrompt({ id: template.id, language }, field.key)));
+  return WORDS[language].empty(escape(fieldPrompt(inLanguage(template, language), field.key)));
 }

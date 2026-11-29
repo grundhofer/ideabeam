@@ -78,6 +78,43 @@ describe("a run into fields", () => {
   });
 });
 
+describe("a run into the fields of a custom template", () => {
+  // „Eigene Felder“ (PLAN.md 7.2, no. 40): eight fields at most, titled by the moderation, a prompt optional
+  const OWN = [
+    { title: "Kosten", description: "" },
+    { title: "Kanäle", description: "Wo hören Leute davon?" },
+    { title: "Risiken", description: "" },
+    { title: "Partner", description: "" },
+    { title: "Zeit", description: "" },
+    { title: "Geld", description: "" },
+    { title: "Team", description: "" },
+    { title: "Rest", description: "" },
+  ];
+
+  it("lists a field without a prompt by its title alone, the eighth field as H and none of these as I", async () => {
+    const requests: ModelRequest[] = [];
+    const ask: Ask = async (request, step) => {
+      requests.push(request);
+      return fakeAsk(request, step);
+    };
+    const run = await arrange({ question: "Unsere Idee", notes: NOTES, language: "de", fields: OWN }, ask);
+    const user = requests[0]?.user ?? "";
+    expect(user).toContain("A. Kosten\nB. Kanäle: Wo hören Leute davon?\nC. Risiken\n");
+    expect(user).toContain("H. Rest\nI. None of these: ");
+    expect(user).not.toMatch(/^[A-Z]\. [^\n]*: $/mu);
+    expect(Object.values(requests[0]?.schema.properties as Record<string, { enum: string[] }>)[0]?.enum).toHaveLength(
+      9,
+    );
+    if (!run.ok) throw new Error(run.step);
+    // the stand-in reads a field by its title also without a prompt
+    expect(run.proposal.groups).toEqual([
+      { title: "Kosten", noteIds: [id(1), id(4)] },
+      { title: "Kanäle", noteIds: [id(2)] },
+    ]);
+    expect(run.proposal.loose).toEqual([id(3)]);
+  });
+});
+
 describe("the parts", () => {
   it("adds none of these after the fields", () => {
     expect(fieldThemes(FIELDS).map((theme) => theme.title)).toEqual(["Kosten", "Kanäle", "Einnahmen", NO_FIELD.title]);

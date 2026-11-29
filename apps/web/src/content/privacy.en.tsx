@@ -178,7 +178,9 @@ export function PrivacyEn() {
           Empty fields of the old template that still carry its titles are deleted then only while every note is visible
           to everybody. Renamed fields, fields with notes and, while notes are hidden, all fields stay stored as groups.
           The same template again only creates the deleted fields anew. Every browser works out from what it has anyway
-          which fields are empty; it is not stored.
+          which fields are empty; it is not stored. With <strong>own fields</strong> (instead of one of the six
+          templates the facilitator names two to eight fields itself) the same row also stores these fields’ titles and
+          hints as the facilitator typed them; they are not translated, and everybody on the wall sees them.
         </li>
         <li>
           <strong>Votes:</strong> in a step in which people vote, one ballot per person: which options (groups or notes)
@@ -406,9 +408,10 @@ export function PrivacyEn() {
         <strong>Sort into fields.</strong> On a wall with a template the facilitator can choose “Sort into fields”. Then
         the first request with all notes is left out: to the same service go, in batches of 50, the notes that lie in no
         field and in no group a person created or renamed, and with them <strong>the fields’ titles</strong> (as the
-        groups are named now) and <strong>the template’s hint</strong> of what belongs in a field. Otherwise the same
-        holds as for grouping: the proposal only in the facilitator’s browser, the row for “Undo” (with which fields
-        were filled and how large their frames were before), the limits and the counter.
+        groups are named now) and <strong>the template’s hint</strong> of what belongs in a field (with own fields the
+        hint the facilitator typed, if it typed one). Otherwise the same holds as for grouping: the proposal only in the
+        facilitator’s browser, the row for “Undo” (with which fields were filled and how large their frames were
+        before), the limits and the counter.
       </p>
       <p>
         <strong>Without AI.</strong> Whoever does not want the notes to go to the AI service groups by hand: grouping
@@ -453,13 +456,13 @@ export function PrivacyEn() {
         that lie in no group a person created or renamed (section 3.4, “Without AI”): one numbered line per note, in the
         order they were written. The requests that assign the notes to the themes also carry the themes the provider
         named in its first answer; with “Sort into fields” (section 3.4) the first request is left out, and the requests
-        carry the fields’ titles and the template’s hints instead of the themes. In addition the schema of the expected
-        answer and technical details go along (such as how long the answer may be at most). As with every request, the
-        browser adds: the IP address of the device, <code>Origin</code> (the address of the application, not that of the
-        wall), the browser’s identification (User-Agent), the preferred languages (Accept-Language) and, depending on
-        the browser, further details about browser and device (client hints). No referrer and no cookies go along. With
-        Anthropic alone, headers of Anthropic’s program library are added, which name, among other things, the browser’s
-        name and version.
+        carry the fields’ titles and the template’s hints (with own fields the facilitator’s) instead of the themes. In
+        addition the schema of the expected answer and technical details go along (such as how long the answer may be at
+        most). As with every request, the browser adds: the IP address of the device, <code>Origin</code> (the address
+        of the application, not that of the wall), the browser’s identification (User-Agent), the preferred languages
+        (Accept-Language) and, depending on the browser, further details about browser and device (client hints). No
+        referrer and no cookies go along. With Anthropic alone, headers of Anthropic’s program library are added, which
+        name, among other things, the browser’s name and version.
       </p>
       <p>
         <strong>What does not go along:</strong> who wrote a note, any name, any identifier of a note or a person, where

@@ -59,10 +59,10 @@ function themesOf(request: ModelRequest): unknown {
 }
 
 function assignedOf(request: ModelRequest): unknown {
-  // the themes as the prompt lists them: a letter, the title, the description
+  // the themes as the prompt lists them: a letter, the title, the description (none for a field without a prompt)
   const themes = request.user
     .split("\n")
-    .map((line) => /^([A-Z])\. (.*?): /u.exec(line))
+    .map((line) => /^([A-Z])\. (.*?)(?:: |$)/u.exec(line))
     .filter((found) => found !== null);
   const byWord = new Map(themes.map((found) => [(found[2] ?? "").toLowerCase(), found[1] ?? ""]));
   const last = themes[themes.length - 1]?.[1] ?? "";

@@ -355,8 +355,8 @@ describe("„In Felder ordnen“ as the wall decides it", () => {
 });
 
 describe("the protocol of templates", () => {
-  it("is version 13", () => {
-    expect(PROTOCOL_VERSION).toBe(13);
+  it("is version 14", () => {
+    expect(PROTOCOL_VERSION).toBe(14);
   });
 
   it("takes a template on a new wall, and refuses an unknown one or another language", () => {

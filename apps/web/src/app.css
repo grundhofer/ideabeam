@@ -1702,3 +1702,78 @@
     grid-column: 4;
   }
 }
+/* „Eigene Felder“ as a form (CustomFieldsEditor.tsx, PLAN.md 7.2, no. 40; C42): under the choice of the template, the
+   choice of a template to start from with its text action, then a flat row per field with a hairline under it, its
+   number, its title and its prompt one under the other, and its keys („Nach oben“, „Nach unten“, „Entfernen“) at the
+   end; on a phone the keys take their own line under the fields. „Feld hinzufügen“ at the start under the rows */
+.app-custom-fields {
+  display: grid;
+  gap: var(--sb-space-3);
+  min-inline-size: 0;
+  margin: var(--sb-space-4) var(--sb-space-0) var(--sb-space-0);
+  padding: var(--sb-space-0);
+  border: 0;
+  max-inline-size: var(--sb-size-measure-prose);
+}
+.app-custom-fields > legend {
+  padding: var(--sb-space-0);
+}
+.app-custom-fields__help {
+  margin: var(--sb-space-0);
+}
+.app-custom-fields__from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--sb-space-2) var(--sb-space-4);
+}
+.app-custom-fields__from > .sb-field {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+.app-custom-fields__from > .sb-text-action {
+  min-block-size: var(--sb-size-target-touch);
+}
+.app-custom-fields__rows {
+  display: grid;
+  margin: var(--sb-space-0);
+  padding: var(--sb-space-0);
+  list-style: none;
+}
+.app-custom-fields__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sb-space-2) var(--sb-space-3);
+  padding-block: var(--sb-space-3);
+  border-block-end: var(--sb-border-width-hairline) solid var(--sb-color-border);
+}
+.app-custom-fields__number {
+  margin: var(--sb-space-0);
+  padding-block-start: var(--sb-space-1);
+  font-weight: var(--sb-type-body-strong-weight);
+}
+.app-custom-fields__inputs {
+  display: grid;
+  gap: var(--sb-space-2);
+  min-inline-size: 0;
+}
+.app-custom-fields__keys {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sb-space-1);
+}
+.app-custom-fields__add {
+  justify-self: start;
+}
+@media (min-width: 40rem) {
+  .app-custom-fields__row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .app-custom-fields__keys {
+    grid-column: 3;
+    align-self: start;
+    padding-block-start: var(--sb-space-6);
+  }
+}

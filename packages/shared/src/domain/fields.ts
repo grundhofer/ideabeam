@@ -8,7 +8,17 @@ import type { ArrangeRecord } from "./arrange.js";
 import type { StepContext } from "./flow.js";
 import type { MethodId } from "./method.js";
 import type { Actor, Decision, WallReader } from "./rules.js";
-import { TEMPLATES, templateBoxes, type TemplateRequest, type WallTemplate } from "./template.js";
+import { CUSTOM_TEMPLATE, customKey, sameCustomFields } from "./custom-template.js";
+import {
+  TEMPLATES,
+  requestFieldCount,
+  templateBoxes,
+  templateLayout,
+  type TemplateId,
+  type TemplateLanguage,
+  type TemplateRequest,
+  type WallTemplate,
+} from "./template.js";
 
 // What the moderation's two commands of templates do to a wall (PLAN.md 7.2, no. 36; domain/template.ts):
 //
@@ -18,7 +28,9 @@ import { TEMPLATES, templateBoxes, type TemplateRequest, type WallTemplate } fro
 //    but only where every note of the wall is seen by everybody: while notes are hidden, an empty field that stays
 //    and a field that goes would tell who wrote into which. A field that holds notes, or was renamed, stays as a
 //    group like any other. The same template again keeps its fields as they stand, in the language they were made
-//    in, and makes only those whose group was deleted: a field that holds notes or was renamed stays a field.
+//    in, and makes only those whose group was deleted: a field that holds notes or was renamed stays a field. A custom
+//    template („Eigene Felder“, domain/custom-template.ts) is the same again with the same list of fields; any other
+//    list is another template.
 //  - **`admin.fields.apply`** („In Felder ordnen“): notes that lie in no locked group go into the template's fields.
 //    To the wall it is an arrangement without new groups (`arrange.applied`): one layout row however many notes, a
 //    row for each field whose frame grew, and the row of what the wall remembers of the run, so that
@@ -56,14 +68,46 @@ export interface TemplateSetInput {
   ownFields: boolean;
 }
 
-/** The title of a template's field in a language, or its key where the template knows it no more. */
-export function fieldTitle(template: Pick<WallTemplate, "id" | "language">, key: string): string {
-  return templateField(template.language, template.id, key)?.title ?? key;
+/** What names a template's fields: a template of the catalogue in a language, or a custom template with its own
+ *  words (domain/custom-template.ts), which stand in no language but the one they were typed in. */
+export type TemplateWords =
+  | { id: TemplateId; language: TemplateLanguage }
+  | { id: typeof CUSTOM_TEMPLATE; fields: ReadonlyArray<{ key: string; title: string; prompt: string }> };
+
+/** The words of a field: the catalogue's in the template's language, or a custom template's own. */
+function wordsOf(template: TemplateWords, key: string): { title: string; prompt: string } | null {
+  if (template.id === CUSTOM_TEMPLATE) return template.fields.find((field) => field.key === key) ?? null;
+  return templateField(template.language, template.id, key);
 }
 
-/** The prompt of a template's field, or "" where the template knows it no more. */
-export function fieldPrompt(template: Pick<WallTemplate, "id" | "language">, key: string): string {
-  return templateField(template.language, template.id, key)?.prompt ?? "";
+/** The title of a template's field in a language (a custom template's in its own), or its key where the template
+ *  knows it no more. */
+export function fieldTitle(template: TemplateWords, key: string): string {
+  return wordsOf(template, key)?.title ?? key;
+}
+
+/** The prompt of a template's field, or "" where the template knows it no more or a custom field has none. */
+export function fieldPrompt(template: TemplateWords, key: string): string {
+  return wordsOf(template, key)?.prompt ?? "";
+}
+
+/** A wall's template with its words in `language`: the catalogue's in the language asked for, a custom template's as
+ *  they were typed (they are the wall's own text and never translated). */
+export function inLanguage(template: WallTemplate, language: TemplateLanguage): TemplateWords {
+  return template.id === CUSTOM_TEMPLATE ? template : { id: template.id, language };
+}
+
+/** Whether a template asked for is the wall's own again: the same template of the catalogue, or a custom template
+ *  with the same fields, titles and prompts in the same order (domain/custom-template.ts). */
+export function sameTemplate(request: TemplateRequest, current: WallTemplate): boolean {
+  if (request.id === CUSTOM_TEMPLATE || current.id === CUSTOM_TEMPLATE) {
+    return (
+      request.id === CUSTOM_TEMPLATE &&
+      current.id === CUSTOM_TEMPLATE &&
+      sameCustomFields(request.fields, current.fields)
+    );
+  }
+  return request.id === current.id;
 }
 
 /** The groups a template's fields begin as, and the template that names them: one group per field, in the
@@ -74,24 +118,34 @@ export function templateFields(
   top: number,
   firstOrd: number,
 ): { template: WallTemplate; groups: Group[] } {
-  const keys = TEMPLATES[request.id].fields;
-  const boxes = templateBoxes(request.id, top);
-  const groups = keys.map((key, at): Group => ({
-    id: ids[at] ?? "",
-    title: fieldTitle(request, key),
+  const boxes = templateBoxes(templateLayout(request), top);
+  const template: WallTemplate =
+    request.id === CUSTOM_TEMPLATE
+      ? {
+          id: CUSTOM_TEMPLATE,
+          language: request.language,
+          fields: request.fields.map((field, at) => ({
+            key: customKey(at),
+            groupId: ids[at] ?? "",
+            title: field.title.trim(),
+            prompt: field.prompt.trim(),
+          })),
+        }
+      : {
+          id: request.id,
+          language: request.language,
+          fields: TEMPLATES[request.id].fields.map((key, at) => ({ key, groupId: ids[at] ?? "" })),
+        };
+  const words = inLanguage(template, request.language);
+  const groups = template.fields.map((field, at): Group => ({
+    id: field.groupId,
+    title: fieldTitle(words, field.key),
     titleSource: "person",
     locked: true,
     ...(boxes[at] ?? { x: 0, y: top, w: 832, h: 720 }),
     ord: firstOrd + at,
   }));
-  return {
-    template: {
-      id: request.id,
-      language: request.language,
-      fields: keys.map((key, at) => ({ key, groupId: ids[at] ?? "" })),
-    },
-    groups,
-  };
+  return { template, groups };
 }
 
 /** What `admin.template.set` makes of the wall: see the head of this file. */
@@ -103,11 +157,11 @@ export function decideTemplateSet(input: TemplateSetInput): TemplateDecision {
   const standing = current?.fields.filter((field) => byId.has(field.groupId)) ?? [];
   // none, and none there
   if (request === null && current === null) return { kind: "unchanged" };
-  if (request !== null && input.ids.length < TEMPLATES[request.id].fields.length)
-    return { kind: "refused", code: "INVALID" };
+  if (request !== null && input.ids.length < requestFieldCount(request)) return { kind: "refused", code: "INVALID" };
   // the same template again: its fields stay as they stand, in the language they were made in (whatever language
-  // the moderation's browser speaks now); only the fields whose group is gone are made anew, below the wall
-  if (request !== null && current !== null && request.id === current.id) return sameTemplateAgain(input, current);
+  // the moderation's browser speaks now); only the fields whose group is gone are made anew, below the wall. A
+  // custom template is the same again with the same list of fields (`sameTemplate`)
+  if (request !== null && current !== null && sameTemplate(request, current)) return sameTemplateAgain(input, current);
   // the old fields that go: empty, still titled as the template titled them, and only where nothing is hidden
   const removed =
     current === null || !input.seenByAll
@@ -136,14 +190,14 @@ export function decideTemplateSet(input: TemplateSetInput): TemplateDecision {
 function sameTemplateAgain(input: TemplateSetInput, current: WallTemplate): TemplateDecision {
   const { groups } = input;
   const present = new Set(groups.map((group) => group.id));
-  const keys = TEMPLATES[current.id].fields;
+  const keys = current.id === CUSTOM_TEMPLATE ? current.fields.map((field) => field.key) : TEMPLATES[current.id].fields;
   const kept = new Map(
     current.fields.filter((field) => present.has(field.groupId)).map((field) => [field.key, field.groupId]),
   );
   const missing = keys.filter((key) => !kept.has(key));
   if (missing.length === 0) return { kind: "unchanged" };
   if (groups.length + missing.length > MAX_GROUPS) return { kind: "refused", code: "LIMIT" };
-  const boxes = templateBoxes(current.id, input.top(groups));
+  const boxes = templateBoxes(templateLayout(current), input.top(groups));
   const firstOrd = Math.max(0, ...groups.map((group) => group.ord)) + 1;
   const made = missing.map((key, at): Group => ({
     id: input.ids[keys.indexOf(key)] ?? "",
@@ -155,13 +209,13 @@ function sameTemplateAgain(input: TemplateSetInput, current: WallTemplate): Temp
     ord: firstOrd + at,
   }));
   const madeIds = new Map(missing.map((key, at) => [key, made[at]?.id ?? ""]));
+  const groupOf = (key: string) => kept.get(key) ?? madeIds.get(key) ?? "";
   return {
     kind: "changed",
-    template: {
-      id: current.id,
-      language: current.language,
-      fields: keys.map((key) => ({ key, groupId: kept.get(key) ?? madeIds.get(key) ?? "" })),
-    },
+    template:
+      current.id === CUSTOM_TEMPLATE
+        ? { ...current, fields: current.fields.map((field) => ({ ...field, groupId: groupOf(field.key) })) }
+        : { id: current.id, language: current.language, fields: keys.map((key) => ({ key, groupId: groupOf(key) })) },
     made,
     removed: [],
   };

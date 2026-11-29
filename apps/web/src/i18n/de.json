@@ -1142,5 +1142,28 @@
       "quote": "Anführungszeichen",
       "pin": "Stecknadel"
     }
+  },
+  "customTemplate": {
+    "name": "Eigene Felder",
+    "short": "2 bis 8 Felder, die du selbst benennst, jedes mit einem Hinweis, was hineingehört, wenn du magst.",
+    "legend": "Deine Felder",
+    "help": "{{min}} bis {{max}} Felder. Jedes braucht einen Titel; der Hinweis ist freiwillig und steht in einem leeren Feld. Titel und Hinweise speichert die Wand, und mit „In Felder ordnen“ gehen sie an die KI.",
+    "fromLabel": "Aus Vorlage übernehmen",
+    "fromNone": "Vorlage wählen",
+    "fromApply": "Felder übernehmen",
+    "title": "Titel von Feld {{n}}",
+    "prompt": "Hinweis zu Feld {{n}}",
+    "twice": "„{{title}}“ gibt es schon. Gib jedem Feld einen eigenen Titel.",
+    "keys": "Feld {{n}}",
+    "up": "Nach oben: Feld {{n}}",
+    "down": "Nach unten: Feld {{n}}",
+    "remove": "Entfernen: Feld {{n}}",
+    "add": "Feld hinzufügen",
+    "full": "Höchstens {{max}} Felder: Entferne eines, um ein anderes hinzuzufügen.",
+    "emptyState": "Leer.",
+    "untitled": "Feld {{n}}",
+    "saidMoved": "Das Feld ist jetzt Feld {{n}} von {{of}}.",
+    "saidRemoved": "Feld {{n}} ist entfernt.",
+    "saidFrom": "Die Felder von „{{name}}“ sind übernommen. Du kannst sie ändern."
   }
 }

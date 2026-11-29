@@ -10,6 +10,7 @@ import {
   decideFieldsApply,
   fieldGaps,
   fieldPrompt,
+  inLanguage,
   readerOf,
   stepContext,
   agendaOf,
@@ -45,7 +46,9 @@ export function fillWord(t: TFunction, field: FieldMark): string | undefined {
 
 /** What a screen reader hears of how full a field is: empty with its prompt, thin, or nothing. */
 export function fieldState(t: TFunction, field: FieldMark): string {
-  if (field.fill === "empty") return t("field.emptyState", { prompt: field.prompt });
+  // a field of a custom template may have no prompt (PLAN.md 7.2, no. 40): then only that it is empty
+  if (field.fill === "empty")
+    return field.prompt === "" ? t("customTemplate.emptyState") : t("field.emptyState", { prompt: field.prompt });
   return field.fill === "thin" ? t("field.thinState", { min: THIN_BELOW }) : "";
 }
 
@@ -60,7 +63,8 @@ export type FieldView = {
 
 /** The fields of the wall as this browser shows them, in the template's order; a field whose group is gone is none.
  *  `untitled`: the word for a group without a title. The prompt is the catalogue's and stands in `lang`, the
- *  language of this browser's words around it; the title is the group's, as the wall has it. */
+ *  language of this browser's words around it (a custom template's is the wall's own text, as it was typed); the
+ *  title is the group's, as the wall has it. */
 export function fieldsOf(
   template: WallTemplate | null,
   content: WallContent,
@@ -74,7 +78,7 @@ export function fieldsOf(
     return {
       groupId: gap.groupId,
       title: title.trim() === "" ? untitled : title,
-      prompt: fieldPrompt({ id: template.id, language: lang }, gap.key),
+      prompt: fieldPrompt(inLanguage(template, lang), gap.key),
       notes: gap.notes,
       fill: gap.fill,
     };

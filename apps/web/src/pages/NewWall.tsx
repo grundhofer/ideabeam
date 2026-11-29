@@ -10,7 +10,8 @@
 // stage M3) asks for the unit of its number under the choice, as an optional field: „Tage“, „€“, „%“. Under the
 // methods stands „Vorlage“ (PLAN.md 7.2, no. 36, components/TemplateChoice.tsx): „Ohne Vorlage“ unless a template is
 // chosen, each with its short description and a small drawing of its fields; for a first method that brings fields of
-// its own („Annahmen prüfen“) a line says why there is none.
+// its own („Annahmen prüfen“) a line says why there is none. Last among the templates stands „Eigene Felder“ (PLAN.md
+// 7.2, no. 40): two to eight fields the moderation titles itself, a fault stands at its field when the wall is made.
 // Last, and optional, the wall's note categories (components/CategoryEditor.tsx, PLAN.md 7.2, no. 38): none unless
 // the moderation adds some or takes a suggestion.
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -22,7 +23,7 @@ import {
   takesTemplate,
   UNIT_MAX,
   type AgendaItemRequest,
-  type TemplateId,
+  type CustomFieldFault,
 } from "@ideabeam/shared";
 import {
   AgendaBuilder,
@@ -39,6 +40,7 @@ import { View } from "../components/View";
 import { useLang } from "../i18n";
 import { createWall, type Made } from "../lib/api";
 import { categoryFaults, tidyCategories, type CategoryDraft, type CategoryFault } from "../lib/categories";
+import { draftFaults, requestOf, type CustomFieldDraft, type TemplatePick } from "../lib/custom-fields";
 import { clock } from "../lib/format";
 import { checkText, QUESTION_MAX, tidy, type TextFault } from "../lib/input";
 import { Dialog } from "../sebaro/react/Dialog";
@@ -69,7 +71,10 @@ export default function NewWall() {
   const [fault, setFault] = useState<TextFault>();
   const [unitFault, setUnitFault] = useState<TextFault>();
   // the template whose fields the wall begins with; null: „Ohne Vorlage“
-  const [template, setTemplate] = useState<TemplateId | null>(null);
+  const [template, setTemplate] = useState<TemplatePick>(null);
+  // the fields of „Eigene Felder“ as typed, and what is wrong with them
+  const [custom, setCustom] = useState<CustomFieldDraft[]>([]);
+  const [customFault, setCustomFault] = useState<Record<string, CustomFieldFault>>({});
   const templated = takesTemplate(first.methodId);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Exclude<Made, { ok: true }> | null>(null);
@@ -126,6 +131,15 @@ export default function NewWall() {
       document.getElementById(`app-agenda-${part}-${key}`)?.focus();
       return;
     }
+    // „Eigene Felder“: every title there and each once, every prompt one short line
+    const customWrong = templated && template === "eigene" ? draftFaults(custom) : null;
+    setCustomFault(customWrong ?? {});
+    if (customWrong !== null) {
+      const at = custom.findIndex((draft) => customWrong[draft.id] !== undefined);
+      const part = customWrong[custom[at]?.id ?? ""]?.title === undefined ? "prompt" : "title";
+      document.getElementById(`app-template-custom-${part}-${at + 1}`)?.focus();
+      return;
+    }
     const wrong = categoryFaults(categories);
     setCategoryFault(wrong ?? {});
     if (wrong !== null) {
@@ -149,7 +163,7 @@ export default function NewWall() {
       request,
       undefined,
       undefined,
-      templated && template !== null ? { id: template, language: lang } : undefined,
+      (templated ? requestOf(template, custom, lang) : null) ?? undefined,
       tidyCategories(categories),
     );
     setBusy(false);
@@ -251,7 +265,18 @@ export default function NewWall() {
           </div>
           <div className="sb-form-grid__wide">
             {templated ? (
-              <TemplateChoice id="app-template" lang={lang} value={template} onChange={setTemplate} />
+              <TemplateChoice
+                id="app-template"
+                lang={lang}
+                value={template}
+                onChange={setTemplate}
+                custom={custom}
+                customFaults={customFault}
+                onCustomChange={(next) => {
+                  setCustom(next);
+                  setCustomFault({});
+                }}
+              />
             ) : (
               <p className="sb-field__help" data-testid="template-own">
                 {t("template.ownFields", { method: methodTexts(lang, first.methodId).name })}

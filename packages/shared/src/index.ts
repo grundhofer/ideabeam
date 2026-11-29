@@ -24,6 +24,7 @@ export * from "./domain/vote.js";
 export * from "./domain/wall.js";
 export * from "./methods/catalogue.js";
 export * from "./methods/texts.js";
+export * from "./domain/custom-template.js";
 export * from "./domain/template.js";
 export * from "./domain/fields.js";
 export * from "./templates/texts.js";

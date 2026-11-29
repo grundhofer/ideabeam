@@ -57,11 +57,13 @@ z.config({ jitless: true });
 // The note categories (domain/categories.ts) brought the wall's categories in `sync` and
 // `categories.changed`, the moderation's `admin.categories.set`, and a note's `category` in its frames and in
 // `note.create` and `note.update`.
+// Protocol 14: custom templates („Eigene Vorlagen“, domain/custom-template.ts): a template request and a wall's
+// template may be `id: "eigene"` with the fields' own titles and prompts.
 
 // The version of these frames. A deploy disconnects every socket, and a tab that reconnects still runs the old
 // script: the worker names its version in every `sync`, and a browser that reads another one asks for a reload
 // instead of guessing. Raised with every change a running tab cannot read (PLAN.md 3.4).
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 
 // The admin's capability, minted with the wall and kept in the creating browser: 128 bits of hex. Anything else
 // cannot be one and is refused before it is compared.

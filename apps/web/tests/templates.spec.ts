@@ -194,7 +194,9 @@ test("keyboard alone: „In Felder ordnen“, „Anwenden“ and the template's 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("radio", { name: "Rückblick: Gut, Schlecht, Idee, Danke" })).toBeChecked();
   await dialog.getByRole("radio", { name: "Rückblick: Gut, Schlecht, Idee, Danke" }).focus();
-  // the last row: down goes round to „Ohne Vorlage“, and once more to the first template
+  // the last template: down goes to „Eigene Felder“, round to „Ohne Vorlage“, and once more to the first template
+  await page.keyboard.press("ArrowDown");
+  await expect(dialog.getByRole("radio", { name: "Eigene Felder" })).toBeChecked();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await expect(dialog.getByRole("radio", { name: "Stärken, Schwächen, Chancen, Risiken" })).toBeChecked();
