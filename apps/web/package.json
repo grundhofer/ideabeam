@@ -27,28 +27,28 @@
     "sebaro:lint": "sh src/sebaro/checks/lint-web.sh src/app.css dist/client"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.13.0",
-    "i18next": "27.2.6",
+    "@anthropic-ai/sdk": "1.14.0",
+    "i18next": "27.2.9",
     "partysocket": "1.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-i18next": "18.0.3",
-    "react-router": "8.5.2",
+    "react-router": "8.5.3",
     "uqr": "0.1.3",
     "zod": "4.6.7",
     "zustand": "5.1.0"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@cloudflare/vite-plugin": "1.70.1",
+    "@axe-core/playwright": "4.14.1",
+    "@cloudflare/vite-plugin": "1.70.2",
     "@eslint/js": "10.0.1",
     "@ideabeam/arrange": "workspace:*",
     "@ideabeam/shared": "workspace:*",
     "@playwright/test": "1.65.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
-    "@types/node": "26.6.6",
-    "@types/react": "19.3.0",
+    "@types/node": "26.6.10",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "eslint": "10.15.0",
     "eslint-plugin-react-hooks": "7.1.1",
@@ -58,7 +58,7 @@
     "typescript-eslint": "8.74.0",
     "vite": "8.3.8",
     "vitest": "5.1.0",
-    "wrangler": "4.164.0"
+    "wrangler": "4.169.1"
   },
   "prettier": {
     "printWidth": 120
