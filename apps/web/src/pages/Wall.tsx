@@ -1166,7 +1166,19 @@ function OnWall({ wallId }: { wallId: string }) {
   // the first half of the state sentence: how many notes, and once the wall has groups, what the groups hold
   const noteCount = t("wall.noteCount", { count: standing.notes });
   const groupCount = t("wall.groupCount", { count: standing.groups });
-  const emptyGroups = t("wall.emptyGroupCount", { count: standing.groups });
+  // on a wall with a template the empty fields are named in the line of the gaps: the sentence counts only the
+  // other empty groups, and says none where there are no others
+  const plainGroups = standing.groups - fieldViews.length;
+  const emptyGroups = t("wall.emptyGroupCount", { count: fieldViews.length > 0 ? plainGroups : standing.groups });
+  const summed = summary({ ...standing, notes: standing.teams === "team" && writing ? held : standing.notes });
+  const holdsKey =
+    fieldViews.length > 0 && plainGroups <= 0
+      ? summed === "noNotesGroups"
+        ? "none"
+        : summed === "noneGrouped"
+          ? "plain"
+          : summed
+      : summed;
   const holds = {
     none: t("wall.noNotes"),
     plain: t("wall.notes", { count: standing.notes }),
@@ -1178,7 +1190,7 @@ function OnWall({ wallId }: { wallId: string }) {
     hiddenNotes: t("wall.hiddenNotes", { count: standing.notes }),
     teamNone: t("wall.teamNone"),
     teamNotes: t("wall.teamNotes", { count: held }),
-  }[summary({ ...standing, notes: standing.teams === "team" && writing ? held : standing.notes })];
+  }[holdsKey];
   // A proposal stands: the state says so, with its numbers, and that nobody else sees it. It takes the place of the
   // wall's own sentence, which would count groups that are on no wall yet.
   const proposal =

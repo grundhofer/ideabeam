@@ -114,6 +114,8 @@ test("ACCEPTANCE: a wall made on /neu with a template: its fields with their pro
   );
   await expect(gaps(page)).toHaveText(`7 von 7 Feldern leer: ${FIELDS.join(", ")}.`);
   await expect(gaps(page)).not.toHaveClass(/app-muted/);
+  // the state sentence leaves the empty fields to the line of the gaps
+  await expect(sentence(page)).toHaveText("Noch keine Zettel. 1 Person ist da.");
   // „In Felder ordnen“ waits for notes outside the fields
   await expect(sortIntoFields(page)).toHaveCount(0);
 
