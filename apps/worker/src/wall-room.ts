@@ -1893,9 +1893,11 @@ export class WallRoom extends DurableObject<Env> {
    *  taken away, the row keeps the number and no summary) and tells everyone (`summary.changed`). Never refused by the
    *  brake, like every move of the moderation's. */
   private handleSummary(ws: WebSocket, participant: Participant, command: SummaryCommand): void {
+    const { groups } = this.readGroups();
     const decision = decideSummarySet(this.readSummary().summary, command.summary, participant, {
       seenByAll: this.stepNow().seen === "all",
-      groupIds: new Set(this.readGroups().groups.map((group) => group.id)),
+      groups,
+      fields: fieldGroupIds(this.readTemplate().template, groups),
     });
     if (decision.kind === "refused") {
       this.reject(ws, command.opId, decision.code);

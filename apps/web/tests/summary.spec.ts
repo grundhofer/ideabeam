@@ -17,7 +17,7 @@ test.use({ reducedMotion: "reduce", colorScheme: "light", viewport: { width: 144
 
 const MISTRAL = "https://api.eu.mistral.ai/v1/chat/completions";
 const SUMMARY_ROUTE = /\/api\/walls\/[0-9a-f]{64}\/summary$/;
-const OVERALL = "Die Wand hat 3 Gruppen: Abstimmung, Werkzeuge, (no title). Das sagt der Platzhalter der KI.";
+const OVERALL = "Die Wand hat 3 Gruppen: Abstimmung, Werkzeuge, (ohne Titel). Das sagt der Platzhalter der KI.";
 const ABSTIMMUNG = "Abstimmung: 3 Zettel, zuerst „Unklar, wer entscheidet“.";
 
 const dialog = (page: Page) => page.locator("#app-dlg-summary");
@@ -99,7 +99,7 @@ test("ACCEPTANCE: the moderation summarises, edits and takes over; everybody see
   await expect(overall).toBeFocused();
   await expect(dialog(page).getByLabel("Gruppe „Abstimmung“ (optional)")).toHaveValue(ABSTIMMUNG);
   await expect(dialog(page).getByLabel("Gruppe „Ohne Titel“ (optional)")).toHaveValue(
-    "(no title): 1 Zettel, zuerst „Mehr Pausen“.",
+    "(ohne Titel): 1 Zettel, zuerst „Mehr Pausen“.",
   );
   // the group made by hand is not in what is summarised: no field of its own (the whole wall's text above, where the
   // stand-in names every group it was given, names three)
@@ -128,7 +128,7 @@ test("ACCEPTANCE: the moderation summarises, edits and takes over; everybody see
   );
   await expect(ben.getByTestId("group-summary")).toHaveText([
     `Zusammenfassung der KI: ${ABSTIMMUNG}`,
-    "Zusammenfassung der KI: (no title): 1 Zettel, zuerst „Mehr Pausen“.",
+    "Zusammenfassung der KI: (ohne Titel): 1 Zettel, zuerst „Mehr Pausen“.",
   ]);
   await expect(said(ben)).toHaveText("Die Moderation hat eine Zusammenfassung der KI übernommen.");
   // on the surface: in the column beside it, with the groups' titles
@@ -259,6 +259,44 @@ test("from „Mehr“ where „Ordnen“ is not offered: the dialog says where t
   await expect(dialog(page).getByLabel("Die ganze Wand")).toHaveValue(
     "Die Wand hat 1 Gruppen: Abstimmung. Das sagt der Platzhalter der KI.",
   );
+  await dialog(page).getByRole("button", { name: "Verwerfen" }).click();
+  await expect(dialog(page)).toBeHidden();
+  await expect(section(page)).toHaveCount(0);
+  await expect(said(page)).toHaveText("Vorschlag verworfen. Die Wand ist, wie sie war.");
+});
+
+test("a failed run moves the focus to „Schließen“, which reads why; Escape after a change asks before the texts are lost", async ({
+  page,
+}) => {
+  let fail = true;
+  await page.route(SUMMARY_ROUTE, async (route) => {
+    if (fail) await route.fulfill({ status: 502, json: { error: "AI_FAILED" } });
+    else await route.fallback();
+  });
+  await enter(page, { hidden: false, notes: NOTES, groups: GROUPS, view: "list", ai: true });
+  await summarise(page).click();
+  await askNow(page).click();
+  const close = dialog(page).getByRole("button", { name: "Schließen" });
+  await expect(close).toBeFocused();
+  const why = (await dialog(page).locator("#app-dlg-summary-text").textContent()) ?? "";
+  expect(why).not.toBe("");
+  await expect(close).toHaveAccessibleDescription(why);
+  await close.click();
+  await expect(dialog(page)).toBeHidden();
+
+  fail = false;
+  await summarise(page).click();
+  await askNow(page).click();
+  const overall = dialog(page).getByLabel("Die ganze Wand");
+  await expect(overall).toHaveValue(OVERALL);
+  await overall.fill("Von Hand verbessert.");
+  await page.keyboard.press("Escape");
+  await expect(dialog(page).getByRole("heading", { name: "Änderungen verwerfen?" })).toBeVisible();
+  await expect(dialog(page).getByRole("button", { name: "Weiter bearbeiten" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(overall).toHaveValue("Von Hand verbessert.");
+  await expect(overall).toBeFocused();
+  await page.keyboard.press("Escape");
   await dialog(page).getByRole("button", { name: "Verwerfen" }).click();
   await expect(dialog(page)).toBeHidden();
   await expect(section(page)).toHaveCount(0);

@@ -132,20 +132,25 @@ export type SummaryDecision =
 /** The moderation's alone. A summary is taken only while every note is seen by everybody (`seenByAll`): it goes to
  *  everybody, and it speaks of every group. Its sentences about a group the wall no longer has are left out (the group
  *  was deleted while the moderation looked at the preview); the fingerprint then tells everybody that the summary is
- *  older than the wall. Taking it away (none) is always allowed to the moderation. */
+ *  older than the wall. So are its sentences about a locked group that is no field of the wall's template (`fields`,
+ *  `fieldGroupIds`): a person made it by hand or renamed it, maybe while the preview stood, and the AI's sentences
+ *  never speak of such a group (`summarySource`). Taking it away (none) is always allowed to the moderation. */
 export function decideSummarySet(
   current: WallSummary | null,
   next: WallSummary | null,
   by: { role: "admin" | "member" },
-  wall: { seenByAll: boolean; groupIds: ReadonlySet<string> },
+  wall: { seenByAll: boolean; groups: ReadonlyArray<{ id: string; locked?: boolean }>; fields: readonly string[] },
 ): SummaryDecision {
   if (by.role !== "admin") return { kind: "refused", code: "NOT_ADMIN" };
   if (next === null) return current === null ? { kind: "unchanged" } : { kind: "changed", summary: null };
   if (!wall.seenByAll) return { kind: "refused", code: "PHASE" };
+  const allowed = new Set(
+    wall.groups.filter((group) => group.locked !== true || wall.fields.includes(group.id)).map((group) => group.id),
+  );
   const summary: WallSummary = {
     overall: next.overall.trim(),
     groups: next.groups
-      .filter((group) => wall.groupIds.has(group.groupId))
+      .filter((group) => allowed.has(group.groupId))
       .map((group) => ({ groupId: group.groupId, text: group.text.trim() })),
     fingerprint: next.fingerprint,
   };

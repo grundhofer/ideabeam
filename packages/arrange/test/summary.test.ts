@@ -35,7 +35,9 @@ describe("the request", () => {
   it("carries the question, each group's title and its notes, each on one line, and nothing else", () => {
     expect(request.user).toContain('Board question: "Was hilft uns?"');
     expect(request.user).toContain("Group 1: Zeit\n- Weniger Meetings\n- Ruhige Vormittage");
-    expect(request.user).toContain("Group 2: (no title)\n- Ein gutes Board");
+    expect(request.user).toContain("Group 2: (ohne Titel)\n- Ein gutes Board");
+    expect(request.user).not.toContain("(no title)");
+    expect(summaryRequest({ ...INPUT, language: "en" }).user).toContain("Group 2: (no title)\n- Ein gutes Board");
     expect(request.system).toContain("in German");
     expect(summaryRequest({ ...INPUT, language: "en" }).system).toContain("in English");
   });
@@ -170,8 +172,8 @@ describe("the stand-in", () => {
     expect(run).toMatchObject({
       ok: true,
       texts: {
-        overall: "Die Wand hat 2 Gruppen: Zeit, (no title). Das sagt der Platzhalter der KI.",
-        groups: ["Zeit: 2 Zettel, zuerst „Weniger Meetings“.", "(no title): 1 Zettel, zuerst „Ein gutes Board“."],
+        overall: "Die Wand hat 2 Gruppen: Zeit, (ohne Titel). Das sagt der Platzhalter der KI.",
+        groups: ["Zeit: 2 Zettel, zuerst „Weniger Meetings“.", "(ohne Titel): 1 Zettel, zuerst „Ein gutes Board“."],
       },
     });
     const english = await summarise({ ...INPUT, language: "en" }, fakeAsk);

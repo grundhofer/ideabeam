@@ -10,6 +10,8 @@ import {
   DAILY_NEURONS,
   DAILY_WALLS,
   reserveArrange,
+  SUMMARY_CALLS_MAX,
+  summaryEstimate,
   utcDay,
   WALL_DAILY_ROWS,
   WALL_DAILY_RUNS,
@@ -127,6 +129,23 @@ describe("the budget of the AI", () => {
     expect(arrangeEstimate(30)).toBe(50);
     expect(arrangeEstimate(250)).toBe(270);
     expect(arrangeEstimate(500)).toBe(520);
+  });
+
+  it("takes a summary to cost its longest answer and its whole request in every call it may make", () => {
+    // Gemma's prices (packages/arrange/src/model.ts)
+    const gemma = { neuronsPerMInput: 9091, neuronsPerMOutput: 27273 };
+    expect(SUMMARY_CALLS_MAX).toBe(4);
+    // two groups: 540 tokens and the reserve of 1,500; a request of 2,000 bytes and 100 for the chat template
+    const small = summaryEstimate({ inputBytes: 2000, maxOutputTokens: 2040 }, gemma);
+    expect(small).toBe(Math.ceil((4 * (2100 * 9091 + 2040 * 27273)) / 1_000_000));
+    expect(small).toBeGreaterThan(arrangeEstimate(3));
+    // a wall of 80 groups: 6,000 tokens and the reserve, 250 notes of 300 bytes; four calls each paid in full
+    const large = summaryEstimate({ inputBytes: 75_000, maxOutputTokens: 7500 }, gemma);
+    expect(large).toBe(Math.ceil((4 * (75_100 * 9091 + 7500 * 27273)) / 1_000_000));
+    expect(large).toBeGreaterThan(arrangeEstimate(250));
+    // a call that reads and writes every token it may costs no more than the estimate's share
+    const call = (75_000 * 9091 + 7500 * 27273) / 1_000_000;
+    expect(large).toBeGreaterThanOrEqual(4 * call);
   });
 
   it("lets a run through while the budget holds its estimate, and reserves it in the slot of the moment", () => {

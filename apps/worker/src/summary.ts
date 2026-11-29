@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Sebastian Grundhöfer
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { modelSetting, summarise, type SummaryRun } from "@ideabeam/arrange";
+import { chatRequest, modelSetting, summarise, summaryRequest, type SummaryRun } from "@ideabeam/arrange";
 import {
-  arrangeEstimate,
+  summaryEstimate,
   WALL_DAILY_RUNS,
   type ArrangeError,
   type ArrangeLanguage,
@@ -18,8 +18,9 @@ import { limiterStub } from "./wall-stub.js";
 // The way of „Ordnen“ (src/arrange.ts): the wall answers for the token and the step and hands out what may be
 // summarised (`summaryInput`: the question, the groups that hold notes with their titles and their notes' texts, never
 // a name); the counter is asked; only then is the AI called; what it used is booked. It counts one of the wall's runs
-// and against the AI's budget like „Ordnen“. The estimate before the run is the one of „Ordnen“ for as many notes: a
-// summary reads every note once and writes far less than a run of „Ordnen“ reads, so it never reserves too little.
+// and against the AI's budget like „Ordnen“. The estimate before the run is a summary's own (`summaryEstimate`,
+// domain/budget.ts): the request as it will be sent, read and answered at full length by every call the run may make,
+// at the model's prices. It never reserves too little; the booking gives back what the run did not use.
 // The Durable Object never calls the AI: this request waits, not the wall. Nothing is stored: the summary goes back to
 // the moderation's browser and is on no wall until the moderation takes it over (`admin.summary.set`).
 
@@ -46,9 +47,19 @@ export async function proposeSummaryFor(
   const asked = askOf(env, model);
   if (asked === null) return refusedSummary({ error: "AI_UNAVAILABLE" });
 
-  const notes = input.groups.reduce((sum, group) => sum + group.notes.length, 0);
+  const asking = {
+    question: input.question,
+    language,
+    groups: input.groups.map((group) => ({ title: group.title, notes: group.notes.map((note) => note.text) })),
+  };
+  // the body as it goes to the model: its bytes bound what a call reads, its max_tokens what a call writes
+  const body = chatRequest(summaryRequest(asking), model);
+  const estimate = summaryEstimate(
+    { inputBytes: new TextEncoder().encode(JSON.stringify(body)).length, maxOutputTokens: Number(body.max_tokens) },
+    model,
+  );
   const limiter = limiterStub(env);
-  const grant = await limiter.reserveArrange(await wallKey(wallId), arrangeEstimate(notes), {
+  const grant = await limiter.reserveArrange(await wallKey(wallId), estimate, {
     neurons: dailyNeurons(env),
     runs: WALL_DAILY_RUNS,
   });
@@ -61,15 +72,7 @@ export async function proposeSummaryFor(
 
   let run: SummaryRun;
   try {
-    run = await summarise(
-      {
-        question: input.question,
-        language,
-        groups: input.groups.map((group) => ({ title: group.title, notes: group.notes.map((note) => note.text) })),
-      },
-      asked.ask,
-      asked.timing,
-    );
+    run = await summarise(asking, asked.ask, asked.timing);
   } catch (error) {
     await limiter.bookArrange(grant.reservation, 0, false);
     throw error;

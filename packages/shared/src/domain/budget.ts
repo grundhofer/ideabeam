@@ -98,6 +98,29 @@ export function arrangeEstimate(notes: number): number {
   return 20 + notes;
 }
 
+/** How many calls a summary makes at most: two attempts, each asked a second time beside itself when it is slow
+ *  (`summarise`, packages/arrange/src/summary.ts). */
+export const SUMMARY_CALLS_MAX = 4;
+
+/** Tokens a call is taken to read beyond its request's bytes: the model's chat template around the messages. */
+const CHAT_TEMPLATE_TOKENS = 100;
+
+/** What a summary is taken to cost before it has run, in neurons. Unlike a run of „Ordnen“ its answer can be long
+ *  (up to 6,000 tokens and the model's reserve, packages/arrange/src/summary.ts, `summaryRequest`), and the output
+ *  costs some three times the input, so the estimate is reckoned, not measured: every call it may make
+ *  (SUMMARY_CALLS_MAX) reads the whole request and writes as much as it may (`maxOutputTokens`, the `max_tokens` it
+ *  sends), at the model's prices (packages/arrange/src/model.ts). The request is counted in UTF-8 bytes
+ *  (`inputBytes`), which no tokenizer of the measured models undercuts: a token is at least one byte. So it never
+ *  reserves too little; what it reserves above the cost is given back when the run is booked. */
+export function summaryEstimate(
+  request: { inputBytes: number; maxOutputTokens: number },
+  model: { neuronsPerMInput: number; neuronsPerMOutput: number },
+): number {
+  const input = (request.inputBytes + CHAT_TEMPLATE_TOKENS) * model.neuronsPerMInput;
+  const output = request.maxOutputTokens * model.neuronsPerMOutput;
+  return Math.ceil((SUMMARY_CALLS_MAX * (input + output)) / 1_000_000);
+}
+
 /** What the counter has stored: the neurons spent or reserved in the last 24 hours, and when each wall was arranged
  *  in that time. A wall stands in it under a key that does not give its address away. */
 export interface ArrangeWindow {

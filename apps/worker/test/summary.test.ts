@@ -22,7 +22,7 @@ import {
   type WallSummary,
 } from "@ideabeam/shared";
 import worker from "../src/index.js";
-import { runsOf, setArrangeCount } from "./arrange-helpers.js";
+import { arrangeCount, neuronsOf, runsOf, setArrangeCount } from "./arrange-helpers.js";
 import {
   ask,
   createHiddenWall,
@@ -243,6 +243,20 @@ describe("the route of „Zusammenfassen“", () => {
     expect((await summaryRoute(empty.wallId, "d".repeat(32), ai)).status).toBe(401);
     expect(ai.calls).toHaveLength(0);
     expect(await runsOf(empty.wallId)).toBe(0);
+  });
+
+  it("reserves what the longest answer of every call could cost, not the estimate of „Ordnen“", async () => {
+    const { wallId, adminToken } = await wallWithGroups();
+    const ai = summaryAi(() => GOOD);
+    // „Ordnen“ would reserve 23 neurons for these 3 notes; two groups may answer 540 tokens and the model's reserve
+    // of 1,500, four calls at most: some 230 neurons
+    const refused = await summaryRoute(wallId, adminToken, ai, { DAILY_NEURONS: "200" });
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toMatchObject({ error: "AI_BUDGET_SPENT" });
+    expect(ai.calls).toHaveLength(0);
+    // the booking puts what the run used in place of the reservation
+    const answer = await summarised(await summaryRoute(wallId, adminToken, ai, { DAILY_NEURONS: "300" }));
+    expect(neuronsOf(await arrangeCount())).toBe(answer.cost.neurons);
   });
 
   it("asks the stand-in in a local run, never the binding", async () => {

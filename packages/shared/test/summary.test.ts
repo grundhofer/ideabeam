@@ -180,7 +180,7 @@ describe("the summary's schema", () => {
 });
 
 describe("the moderation's summary", () => {
-  const wall = { seenByAll: true, groupIds: new Set(groups.map((one) => one.id)) };
+  const wall = { seenByAll: true, groups, fields: [] as string[] };
   const admin = { role: "admin" as const };
 
   it("is the moderation's alone", () => {
@@ -200,7 +200,7 @@ describe("the moderation's summary", () => {
   });
 
   it("leaves out the sentences about a group that is gone, and finds the same summary unchanged", () => {
-    const decision = decideSummarySet(null, summary(), admin, { ...wall, groupIds: new Set([id("7")]) });
+    const decision = decideSummarySet(null, summary(), admin, { ...wall, groups: [group("7", "Zeit", 1)] });
     expect(decision).toEqual({
       kind: "changed",
       summary: summary({ groups: [{ groupId: id("7"), text: "Ruhige Zeit ohne Meetings." }] }),
@@ -208,6 +208,22 @@ describe("the moderation's summary", () => {
     expect(decideSummarySet(summary(), summary(), admin, wall)).toEqual({ kind: "unchanged" });
     expect(decideSummarySet(null, null, admin, wall)).toEqual({ kind: "unchanged" });
     expect(sameSummary(summary(), summary({ overall: "Anders." }))).toBe(false);
+  });
+
+  it("leaves out the sentences about a group a person renamed while the preview stood, not a template's field", () => {
+    const renamed = [
+      group("7", "Zeit", 1),
+      { ...group("8", "Unsere Werkzeuge", 2), titleSource: "person" as const, locked: true },
+    ];
+    expect(decideSummarySet(null, summary(), admin, { ...wall, groups: renamed })).toEqual({
+      kind: "changed",
+      summary: summary({ groups: [{ groupId: id("7"), text: "Ruhige Zeit ohne Meetings." }] }),
+    });
+    // a field of the wall's template is locked as well, but made by the template: its sentences stay
+    expect(decideSummarySet(null, summary(), admin, { ...wall, groups: renamed, fields: [id("8")] })).toEqual({
+      kind: "changed",
+      summary: summary(),
+    });
   });
 });
 

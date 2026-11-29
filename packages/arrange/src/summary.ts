@@ -59,8 +59,14 @@ const SYSTEM: Record<ArrangeLanguage, string> = {
 const ASK =
   'For each group, write one or two sentences that say what its notes are about. Then write a summary of two to four sentences of what the board as a whole found. Use only what the notes say: add nothing, judge nothing, and name no people. Answer as JSON: {"groups": {"1": "…", "2": "…"}, "overall": "…"}, with every group number as a key.';
 
-/** A group's heading in the prompt: its number and its title. A group without a title says so. */
-const heading = (n: number, title: string) => `Group ${n}: ${oneLine(title) === "" ? "(no title)" : oneLine(title)}`;
+/** What stands for the title of a group that has none, in the language the summary is written in: the model may
+ *  quote it, and a German summary should not speak of „(no title)“. */
+const UNTITLED: Record<ArrangeLanguage, string> = { de: "(ohne Titel)", en: "(no title)" };
+
+/** A group's heading in the prompt: its number and its title. A group without a title says so, in the summary's
+ *  language. */
+const heading = (n: number, title: string, language: ArrangeLanguage) =>
+  `Group ${n}: ${oneLine(title) === "" ? UNTITLED[language] : oneLine(title)}`;
 
 /** The one request of a summary. The schema names every group's number as a key of `groups` and nothing else, and
  *  bounds no length: a provider that takes a schema strictly refuses `maxLength` (OpenAI), so the lengths are the
@@ -69,7 +75,7 @@ export function summaryRequest(input: SummaryInput): ModelRequest {
   const keys = input.groups.map((_, index) => String(index + 1));
   const blocks = input.groups.map(
     (group, index) =>
-      `${heading(index + 1, group.title)}\n${group.notes.map((text) => `- ${oneLine(text)}`).join("\n")}`,
+      `${heading(index + 1, group.title, input.language)}\n${group.notes.map((text) => `- ${oneLine(text)}`).join("\n")}`,
   );
   return {
     system: SYSTEM[input.language],
