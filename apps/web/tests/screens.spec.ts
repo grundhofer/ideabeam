@@ -2149,3 +2149,102 @@ const categoryScreens: Screen[] = [
   },
 ];
 checkScreens(categoryScreens, { viewCheck: "src/sebaro/checks/sb-colour-count.js" });
+
+// Custom templates („Eigene Vorlagen“, PLAN.md 7.2, no. 40): `/neu` with „Eigene Felder“ chosen and its form (one
+// fault at its field), a wall with five own fields (one without a prompt) as its surface, and „Mehr“ → „Vorlage“ with
+// the wall's own fields in the form. Each in light at 390 px and in dark at 1440 px, the form and the dialog also at
+// 200 %.
+/** On an open wall made with five own fields, as its moderation, with one note in no field. */
+const onCustom =
+  (...steps: Step[]) =>
+  async (page: Page) => {
+    await page.goto("/");
+    await page.setExtraHTTPHeaders({
+      "cf-connecting-ip": `10.8.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250) + 1}`,
+    });
+    const wall = await page.evaluate(async (question) => {
+      const response = await fetch("/api/walls", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          question,
+          agenda: { items: [{ methodId: "free" }] },
+          template: {
+            id: "eigene",
+            language: "de",
+            fields: [
+              { title: "Was uns antreibt", prompt: "Warum wollen wir das überhaupt?" },
+              { title: "Wer mitmacht", prompt: "Welche Leute und Teams brauchen wir?" },
+              { title: "Was es kostet", prompt: "Geld, Zeit und Nerven, grob geschätzt" },
+              { title: "Stolpersteine", prompt: "" },
+              { title: "Erster Schritt", prompt: "Was tun wir in der nächsten Woche?" },
+            ],
+          },
+        }),
+      });
+      return (await response.json()) as { wallId: string; adminToken: string };
+    }, QUESTION);
+    await know(page, [{ id: wall.wallId, question: QUESTION, as: "Anna", adminToken: wall.adminToken }]);
+    await lookAt(page, "surface");
+    await page.goto(`/w/${wall.wallId}`);
+    await page.locator(".app-surface__ground").waitFor();
+    await page.getByRole("button", { name: "Neuer Zettel", exact: true }).click();
+    await page.getByRole("textbox", { name: "Text des Zettels" }).fill("Stolpersteine: der Winter");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".app-note[data-note]")).toHaveCount(1);
+    await press("Alles zeigen")(page);
+    for (const step of steps) await step(page);
+    await settle(page);
+  };
+
+checkScreens(
+  [
+    {
+      // „Eigene Felder“ chosen: three fields, one taken from nothing and doubled, its fault at the field
+      name: "neu-eigene-felder",
+      largeText: true,
+      path: "/neu",
+      heading: "Neue Wand",
+      view: view("neu"),
+      overlay: null,
+      prepare: then(
+        (page) => page.fill("#app-f-question", QUESTION),
+        (page) => page.getByRole("radio", { name: "Eigene Felder" }).check(),
+        (page) => page.getByLabel("Titel von Feld 1").fill("Was uns antreibt"),
+        (page) => page.getByLabel("Hinweis zu Feld 1 (optional)").fill("Warum wollen wir das überhaupt?"),
+        (page) => page.getByLabel("Titel von Feld 2").fill("Was es kostet"),
+        press("Feld hinzufügen"),
+        (page) => page.getByLabel("Titel von Feld 3").fill("was es kostet"),
+        (page) => page.locator('#app-form button[type="submit"]').click(),
+        (page) => expect(page.locator(".app-custom-fields .sb-field__error")).toHaveCount(1),
+        (page) => page.getByRole("group", { name: "Deine Felder" }).scrollIntoViewIfNeeded(),
+      ),
+    },
+    {
+      // five own fields on the surface: three on top, two centred under them, each empty with its prompt but the one
+      // without a prompt; the line of the gaps and „In Felder ordnen“
+      name: "wand-eigene-felder",
+      path: "/",
+      heading: QUESTION,
+      view: view("wand"),
+      overlay: null,
+      prepare: onCustom(
+        (page) => expect(page.locator(".app-group[data-group]")).toHaveCount(5),
+        (page) => expect(page.locator(".app-group__prompt")).toHaveCount(4),
+        (page) => expect(page.getByRole("button", { name: "In Felder ordnen", exact: true })).toBeVisible(),
+      ),
+    },
+    {
+      // „Mehr“ → „Vorlage“: „Eigene Felder“ chosen, the wall's five fields in the form
+      name: "wand-eigene-felder-dialog",
+      largeText: true,
+      path: "/",
+      heading: QUESTION,
+      overlay: "app-dlg-template",
+      prepare: onCustom(press("Mehr"), item("Vorlage"), (page) =>
+        expect(page.locator("#app-dlg-template").getByRole("textbox", { name: /^Titel von Feld/u })).toHaveCount(5),
+      ),
+    },
+  ],
+  { viewCheck: "src/sebaro/checks/sb-colour-count.js" },
+);

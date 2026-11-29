@@ -72,7 +72,7 @@ describe("POST /api/walls", () => {
   });
 
   it("refuses a body larger than anything a question needs", async () => {
-    const response = await postWall({ question: "x", padding: "y".repeat(5000) });
+    const response = await postWall({ question: "x", padding: "y".repeat(13000) });
     expect(response.status).toBe(413);
     expect(await response.json()).toEqual({ error: "PAYLOAD_TOO_LARGE" });
   });

@@ -80,8 +80,15 @@ const numbered = (notes: readonly ArrangeNote[]) =>
  *  MAX_THEMES themes at most, far from the alphabet's end. */
 export const themeLetter = (index: number) => String.fromCharCode(65 + index);
 
+// A theme without a description (a field of a custom template without a prompt, fields.ts) stands by its title alone.
 const lettered = (themes: readonly Theme[]) =>
-  themes.map((theme, index) => `${themeLetter(index)}. ${theme.title}: ${theme.description}`).join("\n");
+  themes
+    .map((theme, index) =>
+      theme.description.trim() === ""
+        ? `${themeLetter(index)}. ${theme.title}`
+        : `${themeLetter(index)}. ${theme.title}: ${theme.description}`,
+    )
+    .join("\n");
 
 function themesSchema([min, max]: [number, number]): Record<string, unknown> {
   return {

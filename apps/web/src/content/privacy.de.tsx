@@ -196,7 +196,10 @@ export function PrivacyDe() {
           keine Vorlage mehr. Leere Felder der alten Vorlage, die noch deren Titel tragen, werden dabei nur gelöscht,
           solange alle Zettel für alle sichtbar sind. Umbenannte Felder, Felder mit Zetteln und, solange Zettel verdeckt
           sind, alle Felder bleiben als Gruppen gespeichert. Dieselbe Vorlage noch einmal legt nur die gelöschten Felder
-          neu an. Welche Felder leer sind, rechnet jeder Browser aus dem, was er ohnehin hat; gespeichert wird es nicht.
+          neu an. Bei <strong>eigenen Feldern</strong> (statt einer der sechs Vorlagen benennt die Moderation zwei bis
+          acht Felder selbst) speichert dieselbe Zeile auch die Titel und Hinweise dieser Felder, so wie die Moderation
+          sie eingegeben hat; sie werden nicht übersetzt, und alle auf der Wand sehen sie. Welche Felder leer sind,
+          rechnet jeder Browser aus dem, was er ohnehin hat; gespeichert wird es nicht.
         </li>
         <li>
           <strong>Stimmen:</strong> in einem Schritt, in dem gewählt wird, je Person ein Stimmzettel: welche Optionen
@@ -441,9 +444,10 @@ export function PrivacyDe() {
         Dann entfällt die erste Anfrage mit allen Zetteln: An denselben Dienst gehen in Stapeln zu 50 die Zettel, die in
         keinem Feld und in keiner von einer Person angelegten oder umbenannten Gruppe liegen, und mit ihnen{" "}
         <strong>die Titel der Felder</strong> (so, wie die Gruppen gerade heißen) und{" "}
-        <strong>der Hinweis der Vorlage</strong>, was in ein Feld gehört. Sonst gilt dasselbe wie für „Ordnen“: der
-        Vorschlag nur im Browser der Moderation, die Zeile für „Rückgängig“ (dazu, welche Felder gefüllt wurden und wie
-        groß ihre Rahmen vorher waren), die Grenzen und der Zähler.
+        <strong>der Hinweis der Vorlage</strong>, was in ein Feld gehört (bei eigenen Feldern der Hinweis, den die
+        Moderation eingegeben hat, sofern sie einen eingegeben hat). Sonst gilt dasselbe wie für „Ordnen“: der Vorschlag
+        nur im Browser der Moderation, die Zeile für „Rückgängig“ (dazu, welche Felder gefüllt wurden und wie groß ihre
+        Rahmen vorher waren), die Grenzen und der Zähler.
       </p>
       <p>
         <strong>Ohne KI.</strong> Wer nicht will, dass die Zettel an den KI-Dienst gehen, ordnet von Hand: Eine Gruppe,
@@ -489,12 +493,13 @@ export function PrivacyDe() {
         (Abschnitt 3.4, „Ohne KI“): je Zettel eine nummerierte Zeile, in der Reihenfolge, in der sie geschrieben wurden.
         Die Anfragen, die die Zettel den Themen zuordnen, tragen dazu die Themen, die der Anbieter in der ersten Antwort
         genannt hat; bei „In Felder ordnen“ (Abschnitt 3.4) entfällt die erste Anfrage, und die Anfragen tragen statt
-        der Themen die Titel der Felder und die Hinweise der Vorlage. Außerdem gehen das Schema der erwarteten Antwort
-        und technische Angaben mit (etwa, wie lang die Antwort höchstens sein darf). Wie jeder Anfrage fügt der Browser
-        hinzu: die IP-Adresse des Geräts, <code>Origin</code> (die Adresse der Anwendung, nicht die der Wand), die
-        Kennung des Browsers (User-Agent), die bevorzugten Sprachen (Accept-Language) und, je nach Browser, weitere
-        Angaben über Browser und Gerät (Client Hints). Ein Referer und Cookies gehen nicht mit. Nur bei Anthropic kommen
-        Kopfzeilen der Programmbibliothek von Anthropic hinzu, die unter anderem Name und Version des Browsers nennen.
+        der Themen die Titel der Felder und die Hinweise der Vorlage (bei eigenen Feldern die der Moderation). Außerdem
+        gehen das Schema der erwarteten Antwort und technische Angaben mit (etwa, wie lang die Antwort höchstens sein
+        darf). Wie jeder Anfrage fügt der Browser hinzu: die IP-Adresse des Geräts, <code>Origin</code> (die Adresse der
+        Anwendung, nicht die der Wand), die Kennung des Browsers (User-Agent), die bevorzugten Sprachen
+        (Accept-Language) und, je nach Browser, weitere Angaben über Browser und Gerät (Client Hints). Ein Referer und
+        Cookies gehen nicht mit. Nur bei Anthropic kommen Kopfzeilen der Programmbibliothek von Anthropic hinzu, die
+        unter anderem Name und Version des Browsers nennen.
       </p>
       <p>
         <strong>Nicht mit geht</strong>, wer einen Zettel geschrieben hat, kein Name, keine Kennung eines Zettels oder

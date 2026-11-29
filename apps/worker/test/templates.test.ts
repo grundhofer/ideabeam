@@ -90,7 +90,7 @@ describe("a wall made with a template", () => {
   it("begins with one locked group per field, titled in the language asked for, and says its template in every sync", async () => {
     const { wallId, adminToken } = await createWall({ ...FREE, template: { id: "geschaeftsidee", language: "en" } });
     const { sync } = await join(wallId, "Anna", { adminToken });
-    expect(sync.protocolVersion).toBe(13);
+    expect(sync.protocolVersion).toBe(14);
     expect(sync.groups.map((group) => group.title)).toEqual([
       "Customers",
       "Problem",

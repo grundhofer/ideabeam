@@ -77,11 +77,19 @@ const smallBody = bodyLimit({
   onError: (c) => c.json({ error: "PAYLOAD_TOO_LARGE" }, 413),
 });
 
+// A new wall's body is a few short fields. 12 KB since custom templates (PLAN.md 7.2, no. 40): it may carry eight
+// methods' prompts, eight fields' titles and prompts and six categories, in the worst case all of it in three-byte
+// characters, some 10 KB.
+const wallBody = bodyLimit({
+  maxSize: 12 * 1024,
+  onError: (c) => c.json({ error: "PAYLOAD_TOO_LARGE" }, 413),
+});
+
 // A new wall. The answer carries its two capabilities: the wall's id, which is its address and lets anyone in, and
 // the admin token, which stays in the creating browser. The wall runs the method the request names (`agenda`,
 // PLAN-METHODEN.md); without one it starts with hidden writing („Still sammeln“) unless the request says
 // `hidden: false` („Freie Wand“).
-app.post("/api/walls", smallBody, createLimit(), async (c) => {
+app.post("/api/walls", wallBody, createLimit(), async (c) => {
   const body: unknown = await c.req.json().catch(() => null);
   const parsed = createWallRequestSchema.safeParse(body);
   if (!parsed.success) {

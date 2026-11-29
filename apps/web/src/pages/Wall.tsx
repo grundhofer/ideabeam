@@ -2354,12 +2354,16 @@ function OnWall({ wallId }: { wallId: string }) {
         <TemplateDialog
           open={asking === "template"}
           lang={lang}
-          current={state.template?.id ?? null}
+          current={state.template ?? null}
           hidden={step.seen !== "all"}
           onSave={(next) => {
-            setTemplate(next === null ? null : { id: next, language: lang });
+            setTemplate(next);
             setSaid(
-              next === null ? t("template.saidNone") : t("template.saidSet", { name: templateTexts(lang, next).name }),
+              next === null
+                ? t("template.saidNone")
+                : t("template.saidSet", {
+                    name: next.id === "eigene" ? t("customTemplate.name") : templateTexts(lang, next.id).name,
+                  }),
             );
           }}
           onClose={() => setAsking(null)}

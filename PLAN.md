@@ -1150,6 +1150,55 @@ Kategorien Schema 7.
   links nach rechts. (6) Der Wechsel der Vorlage unterliegt der Bremse des Tages (er schreibt Gruppen), anders als ein
   Schritt der Moderation.
 
+### Eigene Vorlagen (7.2, Nr. 40)
+
+**Stand (29.11.2026):** gebaut im Worktree `eigene-vorlagen` (Zweig von `main` bei `2540f66`), parallel zu
+„KI-Zusammenfassung“ und „Doppelte Zettel erkennen“; nicht zusammengeführt, nicht gepusht, nicht deployt, von dir nicht
+abgenommen. Protokoll 14 (die führende Sitzung nummeriert beim Zusammenführen neu); kein neues Schema: die Zeile
+`meta 'template'` trägt die Wörter.
+
+- **Was es tut.** Neben „Ohne Vorlage“ und den sechs Vorlagen gibt es „Eigene Felder“: 2 bis 8 Felder, jedes mit
+  Titel (Pflicht, höchstens 60 Zeichen wie ein Gruppentitel) und einem freiwilligen Hinweis (eine Zeile, höchstens
+  120). Felder hinzufügen, entfernen (nicht unter zwei) und mit „Nach oben“ und „Nach unten“ umstellen, alles Knöpfe
+  und mit der Tastatur bedienbar. „Mit einer Vorlage beginnen“ → „In die Felder kopieren“ füllt die Zeilen mit den
+  Feldern einer der sechs Vorlagen in der Sprache des Browsers, danach sind es Wörter der Wand; ersetzt das Zeilen mit
+  Text, holt „Rückgängig“ sie zurück, bis die Liste sich wieder ändert. Auf `/neu` und unter „Mehr“ → „Vorlage“
+  (derselbe Dialog, er öffnet mit den eigenen Feldern der Wand). Fehler stehen am Feld (fehlt, zu lang, doppelt;
+  doppelt heißt gleich ohne Groß- und Kleinschreibung und Leerzeichen am Rand).
+- **Gespeichert** als Vorlage der Wand: `meta 'template'` mit `id: "eigene"` und je Feld Schlüssel (`f1` …), Gruppe,
+  Titel und Hinweis (`packages/shared/src/domain/custom-template.ts`, `wallTemplateSchema`). Die Wörter sind Text der
+  Wand, nicht des Katalogs: Sie werden für niemanden übersetzt, auch nicht im Export. Alle sehen sie (die Zeile verrät
+  nichts über verdeckte Zettel).
+- **Wie bei jeder Vorlage:** Lücken-Hinweis, Wort „Leer“/„Wenig“, Hinweis im leeren Feld (ein Feld ohne Hinweis zeigt
+  keinen; sein Name sagt nur „Leer.“), „In Felder ordnen“ über den Worker und mit eigenem Schlüssel (Titel und
+  Hinweise als Themen, dieselben Prüfungen; ein Thema ohne Hinweis steht im Prompt nur mit seinem Titel), Export
+  („**Vorlage: Eigene Felder**“ ohne Kurzbeschreibung), Wechsel und Wegnehmen der leeren Felder. Die Felder liegen im
+  Raster der Vorlagen (`customColumns`): 2 und 3 in einer Reihe, 4 als zwei mal zwei, 5 und 6 zu dritt, 7 und 8 zu
+  viert, eine kürzere letzte Reihe mittig.
+- **„Dieselbe Vorlage noch einmal“** heißt bei eigenen Feldern: dieselbe Liste, gleiche Titel und Hinweise in gleicher
+  Reihenfolge. Dann werden nur gelöschte Felder neu angelegt, mit ihren gespeicherten Wörtern. Jede andere Liste ist
+  eine andere Vorlage: Die neuen Felder kommen unter alles, die alten leeren mit unverändertem Titel gehen (nur, wenn
+  alle alles sehen). Folge: Wer auf einer Wand voller Zettel einen Hinweis umformuliert, bekommt neue Felder darunter;
+  die Felder mit Zetteln bleiben als Gruppen.
+- **Zeilen.** Wie bei den Vorlagen: Anlegen 1 + Anzahl der Felder (2 Felder: 3 Zeilen, 8 Felder: 9); ein Wechsel 1 +
+  neue Felder + weggefallene; „In Felder ordnen“ unverändert. Kein Schreiben je Ereignis dazu; die Zeile der Vorlage
+  wird nur größer (höchstens rund 4 KB).
+- **Größe der Anfrage.** `POST /api/walls` nimmt jetzt bis 12 KB statt 4 KB (`wallBody` in `apps/worker/src/index.ts`):
+  acht Methoden mit Frage, acht Felder und sechs Kategorien mit Umlauten passten nicht mehr in 4 KB. Die Routen von
+  „Ordnen“ und „In Felder ordnen“ bleiben bei 4 KB.
+- **Datenschutz:** beide Sprachen ergänzt (die Wörter werden mit der Wand gespeichert und gehen mit „In Felder ordnen“
+  an die KI).
+- **Geprüft:** Regeln (`packages/shared/test/custom-template.test.ts`), Prompt und Stand-in (`packages/arrange/test/
+  fields.test.ts`), Worker in workerd (Protokoll 14, Rechte, gleiche Zeile für alle Empfänger, Zeilen, Ablehnungen,
+  die größte Anfrage, die Route mit einer KI des Tests, Export), App-Einheiten, Ende-zu-Ende (Anlegen nur per
+  Tastatur mit Hinzufügen und Umstellen, „In Felder ordnen“, Export, Dialog mit Fehler, eigener Schlüssel mit
+  `page.route`, englischer Browser, 2, 5 und 8 Felder) und drei neue Sichten in `tests/screens.spec.ts`. Nicht
+  geprüft: ein Screenreader von Hand, Safari und Firefox, ein Telefon in der Hand.
+- Entscheidungen beim Bau: (1) Kennung `eigene`, Schlüssel nach Platz. (2) Titelgrenze 60 wie ein Gruppentitel. (3)
+  Zwei leere Felder zum Start. (4) „Mit einer Vorlage beginnen“ als Auswahl mit Textaktion „In die Felder kopieren“,
+  nicht sofort beim Wählen; „übernehmen“ heißt im Dialog nur der Knopf, der sendet (Befund der Durchsicht). (5) Gleich
+  ist nur die identische Liste (siehe oben).
+
 ## 7 Risiken und offene Fragen
 
 ### 7.1 Risiken
@@ -1216,6 +1265,7 @@ Kategorien Schema 7.
 | 36 | **Vorlagen mit Lücken-Hinweis** (28.11.), aus 2.3 „Später“ | – | „mach 1-3 sofort in voller ausbaustufe“ und „mach so viel wie möglich parallel“. Gebaut: sechs Vorlagen in eigenen Worten (keine Namen oder Texte Dritter, insbesondere kein „Business Model Canvas“ oder „Lean Canvas“, docs/recherche-methoden.md), jedes Feld mit Titel und einer Zeile, was hineingehört; Wahl auf `/neu` und unter „Mehr“ → „Vorlage“; Lücken-Hinweis (leer, weniger als 2 Zettel) als Text; „In Felder ordnen“ über Cloudflare und mit eigenem Schlüssel; Export je Feld. Stand unter „Vorlagen mit Lücken-Hinweis“ in Abschnitt 6 |
 | 37 | **Brainwriting 6-3-5** (28.11.), bisher „Später“ (2.3) | – | „mach 1-3 sofort in voller ausbaustufe“ und „mach so viel wie möglich parallel“. Eine geführte Methode im Katalog, allein und in einer Agenda: Frage vorstellen, Schreibrunden, alle Blätter aufdecken, bündeln (mit „Ordnen“), verdeckt wählen, Ergebnis. Gruppen aus höchstens sechs Personen nach der Zufallsbildung von M4 (drei bis sechs, unter drei eine Gruppe), ein Blatt je Person, je Runde bis zu drei Ideen auf das Blatt vor einem, sichtbar nur dessen frühere Reihen ohne Namen; so viele Runden wie die größte Gruppe Plätze hat, 5 Minuten je Runde (2 bis 10 auf `/neu` und im „Ablauf“), weiter durch den einen Wecker und durch „Nächste Runde“, die letzte Runde wartet auf „Weiter“. Gebaut, am 29.11. lokal zusammengeführt, nicht deployt; nach dem Review (29.11.) sendet der Browser Ungesendetes beim Verlassen eines Felds und kurz vor Ablauf der Zeit, und nach „Zurück“ hinter das Aufdecken sind die Runden vorbei; Stand in PLAN-METHODEN.md |
 | 38 | **Zettel-Kategorien** (28.11.), eines von drei Vorhaben aus 2.3; Nr. 6 sagte „Später höchstens eine Kategorie als Zeichen und Wort, passend zu sebaro“ | – | „mach 1-3 sofort in voller ausbaustufe“. Gebaut (Abschnitt 6, „Zettel-Kategorien“): bis zu 6 Kategorien je Wand, jede ein Wort (bis 24 Zeichen) und ein Zeichen aus sebaros Icon-Satz, ohne Farbe; gesetzt auf `/neu` oder unter „Mehr“ → „Kategorien“, mit drei Vorschlägen; jeder Zettel trägt eine oder keine, gewählt beim Schreiben und Ändern; Filter mit Anzahl je Kategorie; Export nennt sie; „Ordnen“ bekommt sie nicht. Selbst entschieden: keine Farbe neben dem Zeichen (Kernregeln 4 und 20), nur die schreibende Person setzt die Kategorie ihres Zettels, auch auf Wänden mit Methode (PLAN-METHODEN.md 7) |
+| 40 | **Eigene Vorlagen** (29.11.), aufbauend auf Nr. 36 | – | „bau gerne weiter“, mit deiner Wahl von drei Vorhaben: „KI-Zusammenfassung“, „Eigene Vorlagen“ und „Doppelte Zettel erkennen“. Gebaut (Abschnitt 6, „Eigene Vorlagen“): neben den sechs Vorlagen „Eigene Felder“, 2 bis 8 Felder mit Titel und freiwilligem Hinweis, umstellbar per Tasten, aus einer Vorlage übernehmbar, auf `/neu` und unter „Mehr“ → „Vorlage“; gespeichert als Wörter der Wand in der Zeile der Vorlage, nicht übersetzt; Lücken, „In Felder ordnen“ und Export wie bei jeder Vorlage; dieselbe Vorlage heißt dieselbe Liste. Protokoll 14, kein neues Schema |
 
 ### 7.3 Noch offen
 

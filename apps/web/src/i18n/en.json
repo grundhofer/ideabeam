@@ -1142,5 +1142,30 @@
       "quote": "Quotation mark",
       "pin": "Pin"
     }
+  },
+  "customTemplate": {
+    "name": "Own fields",
+    "short": "2 to 8 fields you name yourself, each with a hint of what belongs in it if you like.",
+    "legend": "Your fields",
+    "help": "{{min}} to {{max}} fields. Each needs a title; the hint is optional and shows in an empty field. The wall stores titles and hints, and “Sort into fields” sends them to the AI.",
+    "fromLabel": "Start from a template",
+    "fromNone": "Choose a template",
+    "fromApply": "Copy into the fields",
+    "title": "Title of field {{n}}",
+    "prompt": "Hint for field {{n}}",
+    "twice": "“{{title}}” is there already. Give every field a title of its own.",
+    "keys": "Field {{n}}",
+    "up": "Move up: field {{n}}",
+    "down": "Move down: field {{n}}",
+    "remove": "Remove: field {{n}}",
+    "add": "Add a field",
+    "full": "At most {{max}} fields: remove one to add another.",
+    "emptyState": "Empty.",
+    "untitled": "Field {{n}}",
+    "saidMoved": "The field is now field {{n}} of {{of}}.",
+    "saidRemoved": "Field {{n}} is removed.",
+    "saidFrom": "The fields of “{{name}}” are copied. You can change them.",
+    "replaced": "Your earlier fields are replaced.",
+    "saidRestored": "Your earlier fields are back."
   }
 }

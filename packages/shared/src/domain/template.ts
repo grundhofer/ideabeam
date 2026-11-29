@@ -3,6 +3,14 @@
 
 import * as z from "zod/mini";
 import { hexIdSchema } from "../ids.js";
+import {
+  CUSTOM_FIELDS_MAX,
+  CUSTOM_FIELDS_MIN,
+  CUSTOM_TEMPLATE,
+  customColumns,
+  customFieldSchema,
+  customFieldsSchema,
+} from "./custom-template.js";
 
 // Templates with gap hints („Vorlagen mit Lücken-Hinweis“, PLAN.md 7.2, no. 36): a wall may begin with fixed fields
 // on its surface, regions with a title and a one-line prompt of what belongs there. A template is no method: it has
@@ -54,30 +62,56 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
 export const templateLanguageSchema = z.enum(["de", "en"]);
 export type TemplateLanguage = z.infer<typeof templateLanguageSchema>;
 
-/** What `POST /api/walls` and `admin.template.set` ask for: a template and the language of its fields' titles. */
-export const templateRequestSchema = z.strictObject({ id: templateIdSchema, language: templateLanguageSchema });
+/** What `POST /api/walls` and `admin.template.set` ask for: a template of the catalogue and the language of its
+ *  fields' titles, or a custom template („Eigene Felder“, domain/custom-template.ts) with its fields' titles and
+ *  prompts as the moderation typed them (`language`: its browser's, for the words around them). */
+export const templateRequestSchema = z.discriminatedUnion("id", [
+  z.strictObject({ id: templateIdSchema, language: templateLanguageSchema }),
+  z.strictObject({ id: z.literal(CUSTOM_TEMPLATE), language: templateLanguageSchema, fields: customFieldsSchema }),
+]);
 export type TemplateRequest = z.infer<typeof templateRequestSchema>;
+
+/** How many fields a template asked for has. */
+export function requestFieldCount(request: TemplateRequest): number {
+  return request.id === CUSTOM_TEMPLATE ? request.fields.length : TEMPLATES[request.id].fields.length;
+}
 
 /** The longest key of a field: the catalogue's keys are single words. */
 const FIELD_KEY_MAX = 40;
 /** The most fields a template has: room above the catalogue's seven. */
 export const MAX_TEMPLATE_FIELDS = 12;
 
+const fieldKeySchema = z.string().check(z.minLength(1), z.maxLength(FIELD_KEY_MAX));
+
 /** A wall's template as it stores it (`meta 'template'`) and sends it in every `sync`: which template, the language
- *  of its words, and for each field the group that stands for it, in the template's order. */
-export const wallTemplateSchema = z.object({
-  id: templateIdSchema,
-  language: templateLanguageSchema,
-  fields: z
-    .array(
-      z.object({
-        key: z.string().check(z.minLength(1), z.maxLength(FIELD_KEY_MAX)),
-        groupId: hexIdSchema,
-      }),
-    )
-    .check(z.minLength(1), z.maxLength(MAX_TEMPLATE_FIELDS)),
-});
+ *  of its words, and for each field the group that stands for it, in the template's order. A custom template
+ *  (protocol 14) carries each field's title and prompt beside it: they are the wall's own text, not the catalogue's. */
+export const wallTemplateSchema = z.discriminatedUnion("id", [
+  z.object({
+    id: templateIdSchema,
+    language: templateLanguageSchema,
+    fields: z
+      .array(z.object({ key: fieldKeySchema, groupId: hexIdSchema }))
+      .check(z.minLength(1), z.maxLength(MAX_TEMPLATE_FIELDS)),
+  }),
+  z.object({
+    id: z.literal(CUSTOM_TEMPLATE),
+    language: templateLanguageSchema,
+    fields: z
+      .array(
+        z.object({
+          key: fieldKeySchema,
+          groupId: hexIdSchema,
+          title: customFieldSchema.shape.title,
+          prompt: customFieldSchema.shape.prompt,
+        }),
+      )
+      .check(z.minLength(CUSTOM_FIELDS_MIN), z.maxLength(CUSTOM_FIELDS_MAX)),
+  }),
+]);
 export type WallTemplate = z.infer<typeof wallTemplateSchema>;
+/** The id of a wall's template: one of the catalogue's, or a custom template's. */
+export type WallTemplateId = WallTemplate["id"];
 
 // ───────────────────────── where the fields lie ─────────────────────────
 
@@ -87,14 +121,36 @@ export const TEMPLATE_FIELD_WIDTH = 832;
 export const TEMPLATE_FIELD_HEIGHT = 720;
 const TEMPLATE_FIELD_GAP = 64;
 
+/** How a template's fields lie: how many, and how many side by side. */
+export interface TemplateLayout {
+  count: number;
+  columns: number;
+}
+
+/** How the fields of a template lie: the catalogue's columns, or a custom template's by its count
+ *  (`customColumns`). */
+export function templateLayout(
+  template: { id: TemplateId } | { id: typeof CUSTOM_TEMPLATE; fields: { length: number } },
+): TemplateLayout {
+  if (template.id === CUSTOM_TEMPLATE) {
+    return { count: template.fields.length, columns: customColumns(template.fields.length) };
+  }
+  return { count: TEMPLATES[template.id].fields.length, columns: TEMPLATES[template.id].columns };
+}
+
 /** The frames of a template's fields, in their order: rows of `columns`, a shorter last row centred. `top`: where
  *  the first row begins; below what the wall holds already when the template comes later (`fieldsTop`, domain/
  *  agenda.ts). */
-export function templateBoxes(templateId: TemplateId, top = 0): Array<{ x: number; y: number; w: number; h: number }> {
-  const { fields, columns } = TEMPLATES[templateId];
-  const count = fields.length;
+export function templateBoxes(
+  template: TemplateId | TemplateLayout,
+  top = 0,
+): Array<{ x: number; y: number; w: number; h: number }> {
+  const { count, columns } =
+    typeof template === "string"
+      ? { count: TEMPLATES[template].fields.length, columns: TEMPLATES[template].columns }
+      : template;
   const step = TEMPLATE_FIELD_WIDTH + TEMPLATE_FIELD_GAP;
-  return fields.map((_, at) => {
+  return Array.from({ length: count }, (_, at) => {
     const row = Math.floor(at / columns);
     const inRow = Math.min(columns, count - row * columns);
     const offset = ((columns - inRow) * step) / 2;

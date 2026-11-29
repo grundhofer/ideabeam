@@ -28,7 +28,7 @@ import {
   fieldGroupIds,
   fieldPrompt,
   takesTemplate,
-  TEMPLATES,
+  requestFieldCount,
   templateFields,
   templateNumbers,
   wallTemplateSchema,
@@ -464,7 +464,7 @@ export class WallRoom extends DurableObject<Env> {
     // the template's fields (PLAN.md 7.2, no. 36): groups like the method's, one row each, and the template's row
     // that says which group is which field; not for a method that brings fields of its own
     if (creation.template !== undefined && takesTemplate(agenda.items[0]?.methodId ?? "free")) {
-      const ids = TEMPLATES[creation.template.id].fields.map(() => generateSecret());
+      const ids = Array.from({ length: requestFieldCount(creation.template) }, () => generateSecret());
       const { template, groups } = templateFields(creation.template, ids, 0, 1);
       for (const group of groups) this.writeGroup(group, 0);
       this.setMeta("template", JSON.stringify({ seq: 0, template }));
@@ -1561,7 +1561,7 @@ export class WallRoom extends DurableObject<Env> {
           content.notes.map((note) => ({ y: note.y + estimateNoteHeight(note.text) })),
           0,
         ),
-      ids: request === null ? [] : TEMPLATES[request.id].fields.map(() => generateSecret()),
+      ids: request === null ? [] : Array.from({ length: requestFieldCount(request) }, () => generateSecret()),
       seenByAll: this.stepNow().seen === "all",
       ownFields: !takesTemplate(agenda.items[0]?.methodId ?? "free"),
     });
