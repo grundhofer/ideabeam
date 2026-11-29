@@ -1150,6 +1150,58 @@ Kategorien Schema 7.
   links nach rechts. (6) Der Wechsel der Vorlage unterliegt der Bremse des Tages (er schreibt Gruppen), anders als ein
   Schritt der Moderation.
 
+### KI-Zusammenfassung (7.2, Nr. 39)
+
+**Stand (29.11.2026):** gebaut auf dem Zweig `ki-zusammenfassung`, parallel zu „Eigene Vorlagen“ und „Doppelte Zettel
+erkennen“, von dir nicht abgenommen, nicht gepusht, nicht deployt. Protokoll 14 (die führende Sitzung nummeriert beim
+Zusammenführen), kein neues Schema: die Zusammenfassung ist eine Zeile `meta 'summary'`.
+
+- **Was es tut.** Die Moderation drückt „Zusammenfassen“: als Textaktion in der Leiste der Wand neben „Neue Gruppe“, wo
+  „Ordnen“ angeboten wird, sonst und auf dem Handy unter „Mehr“. Der Dialog sagt zuerst, wohin die Texte gehen, und
+  fragt (unter der Taste im Stand hätte die Zeile die Fläche so niedrig gemacht, dass sie Gruppen abschnitt). Angeboten nur, wenn die Wand Gruppen mit Zetteln hat und alle alle Zettel sehen; nie als zweite Hauptaktion.
+  Die KI schreibt je Gruppe ein bis zwei Sätze und für die ganze Wand zwei bis vier, in der Sprache des Browsers der
+  Moderation, aus der Frage (bei mehreren Methoden der Frage der Methode), den Titeln der Gruppen und den Texten ihrer
+  Zettel; keine Namen, keine Kennungen, keine Kategorien, keine Zettel ohne Gruppe.
+- **Prüfung der Antwort** (`packages/arrange/src/summary.ts`): genau `groups` und `overall`; die Schlüssel von `groups`
+  sind Nummern der gefragten Gruppen und nichts sonst; jeder Text eine Zeile innerhalb seiner Grenze (400 Zeichen je
+  Gruppe, 1.000 für die Wand). Was das bricht, ist keine Antwort und wird noch einmal gefragt (zweite Anfrage neben einer
+  langsamen nach 20 Sekunden, wie bei „Ordnen“), nie gekürzt. Eine Gruppe ohne Satz bleibt ohne.
+- **Wege.** Der Worker fragt Workers AI (`POST /api/walls/:id/summary`, dieselbe Anfrage wie `/arrange`; zählt einen der
+  sechs Läufe der Wand und gegen das Neuronen-Budget, Schätzung wie „Ordnen“ für so viele Zettel); das Durable Object
+  gibt nur heraus (`summaryInput`) und ruft nie die KI. Mit eigenem Schlüssel fragt der Browser den Anbieter
+  (`summariseWithKey` in `key-run.ts`, alle Anbieter samt „Eigene Adresse“). Lokal und in Tests antwortet der
+  Platzhalter (`fake.ts`: Titel, Zahl und erster Zettel je Gruppe).
+- **Vorschau** im Dialog nur bei der Moderation: jeder Text in einem Feld mit Grenze, „Übernehmen“ oder „Verwerfen“. Ein
+  leerer Text der ganzen Wand wird nicht übernommen; leere Gruppensätze und Sätze zu inzwischen gelöschten Gruppen
+  fallen weg. „Übernehmen“ ist `admin.summary.set` (eine Zeile), alle bekommen `summary.changed`; im `sync` steht
+  `summary`.
+- **Anzeige.** In der Liste oben ein Abschnitt „Zusammenfassung“ („Von der KI geschrieben, von der Moderation
+  übernommen.“) und unter jeder Gruppenüberschrift ihre Sätze; auf der Fläche in der Spalte neben ihr (unter ihr auf dem
+  Handy), mit den Gruppen als Zeilen. Ändern sich Gruppen oder ihre Zettel danach, sagt eine ruhige Zeile, dass die
+  Zusammenfassung älter ist: aus dem Fingerabdruck (`summaryFingerprint`: Kennungen, Titel, Zettel und ihre Texte der
+  Gruppen mit Zetteln, nicht ihre Reihenfolge oder ihr Ort), im Browser gerechnet, ohne Zeile. „Mehr“ → „Zusammenfassung
+  entfernen“ fragt und nimmt sie für alle weg.
+- **Export:** Abschnitt „Zusammenfassung“ unter dem Kopf, als Text der KI gekennzeichnet, mit der Zeile, wenn sie älter
+  ist; unter jeder Gruppe „_Zusammenfassung der KI: …_“.
+- **Zeilen.** „Übernehmen“: eine Zeile; „Entfernen“: eine Zeile (die Zeile behält die Nummer der Änderung); dasselbe
+  noch einmal: keine. Der Lauf beim Worker: die zwei Zeilen des Zählers wie „Ordnen“. Die Zeile „älter als die Wand“:
+  keine. Kein Schreiben je Ereignis dazu.
+- **Datenschutz** 3.1 (was gespeichert wird), 3.4 („Zusammenfassen“, Marke `zusammenfassen`) und 3.5, deutsch und
+  englisch.
+- **Geprüft:** Regeln (Quelle, Fingerabdruck, Schema, Entscheidung, Rahmen, Export), Anfrage und Prüfung samt Platzhalter
+  in `packages/arrange`, Worker in workerd (Route mit eigener KI: Prompt ohne Namen, Antwort unter den Gruppen,
+  gezählter Lauf, zweiter Versuch, Ablehnungen vor jedem Aufruf; Befehl über den Socket: an alle, eine Zeile, im `sync`,
+  Entfernen, Rechte, verdeckt; Export), App-Einheiten (Store mit Worker und eigenem Schlüssel), Ende-zu-Ende (Abnahme mit
+  zwei Browsern und dem Export, nur Tastatur, eigener Schlüssel mit `page.route`, „Mehr“ neben einer ausgezählten Wahl)
+  und fünf Sichten in `tests/screens.spec.ts`. Nicht geprüft: ein echtes Modell (Workers AI oder ein Anbieter) mit
+  diesem Prompt, also weder Güte noch Dauer noch Neuronen; ein Screenreader von Hand; Safari, Firefox, ein Telefon.
+- Entscheidungen beim Bau: (1) Die Gruppen heißen im Prompt nach ihrer Nummer, die Kennungen gehen nicht hinaus; die
+  Antwort nennt Nummern, die geprüft werden. (2) Zu lange Texte werden abgelehnt, nicht gekürzt. (3) Auf der Fläche
+  steht die Zusammenfassung in der Spalte neben ihr, nicht in den Rahmen. (4) Wer übernimmt, wird nicht gespeichert.
+  (5) Die Moderation darf eine Zusammenfassung jederzeit entfernen, auch wenn Zettel verdeckt sind; übernommen wird nur,
+  wenn alle alles sehen. (6) Keine Bremse des Tages beim Übernehmen, wie bei jedem Schritt der Moderation. (7) Der Eintrag steht in der Leiste und
+  fragt zuerst, statt im Stand mit der Zeile darunter (`docs/sebaro-luecken.md`, A27).
+
 ## 7 Risiken und offene Fragen
 
 ### 7.1 Risiken
@@ -1216,6 +1268,7 @@ Kategorien Schema 7.
 | 36 | **Vorlagen mit Lücken-Hinweis** (28.11.), aus 2.3 „Später“ | – | „mach 1-3 sofort in voller ausbaustufe“ und „mach so viel wie möglich parallel“. Gebaut: sechs Vorlagen in eigenen Worten (keine Namen oder Texte Dritter, insbesondere kein „Business Model Canvas“ oder „Lean Canvas“, docs/recherche-methoden.md), jedes Feld mit Titel und einer Zeile, was hineingehört; Wahl auf `/neu` und unter „Mehr“ → „Vorlage“; Lücken-Hinweis (leer, weniger als 2 Zettel) als Text; „In Felder ordnen“ über Cloudflare und mit eigenem Schlüssel; Export je Feld. Stand unter „Vorlagen mit Lücken-Hinweis“ in Abschnitt 6 |
 | 37 | **Brainwriting 6-3-5** (28.11.), bisher „Später“ (2.3) | – | „mach 1-3 sofort in voller ausbaustufe“ und „mach so viel wie möglich parallel“. Eine geführte Methode im Katalog, allein und in einer Agenda: Frage vorstellen, Schreibrunden, alle Blätter aufdecken, bündeln (mit „Ordnen“), verdeckt wählen, Ergebnis. Gruppen aus höchstens sechs Personen nach der Zufallsbildung von M4 (drei bis sechs, unter drei eine Gruppe), ein Blatt je Person, je Runde bis zu drei Ideen auf das Blatt vor einem, sichtbar nur dessen frühere Reihen ohne Namen; so viele Runden wie die größte Gruppe Plätze hat, 5 Minuten je Runde (2 bis 10 auf `/neu` und im „Ablauf“), weiter durch den einen Wecker und durch „Nächste Runde“, die letzte Runde wartet auf „Weiter“. Gebaut, am 29.11. lokal zusammengeführt, nicht deployt; nach dem Review (29.11.) sendet der Browser Ungesendetes beim Verlassen eines Felds und kurz vor Ablauf der Zeit, und nach „Zurück“ hinter das Aufdecken sind die Runden vorbei; Stand in PLAN-METHODEN.md |
 | 38 | **Zettel-Kategorien** (28.11.), eines von drei Vorhaben aus 2.3; Nr. 6 sagte „Später höchstens eine Kategorie als Zeichen und Wort, passend zu sebaro“ | – | „mach 1-3 sofort in voller ausbaustufe“. Gebaut (Abschnitt 6, „Zettel-Kategorien“): bis zu 6 Kategorien je Wand, jede ein Wort (bis 24 Zeichen) und ein Zeichen aus sebaros Icon-Satz, ohne Farbe; gesetzt auf `/neu` oder unter „Mehr“ → „Kategorien“, mit drei Vorschlägen; jeder Zettel trägt eine oder keine, gewählt beim Schreiben und Ändern; Filter mit Anzahl je Kategorie; Export nennt sie; „Ordnen“ bekommt sie nicht. Selbst entschieden: keine Farbe neben dem Zeichen (Kernregeln 4 und 20), nur die schreibende Person setzt die Kategorie ihres Zettels, auch auf Wänden mit Methode (PLAN-METHODEN.md 7) |
+| 39 | **KI-Zusammenfassung** (29.11.), eines von drei Vorhaben, die parallel gebaut werden (mit „Eigene Vorlagen“ und „Doppelte Zettel erkennen“) | – | „bau gerne weiter“, gewählt: „KI-Zusammenfassung“, „Eigene Vorlagen“ und „Doppelte Zettel erkennen“. Gebaut (Abschnitt 6, „KI-Zusammenfassung“): Die Moderation lässt die KI eine Wand zusammenfassen, sobald sie Gruppen mit Zetteln hat und alle alle Zettel sehen; je Gruppe ein bis zwei Sätze, für die ganze Wand zwei bis vier, in der Sprache des Browsers der Moderation, nur aus Frage, Gruppentiteln und Zetteltexten (keine Namen). Über Cloudflare (`POST /api/walls/:id/summary`, zählt als Lauf der Wand und gegen das Neuronen-Budget) oder mit eigenem Schlüssel (alle Anbieter samt „Eigene Adresse“). Vorschau nur für die Moderation, jeder Text änderbar, „Übernehmen“ oder „Verwerfen“; übernommen sehen sie alle (Liste oben und unter jeder Gruppe, neben der Fläche), mit einer ruhigen Zeile, sobald sich die Gruppen geändert haben; „Mehr“ → „Zusammenfassung entfernen“. Export mit Abschnitt „Zusammenfassung“. Protokoll 14 |
 
 ### 7.3 Noch offen
 
