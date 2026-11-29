@@ -181,6 +181,8 @@ test("while the notes are hidden, the category of somebody else's note reaches n
   await page.getByRole("combobox", { name: "Kategorie" }).selectOption({ label: "Idee" });
   await page.keyboard.press("Enter");
   await expect(note(page, "Annas Idee").locator(".app-category")).toHaveText("Kategorie: Idee");
+  // The note is shown optimistically. Wait for the server's copy before observing the other participant's frames.
+  await expect.poll(() => frames.join("\n")).toContain('"text":"Annas Idee"');
   const before = frames.length;
 
   // Ben writes in a browser of his own, with a category, and changes it
