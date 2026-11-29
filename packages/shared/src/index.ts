@@ -26,4 +26,5 @@ export * from "./methods/catalogue.js";
 export * from "./methods/texts.js";
 export * from "./domain/template.js";
 export * from "./domain/fields.js";
+export * from "./domain/merge.js";
 export * from "./templates/texts.js";

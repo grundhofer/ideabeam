@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Sebastian Grundhöfer
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { GROUP_TITLE_MAX } from "@ideabeam/shared";
+import { GROUP_TITLE_MAX, MERGE_SET_MAX, NOTE_TEXT_MAX } from "@ideabeam/shared";
 import { clip } from "./answers.js";
 import { modelSetting, neuronsOf } from "./model.js";
 import { MAX_THEMES, type ModelRequest } from "./prompts.js";
@@ -14,6 +14,10 @@ import type { Ask, ArrangeStep, ModelAnswer } from "./run.js";
 // Its rule: **a note belongs with the notes that begin with the same word.** The themes are the first words of the
 // notes, the most frequent first; a note whose first word is no theme goes to the last one. A test that wants two
 // groups writes notes that begin with two words.
+//
+// „Doppelte Zettel erkennen“ (duplicates.ts) follows the same rule: **notes that begin with the same word say the
+// same.** Each such word of two or more notes is a set (at most MERGE_SET_MAX notes, the first of them), and its text
+// is „Zusammen: “ before the first note's text, so a test can tell the proposed text from every note's.
 //
 // It reads the notes back out of the prompt, so it knows the prompts' layout (prompts.ts) and breaks with it: the
 // tests of this package hold the two together. It is no model and must never stand in for one in a deployment.
@@ -70,9 +74,26 @@ function assignedOf(request: ModelRequest): unknown {
   return Object.fromEntries(notes.map((text, index) => [String(index + 1), byWord.get(firstWord(text)) ?? last]));
 }
 
+function duplicatesOf(request: ModelRequest): unknown {
+  const texts = listAfter(request.user, "sticky notes from the board:\n");
+  const byWord = new Map<string, number[]>();
+  texts.forEach((text, index) => {
+    const word = firstWord(text);
+    if (word !== "") byWord.set(word, [...(byWord.get(word) ?? []), index + 1]);
+  });
+  const sets = [...byWord.values()]
+    .filter((numbers) => numbers.length >= 2)
+    .map((numbers) => ({
+      notes: numbers.slice(0, MERGE_SET_MAX),
+      text: clip(`Zusammen: ${texts[(numbers[0] ?? 1) - 1] ?? ""}`, NOTE_TEXT_MAX),
+    }));
+  return { sets };
+}
+
 const ANSWERS: Record<ArrangeStep, (request: ModelRequest) => unknown> = {
   themes: themesOf,
   assign: assignedOf,
+  duplicates: duplicatesOf,
 };
 
 /** The stand-in, as the function a run asks through. What it says a call used is reckoned from the lengths of the

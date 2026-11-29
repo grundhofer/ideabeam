@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 export * from "./answers.js";
+export * from "./duplicates.js";
 export * from "./fake.js";
 export * from "./fields.js";
 export * from "./layout.js";

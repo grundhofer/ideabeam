@@ -18,6 +18,7 @@ import type { ResolvedAgenda } from "./agenda.js";
 import { numbersOf } from "./arrange.js";
 import { withKnownCategory, type Category } from "./categories.js";
 import { NO_CLOCK, stoppedClock } from "./clock.js";
+import { mergeNumbers } from "./merge.js";
 import { templateNumbers } from "./fields.js";
 import { NO_STEP, stepContext, type StepContext } from "./flow.js";
 import { decide, type WallReader } from "./rules.js";
@@ -65,6 +66,9 @@ export interface WallState extends WallContent {
   /** The run that arranged the wall last, while the moderation can take it back (`admin.arrange.undo` names it), or
    *  null: there is nothing to take back. */
   arrangeRun: string | null;
+  /** The last merge of notes that said the same, while the moderation can take it back (`admin.merge.undo` names it),
+   *  or null (domain/merge.ts). */
+  mergeRun: string | null;
   /** The votes of the steps the wall has entered that vote (domain/vote.ts): options, budget, counted or not. */
   votes: VoteRound[];
   /** This person's own ballot in the step the wall is in, as the wall stored it, or null. */
@@ -110,6 +114,7 @@ export const initialWallState: WallState = {
   hidden: 0,
   clock: NO_CLOCK,
   arrangeRun: null,
+  mergeRun: null,
   votes: [],
   ballot: null,
   voted: 0,
@@ -145,6 +150,7 @@ export function applyServerEvent(state: WallState, event: ServerEvent): WallStat
         hidden: event.hidden,
         clock: event.clock,
         arrangeRun: event.arrangeRun,
+        mergeRun: event.mergeRun ?? null,
         votes: event.votes,
         ballot: event.ballot,
         voted: event.voted,
@@ -210,6 +216,26 @@ export function applyServerEvent(state: WallState, event: ServerEvent): WallStat
         ...applyChange(state, event),
         arrangeRun: null,
         ...numbered(state, event.seq, numbersOf(event)),
+      };
+    // notes that said the same were merged: the notes that stay have their new text, the others are gone
+    case "notes.merged":
+      return {
+        ...state,
+        notes: event.deleted
+          .reduce((notes, noteId) => without(notes, noteId), state.notes)
+          .map((note) => withText(note, event.kept)),
+        mergeRun: event.runId,
+        ...numbered(state, event.seq, mergeNumbers(event)),
+      };
+    // the merge was taken back: the notes that went are back, the notes that stayed have their text again
+    case "notes.unmerged":
+      return {
+        ...state,
+        notes: event.notes
+          .reduce((notes, note) => place(without(notes, note.id), note, madeBefore), state.notes)
+          .map((note) => withText(note, event.kept)),
+        mergeRun: null,
+        ...numbered(state, event.seq, mergeNumbers(event)),
       };
     case "wall.occupancy":
       // somebody else changed a note this browser may not read: the change's number, and how many are hidden now
@@ -338,6 +364,12 @@ export function applyServerEvent(state: WallState, event: ServerEvent): WallStat
  *  frame carries the last of its numbers. */
 function numbered(state: WallState, seq: number, took = 1): Pick<WallState, "seq" | "gap"> {
   return { seq, gap: state.gap || seq !== state.seq + took };
+}
+
+/** A note with the text a merge or its undo gives it, where it names the note. */
+function withText(note: Note, texts: ReadonlyArray<{ noteId: string; text: string; updatedAt: number }>): Note {
+  const given = texts.find((one) => one.noteId === note.id);
+  return given === undefined ? note : { ...note, text: given.text, updatedAt: given.updatedAt };
 }
 
 /** The turns with one step's as it stands now. */

@@ -33,8 +33,8 @@ import {
 // slow as its slowest call. When to hedge, and the clock that says so, are handed in (`ArrangeTiming`): without them
 // nothing is hedged.
 
-/** Which step of a run a call belongs to. */
-export type ArrangeStep = "themes" | "assign";
+/** Which step of a run a call belongs to. `duplicates`: the one call of „Doppelte Zettel erkennen“ (duplicates.ts). */
+export type ArrangeStep = "themes" | "assign" | "duplicates";
 
 /** What one call used. */
 export interface CallUsage {
@@ -66,7 +66,7 @@ export interface ArrangeTiming {
  *  neighbours are done. So the second call is made where a healthy one would have answered. The Worker hedges by
  *  these times, and so does a browser that asks a provider with the moderation's own key, where they are not
  *  measured. */
-export const HEDGE_AFTER_MS: Record<ArrangeStep, number> = { themes: 15_000, assign: 12_000 };
+export const HEDGE_AFTER_MS: Record<ArrangeStep, number> = { themes: 15_000, assign: 12_000, duplicates: 15_000 };
 
 /** What a run used: the calls it made, how many of them gave nothing readable, how many were the second call of a
  *  hedge, and the sum of what they used. */
@@ -105,11 +105,14 @@ export interface ArrangeInput {
   fields?: readonly Theme[];
 }
 
-/** Arranges the notes: asks the model for themes and for each note's theme, checks every answer, and returns the
- *  proposal. With `timing`, a call that is slow is hedged. Never throws for what the model does. */
-export async function arrange(input: ArrangeInput, ask: Ask, timing?: ArrangeTiming): Promise<ArrangeRun> {
-  const { question, notes, language } = input;
-  const usage: RunUsage = { calls: 0, failed: 0, hedged: 0, neurons: 0, inputTokens: 0, outputTokens: 0 };
+/** How a run asks (`arrange`, and „Doppelte Zettel erkennen“, duplicates.ts): one request, attempted at most twice,
+ *  each attempt with the second call beside a slow one where `timing` is handed in; the first answer that `read` can
+ *  make something of, or null. What every call used is added to `usage`. */
+export function asker(
+  ask: Ask,
+  usage: RunUsage,
+  timing?: ArrangeTiming,
+): <T>(request: ModelRequest, step: ArrangeStep, read: (content: unknown) => T | null) => Promise<T | null> {
   const spend = (used: CallUsage | null) => {
     if (used === null) return;
     usage.neurons += used.neurons;
@@ -192,6 +195,16 @@ export async function arrange(input: ArrangeInput, ask: Ask, timing?: ArrangeTim
     }
     return null;
   }
+
+  return asked;
+}
+
+/** Arranges the notes: asks the model for themes and for each note's theme, checks every answer, and returns the
+ *  proposal. With `timing`, a call that is slow is hedged. Never throws for what the model does. */
+export async function arrange(input: ArrangeInput, ask: Ask, timing?: ArrangeTiming): Promise<ArrangeRun> {
+  const { question, notes, language } = input;
+  const usage: RunUsage = { calls: 0, failed: 0, hedged: 0, neurons: 0, inputTokens: 0, outputTokens: 0 };
+  const asked = asker(ask, usage, timing);
 
   const [, most] = themeCounts(notes.length);
   const { fields } = input;
