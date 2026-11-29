@@ -181,6 +181,8 @@ test("while the notes are hidden, the category of somebody else's note reaches n
   await page.getByRole("combobox", { name: "Kategorie" }).selectOption({ label: "Idee" });
   await page.keyboard.press("Enter");
   await expect(note(page, "Annas Idee").locator(".app-category")).toHaveText("Kategorie: Idee");
+  // the note shows before the wall's echo of it: count from that echo on, it carries her own category
+  await expect.poll(() => frames.some((frame) => frame.includes('"type":"ack"'))).toBe(true);
   const before = frames.length;
 
   // Ben writes in a browser of his own, with a category, and changes it

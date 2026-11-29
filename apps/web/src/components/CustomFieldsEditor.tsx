@@ -3,9 +3,11 @@
 // the field's title (required) and its prompt (optional, one line), numbered; every row has its keys „Nach oben“,
 // „Nach unten“ and „Entfernen“, buttons all of them: no dragging, and after a key moved a row the focus goes with it
 // to the same key in its new place (as components/AgendaBuilder.tsx does). „Feld hinzufügen“ under the rows.
-// „Aus Vorlage übernehmen“ fills the rows with the fields of one of the six templates, in the browser's language, to
-// be edited. A fault (a title missing, too long or another field's; a prompt too long) stands at its field. Every key
-// is a plain button and Enter in a field sends nothing: inside the dialog's form either would close it.
+// „Mit einer Vorlage beginnen“ and its key „In die Felder kopieren“ fill the rows with the fields of one of the six
+// templates, in the browser's language, to be edited (the verb „übernehmen“ stays the dialog's, which sends). Rows
+// with text it replaced come back with „Rückgängig“ beside the line that says so, until the list changes again. A
+// fault (a title missing, too long or another field's; a prompt too long) stands at its field. Every key is a plain
+// button and Enter in a field sends nothing: inside the dialog's form either would close it.
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -43,6 +45,8 @@ export function CustomFieldsEditor({ id, lang, drafts, faults, onChange }: Props
   const { t } = useTranslation();
   const [from, setFrom] = useState<TemplateId | "">("");
   const [said, setSaid] = useState("");
+  // the rows a copy replaced while they had text, and the list the copy made: „Rückgängig“ stands while it is shown
+  const [undo, setUndo] = useState<{ before: CustomFieldDraft[]; after: CustomFieldDraft[] } | null>(null);
   const keys = useRef(new Map<string, HTMLElement>());
   const focus = useRef<Focus>(null);
   // the focus follows what a key moved, once the list shows where it went
@@ -89,8 +93,20 @@ export function CustomFieldsEditor({ id, lang, drafts, faults, onChange }: Props
     const next = fieldsFromTemplate(lang, from);
     const first = next[0];
     if (first !== undefined) focus.current = { key: first.id, part: "title" };
+    const typed = drafts.some((draft) => draft.title.trim() !== "" || draft.prompt.trim() !== "");
+    setUndo(typed ? { before: drafts, after: next } : null);
     onChange(next);
     setSaid(t("customTemplate.saidFrom", { name: templateTexts(lang, from).name }));
+  };
+  // shown only while the list is still the one the copy made: any edit after it ends the offer
+  const undoable = undo !== null && undo.after === drafts;
+  const restore = () => {
+    if (undo === null) return;
+    const first = undo.before[0];
+    if (first !== undefined) focus.current = { key: first.id, part: "title" };
+    onChange(undo.before);
+    setUndo(null);
+    setSaid(t("customTemplate.saidRestored"));
   };
 
   const titleFault = (fault: CustomFieldFault | undefined, n: number, title: string) => {
@@ -130,6 +146,14 @@ export function CustomFieldsEditor({ id, lang, drafts, faults, onChange }: Props
           {t("customTemplate.fromApply")}
         </button>
       </div>
+      {undoable && (
+        <p className="sb-field__help app-custom-fields__replaced">
+          {t("customTemplate.replaced")}
+          <button className="sb-text-action" type="button" onClick={restore}>
+            {t("common.undo")}
+          </button>
+        </p>
+      )}
       <ol className="app-custom-fields__rows">
         {drafts.map((draft, at) => {
           const n = at + 1;

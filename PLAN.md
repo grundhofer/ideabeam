@@ -1160,10 +1160,11 @@ abgenommen. Protokoll 14 (die führende Sitzung nummeriert beim Zusammenführen 
 - **Was es tut.** Neben „Ohne Vorlage“ und den sechs Vorlagen gibt es „Eigene Felder“: 2 bis 8 Felder, jedes mit
   Titel (Pflicht, höchstens 60 Zeichen wie ein Gruppentitel) und einem freiwilligen Hinweis (eine Zeile, höchstens
   120). Felder hinzufügen, entfernen (nicht unter zwei) und mit „Nach oben“ und „Nach unten“ umstellen, alles Knöpfe
-  und mit der Tastatur bedienbar. „Aus Vorlage übernehmen“ füllt die Zeilen mit den Feldern einer der sechs Vorlagen in
-  der Sprache des Browsers, danach sind es Wörter der Wand. Auf `/neu` und unter „Mehr“ → „Vorlage“ (derselbe Dialog,
-  er öffnet mit den eigenen Feldern der Wand). Fehler stehen am Feld (fehlt, zu lang, doppelt; doppelt heißt gleich
-  ohne Groß- und Kleinschreibung und Leerzeichen am Rand).
+  und mit der Tastatur bedienbar. „Mit einer Vorlage beginnen“ → „In die Felder kopieren“ füllt die Zeilen mit den
+  Feldern einer der sechs Vorlagen in der Sprache des Browsers, danach sind es Wörter der Wand; ersetzt das Zeilen mit
+  Text, holt „Rückgängig“ sie zurück, bis die Liste sich wieder ändert. Auf `/neu` und unter „Mehr“ → „Vorlage“
+  (derselbe Dialog, er öffnet mit den eigenen Feldern der Wand). Fehler stehen am Feld (fehlt, zu lang, doppelt;
+  doppelt heißt gleich ohne Groß- und Kleinschreibung und Leerzeichen am Rand).
 - **Gespeichert** als Vorlage der Wand: `meta 'template'` mit `id: "eigene"` und je Feld Schlüssel (`f1` …), Gruppe,
   Titel und Hinweis (`packages/shared/src/domain/custom-template.ts`, `wallTemplateSchema`). Die Wörter sind Text der
   Wand, nicht des Katalogs: Sie werden für niemanden übersetzt, auch nicht im Export. Alle sehen sie (die Zeile verrät
@@ -1194,8 +1195,9 @@ abgenommen. Protokoll 14 (die führende Sitzung nummeriert beim Zusammenführen 
   `page.route`, englischer Browser, 2, 5 und 8 Felder) und drei neue Sichten in `tests/screens.spec.ts`. Nicht
   geprüft: ein Screenreader von Hand, Safari und Firefox, ein Telefon in der Hand.
 - Entscheidungen beim Bau: (1) Kennung `eigene`, Schlüssel nach Platz. (2) Titelgrenze 60 wie ein Gruppentitel. (3)
-  Zwei leere Felder zum Start. (4) „Aus Vorlage übernehmen“ als Auswahl mit Textaktion, nicht sofort beim Wählen. (5)
-  Gleich ist nur die identische Liste (siehe oben).
+  Zwei leere Felder zum Start. (4) „Mit einer Vorlage beginnen“ als Auswahl mit Textaktion „In die Felder kopieren“,
+  nicht sofort beim Wählen; „übernehmen“ heißt im Dialog nur der Knopf, der sendet (Befund der Durchsicht). (5) Gleich
+  ist nur die identische Liste (siehe oben).
 
 ## 7 Risiken und offene Fragen
 

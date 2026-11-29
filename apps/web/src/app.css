@@ -1734,6 +1734,14 @@
 .app-custom-fields__from > .sb-text-action {
   min-block-size: var(--sb-size-target-touch);
 }
+/* the line after a copy replaced typed rows, its „Rückgängig“ in the run of the text */
+.app-custom-fields__replaced {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sb-space-1) var(--sb-space-3);
+  margin: var(--sb-space-0);
+}
 .app-custom-fields__rows {
   display: grid;
   margin: var(--sb-space-0);

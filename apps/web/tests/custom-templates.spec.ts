@@ -150,9 +150,19 @@ test("„Mehr“ → „Vorlage“: own fields taken from a template and edited,
   await row("Vorlage").click();
   const dialog = page.locator("#app-dlg-template");
   await dialog.getByRole("radio", { name: "Eigene Felder" }).check();
-  await dialog.getByLabel("Aus Vorlage übernehmen").selectOption({ label: "Problem, Ursachen, Folgen, Lösungen" });
-  await dialog.getByRole("button", { name: "Felder übernehmen" }).click();
   const form = dialog.getByRole("group", { name: "Deine Felder" });
+  // a copy over typed fields can be taken back, by keyboard too
+  await form.getByRole("textbox", { name: "Titel von Feld 1" }).fill("Getippt");
+  await dialog.getByLabel("Mit einer Vorlage beginnen").selectOption({ label: "Problem, Ursachen, Folgen, Lösungen" });
+  await dialog.getByRole("button", { name: "In die Felder kopieren" }).click();
+  await expect(form.getByText("Deine bisherigen Felder sind ersetzt.")).toBeVisible();
+  await form.getByRole("button", { name: "Rückgängig" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(form.getByRole("textbox", { name: /^Titel von Feld/u })).toHaveCount(2);
+  await expect(form.getByRole("textbox", { name: "Titel von Feld 1" })).toHaveValue("Getippt");
+  await expect(form.getByRole("textbox", { name: "Titel von Feld 1" })).toBeFocused();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "In die Felder kopieren" }).click();
   await expect(form.getByRole("textbox", { name: /^Titel von Feld/u })).toHaveCount(4);
   await form.getByRole("textbox", { name: "Titel von Feld 4" }).fill("ursachen");
   await dialog.getByRole("button", { name: "Übernehmen", exact: true }).click();

@@ -106,9 +106,11 @@ test("adds up to eight fields, moves them up and down with the focus, removes do
 test("takes the fields of a template in the browser's language, to be edited", async () => {
   const fetched = made();
   await chooseCustom();
-  fireEvent.change(screen.getByLabelText("Aus Vorlage übernehmen"), { target: { value: "retro" } });
-  fireEvent.click(screen.getByRole("button", { name: "Felder übernehmen" }));
+  fireEvent.change(screen.getByLabelText("Mit einer Vorlage beginnen"), { target: { value: "retro" } });
+  fireEvent.click(screen.getByRole("button", { name: "In die Felder kopieren" }));
   expect(titles()).toEqual(["Gut", "Schlecht", "Idee", "Danke"]);
+  // nothing typed was replaced: nothing to undo
+  expect(screen.queryByRole("button", { name: "Rückgängig" })).toBeNull();
   type("Titel von Feld 4", "Dank");
   submit();
   await waitFor(() => expect(useWalls.getState().walls).toHaveLength(1));
@@ -117,6 +119,30 @@ test("takes the fields of a template in the browser's language, to be edited", a
   };
   expect(body.template.fields.map((field) => field.title)).toEqual(["Gut", "Schlecht", "Idee", "Dank"]);
   expect(body.template.fields[0]?.prompt).toBe("Was lief gut und soll bleiben?");
+});
+
+test("copying a template over typed fields says so and „Rückgängig“ brings them back, until the list changes", async () => {
+  made();
+  await chooseCustom();
+  type("Titel von Feld 1", "Kosten");
+  type("Hinweis zu Feld 1 (optional)", "Was kostet es?");
+  type("Titel von Feld 2", "Nutzen");
+  fireEvent.change(screen.getByLabelText("Mit einer Vorlage beginnen"), { target: { value: "retro" } });
+  fireEvent.click(screen.getByRole("button", { name: "In die Felder kopieren" }));
+  expect(titles()).toEqual(["Gut", "Schlecht", "Idee", "Danke"]);
+  expect(screen.getByText("Deine bisherigen Felder sind ersetzt.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Rückgängig" }));
+  expect(titles()).toEqual(["Kosten", "Nutzen"]);
+  expect((screen.getByLabelText("Hinweis zu Feld 1 (optional)") as HTMLInputElement).value).toBe("Was kostet es?");
+  await waitFor(() => expect(document.activeElement?.id).toBe("app-template-custom-title-1"));
+  expect(screen.queryByRole("button", { name: "Rückgängig" })).toBeNull();
+  expect(screen.getByText("Deine bisherigen Felder sind zurück.")).toBeTruthy();
+  // copied again and then edited: the offer ends with the edit
+  fireEvent.click(screen.getByRole("button", { name: "In die Felder kopieren" }));
+  expect(screen.getByRole("button", { name: "Rückgängig" })).toBeTruthy();
+  type("Titel von Feld 4", "Dank");
+  expect(screen.queryByRole("button", { name: "Rückgängig" })).toBeNull();
+  expect(titles()).toEqual(["Gut", "Schlecht", "Idee", "Dank"]);
 });
 
 test("the preview in its row draws the fields as typed, and „Ohne Vorlage“ sends none", async () => {
