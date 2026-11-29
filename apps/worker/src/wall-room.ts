@@ -12,6 +12,10 @@ import {
   decide,
   decideAgendaSet,
   decideCategoriesSet,
+  decideSummarySet,
+  summaryFingerprint,
+  summarySource,
+  wallSummarySchema,
   decideAuto,
   decideAutoSwitch,
   decideBallot,
@@ -130,6 +134,8 @@ import {
   type StepContext,
   type StepDecision,
   type StoredNote,
+  type SummaryCommand,
+  type SummaryGroup,
   type Teams,
   type TeamsCommand,
   type TemplateCommand,
@@ -143,6 +149,7 @@ import {
   type WallInfo,
   type WallReader,
   type WallTemplate,
+  type WallSummary,
 } from "@ideabeam/shared";
 import { generateSecret, safeEqual } from "./ids.js";
 
@@ -397,6 +404,12 @@ export type DuplicatesNotes =
   | { kind: "missing" }
   | { kind: "refused"; code: "NOT_ADMIN" | "PHASE" }
   | { kind: "notes"; question: string; notes: Array<{ id: string; text: string }> };
+/** What the Worker gets when it asks for what to summarise (`summaryInput`): the question, every group that holds a
+ *  note with its title and its notes' texts, and the fingerprint of those groups; or why not. */
+export type SummaryNotes =
+  | { kind: "missing" }
+  | { kind: "refused"; code: "NOT_ADMIN" | "PHASE" | "NO_GROUPS" }
+  | { kind: "groups"; question: string; groups: SummaryGroup[]; fingerprint: string };
 
 /** What `exportFor` answers: no such wall, nobody on it under this session key, or the file. */
 export type WallExport =
@@ -566,6 +579,32 @@ export class WallRoom extends DurableObject<Env> {
     return { kind: "notes", question: promptOf(agenda, flow.step, this.getMeta("question") ?? ""), notes };
   }
 
+  /** What the AI may summarise, for the Worker's route (src/summary.ts, PLAN.md 7.2, no. 39): only for whoever holds
+   *  the wall's admin token, only while every note is seen by everybody, and only the groups that hold notes, each
+   *  with its title and its notes' ids and texts (`summarySource`): not who wrote a note, not where it lies. With them
+   *  the fingerprint the summary will keep. Reads, and writes nothing. */
+  async summaryInput(adminToken: string): Promise<SummaryNotes> {
+    if (!this.exists()) return { kind: "missing" };
+    this.migrate();
+    const stored = this.getMeta("adminToken");
+    if (stored === null || !safeEqual(adminToken, stored)) return { kind: "refused", code: "NOT_ADMIN" };
+    if (this.stepNow().seen !== "all") return { kind: "refused", code: "PHASE" };
+    const content = this.readContent();
+    const groups = summarySource(
+      content.groups,
+      content.notes,
+      fieldGroupIds(this.readTemplate().template, content.groups),
+    );
+    if (groups.length === 0) return { kind: "refused", code: "NO_GROUPS" };
+    const { flow, agenda } = this.readFlow();
+    return {
+      kind: "groups",
+      question: promptOf(agenda, flow.step, this.getMeta("question") ?? ""),
+      groups,
+      fingerprint: summaryFingerprint(groups),
+    };
+  }
+
   /** The wall as Markdown for the person behind a session key (PLAN.md 3.2, `GET /api/walls/:id/export`): through
    *  the same filter as their snapshot (`wallMarkdown` asks `notesFor`), so while the notes are hidden it holds their
    *  own and nobody else's. Only for somebody on the wall: the session key the browser joined with names them, and
@@ -597,6 +636,8 @@ export class WallRoom extends DurableObject<Env> {
       teams: this.readTeams(),
       // the template: its name, the fields still empty, an empty field's prompt
       template: this.readTemplate().template,
+      // the summary the moderation took over: a section, and the sentences under each group
+      summary: this.readSummary().summary,
       viewer: String(row.id),
       at,
       language,
@@ -725,6 +766,9 @@ export class WallRoom extends DurableObject<Env> {
         return;
       case "admin.categories.set":
         this.handleCategories(ws, participant, command);
+        return;
+      case "admin.summary.set":
+        this.handleSummary(ws, participant, command);
         return;
       case "admin.teams.set":
         this.handleTeams(ws, participant, command);
@@ -1258,6 +1302,7 @@ export class WallRoom extends DurableObject<Env> {
       this.readTemplate().seq,
       this.readCategories().seq,
       this.readMerged().seq,
+      this.readSummary().seq,
     );
   }
 
@@ -1841,6 +1886,40 @@ export class WallRoom extends DurableObject<Env> {
     } satisfies ServerEvent);
     this.deliver(seq, () => ({ frames: [frame] }));
     this.ack(ws, command.opId, seq);
+  }
+
+  /** The moderation takes a summary over or takes it away (`admin.summary.set`, PLAN.md 7.2, no. 39): the rules decide
+   *  (domain/summary.ts, `decideSummarySet`), this stores it (one row, `meta 'summary'`, with the number of the change;
+   *  taken away, the row keeps the number and no summary) and tells everyone (`summary.changed`). Never refused by the
+   *  brake, like every move of the moderation's. */
+  private handleSummary(ws: WebSocket, participant: Participant, command: SummaryCommand): void {
+    const decision = decideSummarySet(this.readSummary().summary, command.summary, participant, {
+      seenByAll: this.stepNow().seen === "all",
+      groupIds: new Set(this.readGroups().groups.map((group) => group.id)),
+    });
+    if (decision.kind === "refused") {
+      this.reject(ws, command.opId, decision.code);
+      return;
+    }
+    if (decision.kind === "unchanged") {
+      this.ack(ws, command.opId, this.currentSeq());
+      return;
+    }
+    const seq = this.currentSeq() + 1;
+    this.setMeta("summary", JSON.stringify({ seq, summary: decision.summary }));
+    const frame = JSON.stringify({ type: "summary.changed", seq, summary: decision.summary } satisfies ServerEvent);
+    this.deliver(seq, () => ({ frames: [frame] }));
+    this.ack(ws, command.opId, seq);
+  }
+
+  /** The wall's summary and the number of the change that wrote it last: none and 0 where the wall never had one (a
+   *  wall of an older build has no row), none where the row cannot be read. One row read. */
+  private readSummary(): { summary: WallSummary | null; seq: number } {
+    const raw = this.getMeta("summary");
+    if (raw === null) return { summary: null, seq: 0 };
+    const stored = JSON.parse(raw) as { seq?: unknown; summary?: unknown };
+    const parsed = wallSummarySchema.safeParse(stored.summary);
+    return { summary: parsed.success ? parsed.data : null, seq: typeof stored.seq === "number" ? stored.seq : 0 };
   }
 
   /** The wall's note categories and the number of the change that wrote them last: none and 0 where the wall has never
@@ -2645,6 +2724,7 @@ export class WallRoom extends DurableObject<Env> {
     const sheets = agenda.steps[flow.step]?.sheets === true ? sheetRoundOf(flow.sheets, flow.step) : null;
     const template = this.readTemplate();
     const merged = this.readMerged();
+    const summary = this.readSummary();
     return {
       type: "sync",
       protocolVersion: PROTOCOL_VERSION,
@@ -2663,6 +2743,7 @@ export class WallRoom extends DurableObject<Env> {
         template.seq,
         categories.seq,
         merged.seq,
+        summary.seq,
       ),
       agenda,
       step: flow.step,
@@ -2687,6 +2768,8 @@ export class WallRoom extends DurableObject<Env> {
       template: template.template,
       // the last merge of notes, while it can be taken back (protocol 14)
       mergeRun: merged.record?.runId ?? null,
+      // the summary the moderation took over (protocol 14)
+      summary: summary.summary,
     };
   }
 

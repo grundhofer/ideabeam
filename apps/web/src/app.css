@@ -1834,3 +1834,59 @@
 .app-duplicates__group > .sb-field {
   margin-block-start: var(--sb-space-3);
 }
+
+/* „KI-Zusammenfassung“ (PLAN.md 7.2, no. 39, components/SummaryParts.tsx, docs/sebaro-luecken.md C40): the summary as
+   everybody sees it, at the top of the list and in the column beside the surface. A list heading, the grey line that the
+   AI wrote it and the moderation took it over, the quiet line when the wall has changed since, the summary as body text
+   in the reading measure, and in the column the groups as flat rows with the title strong and the sentences under it. In
+   the list a group's sentences stand under its heading, with a grey label. No colour, no card (core rules 6 and 10). */
+.app-summary {
+  margin-block-end: var(--sb-space-4);
+}
+.app-summary__made,
+.app-summary__stale,
+.app-summary__label {
+  color: var(--sb-color-text-muted);
+  font: var(--sb-type-caption);
+  letter-spacing: var(--sb-type-caption-tracking);
+}
+.app-summary__made,
+.app-summary__stale {
+  margin: 0 0 var(--sb-space-2);
+}
+.app-summary__overall,
+.app-summary__group,
+.app-summary__text {
+  font: var(--sb-type-body);
+  letter-spacing: var(--sb-type-body-tracking);
+}
+.app-summary__overall,
+.app-summary__group {
+  margin: 0;
+  max-inline-size: var(--sb-size-measure-prose);
+}
+.app-summary__groups {
+  margin-block-start: var(--sb-space-3);
+}
+.app-summary__row .sb-list-row__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sb-space-1);
+  padding-block: var(--sb-space-2);
+}
+.app-summary__text {
+  overflow-wrap: anywhere;
+}
+.app-summary__group {
+  margin-block-end: var(--sb-space-2);
+}
+/* the preview in its dialog: the fields under each other with the gap of a form, the line where it goes under them */
+.app-summary-edit {
+  margin-block-start: var(--sb-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sb-space-4);
+}
+.app-summary-edit .sb-action-hint {
+  margin: 0;
+}

@@ -115,6 +115,13 @@ export type Guest = {
   write(text: string, x?: number, y?: number, category?: string): Promise<string>;
   /** Makes a group with a frame; resolves with the group's id once the wall has taken it. */
   group(title: string, frame: Frame): Promise<string>;
+  /** The moderation's: groups as „Ordnen“ → „Anwenden“ leaves them, in one `admin.arrange.apply`: the AI's
+   *  groups, not locked, each with its id, its frame and its notes; the moves put each note in its place. Resolves
+   *  once the wall has taken it. */
+  arrange(
+    groups: Array<{ groupId: string; title: string; frame: Frame; noteIds: string[] }>,
+    moves: Array<{ noteId: string; x: number; y: number; groupId: string }>,
+  ): Promise<void>;
   /** Moves notes, each to a place and into a group or none, in one command. */
   move(moves: Array<{ noteId: string; x: number; y: number; groupId: string | null }>): Promise<void>;
   /** The moderation's: sets the writing's clock to so many minutes and lets it run. */
@@ -189,6 +196,13 @@ export function join(wallId: string, name: string, adminToken?: string): Promise
           await ask({ type: "group.create", groupId, title, ...frame });
           return groupId;
         },
+        arrange: (groups, moves) =>
+          ask({
+            type: "admin.arrange.apply",
+            source: "browser",
+            groups: groups.map(({ groupId, title, frame, noteIds }) => ({ groupId, title, ...frame, noteIds })),
+            moves,
+          }),
         move: (moves) => ask({ type: "notes.move", moves }),
         startClock: (minutes) => ask({ type: "admin.clock.start", rev, minutes }),
         go: (from, to) => ask({ type: "admin.step.go", from, to }),
@@ -214,10 +228,18 @@ const FRAME = { w: 528, pitch: 560, head: 40, row: 168 };
 /** Somebody who was on the wall and has left again: the wall knows them, they are not here. With `notes`, they
  *  wrote these before they left: in rows of three, from the middle of the surface on. With `groups`, they made
  *  these too, frames side by side from the world's origin on with their notes in two columns, and the `notes`
- *  lie in rows of three under the frames, without a group. */
-export async function visit(wallId: string, name: string, notes: string[] = [], groups: GroupSeed[] = []) {
-  const guest = await join(wallId, name);
+ *  lie in rows of three under the frames, without a group. The groups are made by hand (locked) unless `adminToken`
+ *  is given: then they come as the AI's, applied in one `admin.arrange.apply` by the guest as the moderation. */
+export async function visit(
+  wallId: string,
+  name: string,
+  notes: string[] = [],
+  groups: GroupSeed[] = [],
+  adminToken?: string,
+) {
+  const guest = await join(wallId, name, adminToken);
   const moves: Array<{ noteId: string; x: number; y: number; groupId: string }> = [];
+  const arranged: Array<{ groupId: string; title: string; frame: Frame; noteIds: string[] }> = [];
   let deepest = 0;
   for (const [g, group] of groups.entries()) {
     const frame = {
@@ -226,15 +248,20 @@ export async function visit(wallId: string, name: string, notes: string[] = [], 
       w: FRAME.w,
       h: Math.max(280, FRAME.head + Math.ceil(group.notes.length / 2) * FRAME.row),
     };
-    const groupId = await guest.group(group.title, frame);
+    const groupId = adminToken === undefined ? await guest.group(group.title, frame) : hex(16);
+    const noteIds: string[] = [];
     for (const [n, text] of group.notes.entries()) {
       const at = { x: frame.x + 16 + (n % 2) * 256, y: FRAME.head + Math.floor(n / 2) * FRAME.row };
-      moves.push({ noteId: await guest.write(text, at.x, at.y), ...at, groupId });
+      const noteId = await guest.write(text, at.x, at.y);
+      noteIds.push(noteId);
+      moves.push({ noteId, ...at, groupId });
     }
+    arranged.push({ groupId, title: group.title, frame, noteIds });
     deepest = Math.max(deepest, frame.h);
   }
   // a note is made without a group: one command says which group each of them lies in
-  if (moves.length > 0) await guest.move(moves);
+  if (adminToken !== undefined && arranged.length > 0) await guest.arrange(arranged, moves);
+  else if (moves.length > 0) await guest.move(moves);
   const [left, top] = groups.length > 0 ? [0, deepest + 48] : [-376, -180];
   for (const [n, text] of notes.entries()) await guest.write(text, left + (n % 3) * 256, top + Math.floor(n / 3) * 200);
   await guest.leave();
@@ -275,7 +302,8 @@ export async function lookAt(page: Page, view: "surface" | "list" | null) {
  *  of them wrote and made these (`visit`). The wall opens as its surface, at every width, unless `view` says the
  *  list, or null: as the product decides by the window's width. The wall starts with hidden writing, as the product
  *  makes it, unless `hidden: false` asks for an open one: only an open wall has groups, and only on an open wall
- *  does this browser get the others' notes. Returns the wall. */
+ *  does this browser get the others' notes. With `ai`, the groups are the AI's, as „Ordnen“ → „Anwenden“ leaves
+ *  them: the first of the others applies them as the moderation; else they were made by hand. Returns the wall. */
 export async function enter(
   page: Page,
   options: {
@@ -286,13 +314,21 @@ export async function enter(
     groups?: GroupSeed[];
     view?: "surface" | "list" | null;
     hidden?: boolean;
+    ai?: boolean;
   } = {},
 ) {
   const { question = QUESTION, as = "Anna", others = [], notes = [], groups = [], view = "surface", hidden } = options;
+  const { ai = false } = options;
   const wall = await makeWall(page, question, { hidden });
   const filled = notes.length > 0 || groups.length > 0;
   for (const [n, other] of (filled && others.length === 0 ? ["Ben"] : others).entries())
-    await visit(wall.wallId, other, n === 0 ? notes : [], n === 0 ? groups : []);
+    await visit(
+      wall.wallId,
+      other,
+      n === 0 ? notes : [],
+      n === 0 ? groups : [],
+      ai && n === 0 ? wall.adminToken : undefined,
+    );
   await know(page, [{ id: wall.wallId, question, as, adminToken: wall.adminToken }]);
   await lookAt(page, view);
   await page.goto(`/w/${wall.wallId}`);
@@ -380,17 +416,25 @@ export const VOTE_NOTES = [
 /** A wall of „Still sammeln“ that has reached its vote, made by a moderation that is no browser (Ben): five notes,
  *  the first two in the group „Abstimmung“, so the options are that group and the three other notes, and the budget
  *  is two points. With `counted`, Ben gives the group two points and counts. Ben leaves; the page goes onto the wall
- *  as Anna, with the wall's admin token where `admin` says so. Returns the wall, the group and the notes. */
-export async function enterVote(page: Page, options: { counted?: boolean; admin?: boolean; question?: string } = {}) {
-  const { counted = false, admin = false, question = QUESTION } = options;
+ *  as Anna, with the wall's admin token where `admin` says so. With `ai`, „Abstimmung“ is the AI's group (applied as
+ *  „Ordnen“ → „Anwenden“ leaves it), else made by hand. Returns the wall, the group and the notes. */
+export async function enterVote(
+  page: Page,
+  options: { counted?: boolean; admin?: boolean; question?: string; ai?: boolean } = {},
+) {
+  const { counted = false, admin = false, question = QUESTION, ai = false } = options;
   const wall = await makeWall(page, question);
   const ben = await join(wall.wallId, "Ben", wall.adminToken);
   const notes: string[] = [];
   for (const [n, text] of VOTE_NOTES.entries()) notes.push(await ben.write(text, n * 256, 400));
   await ben.go(0, 1);
   await ben.go(1, 2);
-  const groupId = await ben.group("Abstimmung", { x: 0, y: 0, w: 528, h: 280 });
-  await ben.move(notes.slice(0, 2).map((noteId, n) => ({ noteId, x: 16 + n * 256, y: 40, groupId })));
+  const voteFrame = { x: 0, y: 0, w: 528, h: 280 };
+  const groupId = ai ? hex(16) : await ben.group("Abstimmung", voteFrame);
+  const voteMoves = notes.slice(0, 2).map((noteId, n) => ({ noteId, x: 16 + n * 256, y: 40, groupId }));
+  if (ai)
+    await ben.arrange([{ groupId, title: "Abstimmung", frame: voteFrame, noteIds: notes.slice(0, 2) }], voteMoves);
+  else await ben.move(voteMoves);
   await ben.go(2, VOTE_STEP);
   if (counted) {
     await ben.cast(VOTE_STEP, { kind: "dots", points: { [groupId]: 2 } });

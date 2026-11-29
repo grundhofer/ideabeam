@@ -33,8 +33,7 @@ import {
 // slow as its slowest call. When to hedge, and the clock that says so, are handed in (`ArrangeTiming`): without them
 // nothing is hedged.
 
-/** Which step of a run a call belongs to. `duplicates`: the one call of „Doppelte Zettel erkennen“ (duplicates.ts). */
-export type ArrangeStep = "themes" | "assign" | "duplicates";
+export type ArrangeStep = "themes" | "assign" | "duplicates" | "summary";
 
 /** What one call used. */
 export interface CallUsage {
@@ -63,10 +62,17 @@ export interface ArrangeTiming {
 /** After how long a call that has not answered is asked a second time beside itself; the first readable answer of
  *  the two counts. Measured against Workers AI on 2026-11-23: a call for the themes takes 5 to 9 seconds, one in
  *  ten up to 15; a call that assigns a batch takes 5 to 10; and now and then one takes 17 to 60 while its
- *  neighbours are done. So the second call is made where a healthy one would have answered. The Worker hedges by
+ *  neighbours are done. So the second call is made where a healthy one would have answered. A summary (summary.ts)
+ *  is one call that writes more, and waits longer. The Worker hedges by
  *  these times, and so does a browser that asks a provider with the moderation's own key, where they are not
  *  measured. */
-export const HEDGE_AFTER_MS: Record<ArrangeStep, number> = { themes: 15_000, assign: 12_000, duplicates: 15_000 };
+export const HEDGE_AFTER_MS: Record<ArrangeStep, number> = {
+  themes: 15_000,
+  assign: 12_000,
+  duplicates: 15_000,
+  // a summary writes more than a call of „Ordnen“ (about 90 tokens a group), so it waits longer; not measured yet
+  summary: 20_000,
+};
 
 /** What a run used: the calls it made, how many of them gave nothing readable, how many were the second call of a
  *  hedge, and the sum of what they used. */

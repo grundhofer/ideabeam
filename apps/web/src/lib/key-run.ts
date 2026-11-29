@@ -1,4 +1,4 @@
-// key-run.ts: „Ordnen“ with the moderation's own key (PLAN.md 4.5): the run of @ideabeam/arrange, the same prompts
+// key-run.ts: „Ordnen“ (and „Zusammenfassen“, PLAN.md 7.2, no. 39) with the moderation's own key (PLAN.md 4.5): the run of @ideabeam/arrange, the same prompts
 // and the same check of every answer the Worker uses, asked of the moderation's provider straight from this
 // browser. Nothing of it goes to the app's own server: not the key, not a note, not the answer.
 //
@@ -25,6 +25,7 @@ import {
   ovhCall,
   providerOf,
   readChatCompletion,
+  summarise,
   type ArrangeInput,
   type DuplicatesInput,
   type CustomId,
@@ -38,6 +39,8 @@ import {
   type ProviderResult,
   type TrialId,
   type RunUsage,
+  type SummaryInput,
+  type SummaryTexts,
   type Theme,
 } from "@ideabeam/arrange";
 import type { DuplicateSet, Proposal } from "@ideabeam/shared";
@@ -242,4 +245,30 @@ export async function duplicatesWithKey(
   if (signal.aborted) throw aborted();
   if (!run.ok) return { ok: false, why: heard.ended ?? heard.last ?? "UNUSABLE", usage: run.usage };
   return { ok: true, sets: run.sets, usage: run.usage };
+}
+
+/** A summary, or why there is none: as `KeyRun`. */
+export type KeySummary =
+  { ok: true; texts: SummaryTexts; usage: RunUsage } | { ok: false; why: ProviderFailure | "LOAD"; usage: RunUsage };
+
+/** „Zusammenfassen“ with the moderation's own key (PLAN.md 7.2, no. 39): the summary's one request of
+ *  @ideabeam/arrange (summary.ts) and its strict check, asked of the moderation's provider straight from this browser,
+ *  with its second try and the call beside a slow one as the Worker makes them. `signal` ends the run; the promise then
+ *  rejects. Why there is none: as for „Ordnen“ (`runWithKey`). */
+export async function summariseWithKey(
+  own: KeyTarget,
+  input: SummaryInput,
+  signal: AbortSignal,
+  options: KeyRunOptions = {},
+): Promise<KeySummary> {
+  const call = await callerOf(own, options);
+  if (call === null) {
+    const usage = { calls: 0, failed: 0, hedged: 0, neurons: 0, inputTokens: 0, outputTokens: 0 };
+    return { ok: false, why: "LOAD", usage };
+  }
+  const { ask, heard } = keyAsk(call, signal);
+  const run = await summarise(input, ask, { wait: (ms) => waited(ms, signal), hedgeAfter: HEDGE_AFTER_MS });
+  if (signal.aborted) throw aborted();
+  if (!run.ok) return { ok: false, why: heard.ended ?? heard.last ?? "UNUSABLE", usage: run.usage };
+  return { ok: true, texts: run.texts, usage: run.usage };
 }

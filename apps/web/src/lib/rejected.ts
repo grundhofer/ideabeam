@@ -3,7 +3,8 @@
 // meet: the wall's own reject codes (protocol.ts), the rate limit, a change that waited for a connection behind too
 // many others, and every way „Ordnen“ ends without a proposal (lib/api.ts, store/arrange.ts), at the app's own
 // service and at the moderation's provider.
-import { providerOf } from "@ideabeam/arrange";
+import { providerOf, type KeyProviderId, type ProviderFailure } from "@ideabeam/arrange";
+import type { ArrangeFailure } from "./api";
 import type { Rejected } from "../store/wall";
 
 export type RejectKey =
@@ -68,7 +69,22 @@ export type RejectKey =
   | "mergeChanged"
   | "phaseMerge"
   | "staleMergeUndo"
-  | "limitMergeUndo";
+  | "limitMergeUndo"
+  | "summaryNoGroups"
+  | "summaryPhase"
+  | "summaryBudget"
+  | "summaryBudgetNoTime"
+  | "summaryRuns"
+  | "summaryFailed"
+  | "summaryUnavailable"
+  | "summaryTimeout"
+  | "summaryUnknown"
+  | "summaryKeyNoCredit"
+  | "summaryKeyRejected"
+  | "summaryKeyDeclined"
+  | "summaryKeyUnusable"
+  | "summaryKeyTimeout"
+  | "summaryKeyLoad";
 
 export function rejectKey(rejected: Rejected): RejectKey {
   // „Ordnen“ gave no proposal: the Worker's reasons, and the app's own
@@ -132,6 +148,8 @@ export function rejectKey(rejected: Rejected): RejectKey {
       if (command === "admin.turn.next" || command === "admin.round.next") return "staleStep";
       // ideas for a sheet that is no longer in front of the writer: the wall left the rounds meanwhile
       if (command === "sheet.write") return "phaseSheet";
+      // a summary taken over while notes are hidden from somebody (the wall went back meanwhile)
+      if (command === "admin.summary.set") return "summaryPhase";
       return command?.startsWith("admin.clock.") ? "phaseClock" : "invalid";
     case "STALE":
       // An arrangement that is no longer the wall's last one cannot be taken back. A step move made for a step the
@@ -197,6 +215,8 @@ function arrangeKey(code: Extract<Rejected, { command: "arrange" }>["code"], tim
       return "fieldsNone";
     case "NONE_PLACED":
       return "fieldsNonePlaced";
+    // a reason of „Zusammenfassen“ alone (summaryKey): never the answer of „Ordnen“
+    case "NO_GROUPS":
     case "WALL_NOT_FOUND":
     case "INVALID_REQUEST":
     case "UNKNOWN":
@@ -227,6 +247,7 @@ function duplicatesKey(code: Extract<Rejected, { command: "duplicates" }>["code"
     case "NETWORK":
       return "arrangeNetwork";
     case "NO_FIELDS":
+    case "NO_GROUPS":
     case "WALL_NOT_FOUND":
     case "INVALID_REQUEST":
     case "UNKNOWN":
@@ -260,5 +281,57 @@ function ownKeyKey({ code, provider }: Extract<Rejected, { command: "arrange.key
       return "keyTimeout";
     case "LOAD":
       return "keyLoad";
+  }
+}
+
+/** Why „Zusammenfassen“ gave no summary (PLAN.md 7.2, no. 39, store/summary.ts): at the app's own service, with what
+ *  the Worker said beside the reason (`resetsAt`, where a budget is spent and the product knows when it frees up), or
+ *  at the moderation's provider, named. */
+export type SummaryFailure =
+  | { code: ArrangeFailure | "TIMEOUT"; resetsAt?: number; at?: number }
+  | { code: ProviderFailure | "TIMEOUT" | "LOAD"; provider: KeyProviderId };
+
+/** The sentence of „Zusammenfassen“ that gave no summary. Its own words where those of „Ordnen“ would say to arrange by
+ *  hand; those of „Ordnen“ where they are true of any request (the connection, the key, the provider's limits). */
+export function summaryKey(failure: SummaryFailure): RejectKey {
+  if ("provider" in failure) {
+    switch (failure.code) {
+      case "NO_CREDIT":
+        return "summaryKeyNoCredit";
+      case "REJECTED":
+        return "summaryKeyRejected";
+      case "DECLINED":
+        return "summaryKeyDeclined";
+      case "UNUSABLE":
+        return "summaryKeyUnusable";
+      case "TIMEOUT":
+        return "summaryKeyTimeout";
+      case "LOAD":
+        return "summaryKeyLoad";
+      default:
+        return ownKeyKey({ code: failure.code, command: "arrange.key", provider: failure.provider });
+    }
+  }
+  switch (failure.code) {
+    case "NO_GROUPS":
+      return "summaryNoGroups";
+    case "PHASE":
+      return "summaryPhase";
+    case "AI_BUDGET_SPENT":
+      return failure.resetsAt === undefined ? "summaryBudgetNoTime" : "summaryBudget";
+    case "WALL_RUNS_SPENT":
+      return "summaryRuns";
+    case "AI_FAILED":
+      return "summaryFailed";
+    case "AI_UNAVAILABLE":
+      return "summaryUnavailable";
+    case "NOT_ADMIN":
+      return "notAdmin";
+    case "NETWORK":
+      return "arrangeNetwork";
+    case "TIMEOUT":
+      return "summaryTimeout";
+    default:
+      return "summaryUnknown";
   }
 }

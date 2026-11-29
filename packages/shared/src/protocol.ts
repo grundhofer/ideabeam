@@ -10,6 +10,7 @@ import {
 } from "./domain/agenda.js";
 import { categoriesSchema } from "./domain/categories.js";
 import { MAX_STEPS } from "./domain/method.js";
+import { wallSummarySchema } from "./domain/summary.js";
 import { SHEET_IDEAS, SHEET_ROUNDS_MAX } from "./domain/sheets.js";
 import { teamViewSchema } from "./domain/teams.js";
 import { MAX_TEMPLATE_FIELDS, templateRequestSchema, wallTemplateSchema } from "./domain/template.js";
@@ -62,6 +63,8 @@ z.config({ jitless: true });
 // „Doppelte Zettel erkennen“ (PLAN.md 7.2, no. 41, domain/merge.ts) brought the moderation's merge of notes that say
 // the same (`admin.notes.merge`, `notes.merged`), taking it back (`admin.merge.undo`, `notes.unmerged`), and the merge
 // that can be taken back in `sync` (`mergeRun`).
+// „KI-Zusammenfassung“ (PLAN.md 7.2, no. 39, domain/summary.ts) brought the wall's summary in `sync`, the
+// moderation's `admin.summary.set` (a summary, or none to take it away) and `summary.changed`.
 
 // The version of these frames. A deploy disconnects every socket, and a tab that reconnects still runs the old
 // script: the worker names its version in every `sync`, and a browser that reads another one asks for a reload
@@ -377,6 +380,19 @@ export const duplicatesResponseSchema = z.object({
 });
 export type DuplicatesResponse = z.infer<typeof duplicatesResponseSchema>;
 
+// `POST /api/walls/:id/summary` („Zusammenfassen“, PLAN.md 7.2, no. 39, domain/summary.ts): the same request as
+// `/arrange` (the admin token in the header, the language as the body), and one of the wall's runs like it. The answer
+// is a summary as the wall would keep it: the AI's sentences about the whole wall and each group, checked, and the
+// fingerprint of the groups the Worker read. Nothing is stored until the moderation takes it over
+// (`admin.summary.set`).
+export const summaryResponseSchema = z.object({
+  summary: wallSummarySchema,
+  cost: arrangeResponseSchema.shape.cost,
+  runsLeft: z.int(),
+  model: z.string(),
+});
+export type SummaryResponse = z.infer<typeof summaryResponseSchema>;
+
 /** Why the route gave no proposal.
  *  - `WALL_NOT_FOUND` (404): no such wall.
  *  - `NOT_ADMIN` (401): the request carries no admin token, or not this wall's.
@@ -390,7 +406,8 @@ export type DuplicatesResponse = z.infer<typeof duplicatesResponseSchema>;
  *  - `WALL_RUNS_SPENT` (429): this wall has had its runs of the last 24 hours; the next one at `resetsAt`.
  *  - `AI_FAILED` (502): the AI did not answer, or answered what is no proposal, also when asked a second time.
  *  - `AI_UNAVAILABLE` (503): this deployment has no AI to ask.
- *  - `NO_FIELDS` (409): „In Felder ordnen“ on a wall without a template, or one whose fields are all gone. */
+ *  - `NO_FIELDS` (409): „In Felder ordnen“ on a wall without a template, or one whose fields are all gone.
+ *  - `NO_GROUPS` (409): „Zusammenfassen“ on a wall without a group that holds a note. No call was made. */
 export const arrangeErrorCodeSchema = z.enum([
   "WALL_NOT_FOUND",
   "NOT_ADMIN",
@@ -402,6 +419,7 @@ export const arrangeErrorCodeSchema = z.enum([
   "AI_FAILED",
   "AI_UNAVAILABLE",
   "NO_FIELDS",
+  "NO_GROUPS",
 ]);
 export type ArrangeErrorCode = z.infer<typeof arrangeErrorCodeSchema>;
 
@@ -575,6 +593,10 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
   // The moderation's, in any step: the wall's note categories, the whole list (domain/categories.ts). Absolute: sent a
   // second time it finds them so. A category left out is taken away, and the notes that carried it carry none.
   z.object({ type: z.literal("admin.categories.set"), opId: hexIdSchema, categories: categoriesSchema }),
+  // The moderation's, while every note is seen by everybody: the wall's summary as it takes it over from the AI's
+  // preview, its texts as the moderation left them; or none (null), which takes it away in any step
+  // (domain/summary.ts). Absolute: sent a second time it finds it so.
+  z.object({ type: z.literal("admin.summary.set"), opId: hexIdSchema, summary: z.nullable(wallSummarySchema) }),
   // The moderation's controls of the writing's clock. Each names the revision of the clock it was made for
   // (`rev`): one that arrives a second time, or after somebody else's control, is refused (`STALE`) and does not
   // act again. `start` sets the time and lets it run, also over a clock that runs already.
@@ -750,6 +772,8 @@ export type SheetCommand = Extract<ClientCommand, { type: "sheet.write" }>;
 export type RoundCommand = Extract<ClientCommand, { type: "admin.round.next" }>;
 /** The moderation's change of the wall's note categories. */
 export type CategoriesCommand = Extract<ClientCommand, { type: "admin.categories.set" }>;
+/** The moderation's summary of the wall, or none. */
+export type SummaryCommand = Extract<ClientCommand, { type: "admin.summary.set" }>;
 
 /** The moderation's „Nächster Zettel“. */
 export type TurnCommand = Extract<ClientCommand, { type: "admin.turn.next" }>;
@@ -877,6 +901,9 @@ export const serverEventSchema = z.discriminatedUnion("type", [
     /** The last merge of notes, while it can be taken back (`admin.merge.undo`): the `opId` of its
      *  `admin.notes.merge` (protocol 14). null or left out: none. */
     mergeRun: z.optional(z.nullable(hexIdSchema)),
+    /** The wall's summary as the moderation took it over (protocol 14, domain/summary.ts), or null: none. Left out:
+     *  none. */
+    summary: z.optional(z.nullable(wallSummarySchema)),
   }),
   // The answer to a command that was taken. `seq` is the number its change got; a command that found its work
   // done changed nothing, and its answer names the number the wall stands at.
@@ -1079,6 +1106,8 @@ export const serverEventSchema = z.discriminatedUnion("type", [
   // The moderation changed the wall's note categories: the whole list as it stands now. A note that carried a
   // category taken away carries none from now on; no second frame says so.
   z.object({ type: z.literal("categories.changed"), seq: z.int(), categories: categoriesSchema }),
+  // The moderation took a summary over, or took it away (null): the whole summary as it stands now.
+  z.object({ type: z.literal("summary.changed"), seq: z.int(), summary: z.nullable(wallSummarySchema) }),
   // To every socket of the person who voted, before the `ack`: the ballot as stored, and how many have voted now.
   z.object({
     type: z.literal("ballot.stored"),

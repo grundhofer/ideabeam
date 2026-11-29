@@ -355,7 +355,7 @@ describe("„In Felder ordnen“ as the wall decides it", () => {
 });
 
 describe("the protocol of templates", () => {
-  it("came with version 13", () => {
+  it("is version 13 or later (14 brought the summary)", () => {
     expect(PROTOCOL_VERSION).toBeGreaterThanOrEqual(13);
   });
 

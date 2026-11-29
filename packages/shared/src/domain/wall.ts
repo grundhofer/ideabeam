@@ -22,6 +22,7 @@ import { mergeNumbers } from "./merge.js";
 import { templateNumbers } from "./fields.js";
 import { NO_STEP, stepContext, type StepContext } from "./flow.js";
 import { decide, type WallReader } from "./rules.js";
+import type { WallSummary } from "./summary.js";
 import type { TeamView } from "./teams.js";
 import { fieldGroupIds, type WallTemplate } from "./template.js";
 import type { TurnView } from "./turns.js";
@@ -90,6 +91,8 @@ export interface WallState extends WallContent {
   template: WallTemplate | null;
   /** The wall's note categories, in the moderation's order (domain/categories.ts). */
   categories: Category[];
+  /** The wall's summary as the moderation took it over (domain/summary.ts), or null: none. */
+  summary: WallSummary | null;
   // `notes` and `groups` are what the worker has told: the wall as it is stored. What a browser shows is `shown()`.
   /** The number of the last stored change this browser has heard of (protocol.ts, `seq`). */
   seq: number;
@@ -125,6 +128,7 @@ export const initialWallState: WallState = {
   sheet: null,
   template: null,
   categories: [],
+  summary: null,
   notes: [],
   groups: [],
   seq: 0,
@@ -161,6 +165,7 @@ export function applyServerEvent(state: WallState, event: ServerEvent): WallStat
         sheet: event.sheet,
         template: event.template ?? null,
         categories: event.categories,
+        summary: event.summary ?? null,
         notes: event.notes,
         groups: event.groups,
         seq: event.seq,
@@ -276,6 +281,9 @@ export function applyServerEvent(state: WallState, event: ServerEvent): WallStat
         notes: state.notes.map((note) => withKnownCategory(note, event.categories)),
         ...numbered(state, event.seq),
       };
+    // the moderation took a summary over, or took it away
+    case "summary.changed":
+      return { ...state, summary: event.summary, ...numbered(state, event.seq) };
     // the methods not reached yet changed (stage M7): the steps reached stand as they were
     case "agenda.changed":
       return { ...state, agenda: event.agenda, manual: event.manual, ...numbered(state, event.seq) };
