@@ -101,7 +101,7 @@ describe("the request to Anthropic, as its client sends it", () => {
       authorization: "Bearer <key>",
       "content-type": "application/json",
       "x-stainless-lang": "js",
-      "x-stainless-package-version": "1.13.0",
+      "x-stainless-package-version": "1.14.0",
       // one attempt, which may take a minute: the run repeats a call itself
       "x-stainless-retry-count": "0",
       "x-stainless-timeout": "60",
