@@ -71,12 +71,12 @@ test("ACCEPTANCE: an agenda of three methods, built with the keyboard alone, run
   await page.keyboard.press("Enter");
   await expect(page.getByRole("group", { name: "Methode 2 von 2" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Still sammeln, bündeln, verdeckt wählen" })).toBeFocused();
-  for (let n = 0; n < 4; n++) await page.keyboard.press("ArrowDown");
+  for (let n = 0; n < 5; n++) await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("radio", { name: "Nutzen und Aufwand" })).toBeChecked();
   // the third
   await tabToKey(page, "Weitere Methode anhängen");
   await page.keyboard.press("Space");
-  for (let n = 0; n < 12; n++) await page.keyboard.press("ArrowDown");
+  for (let n = 0; n < 13; n++) await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("radio", { name: "Scheitern vorwegdenken" })).toBeChecked();
   // the second's prompt, reached backwards
   await focusBy(

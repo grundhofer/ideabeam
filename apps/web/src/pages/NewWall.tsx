@@ -17,6 +17,8 @@ import {
   agendaFaults,
   estimates as estimatesOf,
   newItem,
+  RoundMinutes,
+  writesOnSheets,
   type AgendaItem,
 } from "../components/AgendaBuilder";
 import { View } from "../components/View";
@@ -108,6 +110,8 @@ export default function NewWall() {
     const request: AgendaItemRequest[] = items.map((item) => ({
       methodId: item.methodId,
       ...(estimatesOf(item.methodId) && tidy(item.unit) !== "" ? { unit: tidy(item.unit) } : {}),
+      // the time of a writing round („Brainwriting 6-3-5“)
+      ...(writesOnSheets(item.methodId) ? { minutes: item.minutes } : {}),
       // a method that begins with fixed fields titles them in this language (stage M6, „Annahmen prüfen“)
       ...(CATALOGUE[item.methodId].fields === undefined ? {} : { language: lang }),
       ...(!single && tidy(item.prompt) !== "" ? { prompt: tidy(item.prompt) } : {}),
@@ -165,6 +169,18 @@ export default function NewWall() {
     </div>
   );
 
+  // with one method that writes on sheets: the time of a writing round, under the choice („Brainwriting 6-3-5“)
+  const minutesField = (
+    <div className="app-agenda__unit">
+      <RoundMinutes
+        id="app-f-minutes"
+        label={t("new.minutes")}
+        value={first.minutes}
+        onChange={(minutes) => setItems((now) => now.map((item, at) => (at === 0 ? { ...item, minutes } : item)))}
+      />
+    </div>
+  );
+
   return (
     <View name="neu" type="form" title={title} back="/">
       <div className="sb-container">
@@ -195,7 +211,7 @@ export default function NewWall() {
                 setItems(next);
                 setActive(nextActive);
               }}
-              afterChoice={estimates && unitField}
+              afterChoice={estimates ? unitField : writesOnSheets(first.methodId) ? minutesField : undefined}
             />
           </div>
           <div className="sb-form-grid__actions">

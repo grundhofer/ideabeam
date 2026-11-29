@@ -38,6 +38,7 @@ import {
   enterGoals,
   enterScore,
   enterRound,
+  enterSheets,
   enterTeams,
   enterVote,
   ESTIMATE_QUESTION,
@@ -53,6 +54,8 @@ import {
   openOwnKey,
   QUESTION,
   ROUND_QUESTION,
+  SHEET_QUESTION,
+  SHEET_STEPS,
   takeOwnKey,
   TEAM_QUESTION,
   visit,
@@ -357,6 +360,20 @@ const screens: Screen[] = [
       (page) => page.getByRole("radio", { name: "Schätzen – Diskutieren – Schätzen" }).check(),
       (page) => page.fill("#app-f-unit", "Tage"),
       (page) => expect(page.locator("#app-f-unit")).toBeVisible(),
+    ),
+  },
+  {
+    // „Brainwriting 6-3-5“ chosen: the time of a writing round under the choice
+    name: "neu-brainwriting",
+    path: "/neu",
+    heading: "Neue Wand",
+    view: view("neu"),
+    overlay: null,
+    prepare: then(
+      (page) => page.fill("#app-f-question", SHEET_QUESTION),
+      (page) => page.getByRole("radio", { name: "Brainwriting 6-3-5" }).check(),
+      (page) => page.selectOption("#app-f-minutes", "3"),
+      (page) => expect(page.locator("#app-f-minutes")).toHaveValue("3"),
     ),
   },
   {
@@ -1682,6 +1699,54 @@ const screens: Screen[] = [
       (page) => page.getByRole("button", { name: "Wählen: Doku aufräumen", exact: true }).click(),
       (page) => expect(page.locator(".app-ballot__left")).toHaveText("Noch 2 Plätze frei"),
       (page) => expect(page.locator(".sb-primary-action")).toHaveText("Abgeben"),
+    ),
+  },
+  {
+    // a writing round of „Brainwriting 6-3-5“ (PLAN.md 7.2, no. 37) in the place of the surface: the sheet in front
+    // of the person with its earlier row, read-only, three fields, one filled, „Fertig für diese Runde“ as the primary
+    // action. Also at 200 %
+    name: "wand-blatt",
+    largeText: true,
+    path: "/",
+    heading: SHEET_QUESTION,
+    view: '[data-sb-view="wand"][data-sb-view-type="form"]',
+    overlay: null,
+    prepare: then(
+      (page) => enterSheets(page, { round: 1 }),
+      (page) => page.getByLabel(/^Idee 2/).fill("Ein Treffen im Park"),
+      (page) => expect(page.locator(".app-sheet__idea").first()).toBeVisible(),
+      (page) => expect(page.locator(".sb-primary-action")).toHaveText("Fertig für diese Runde"),
+    ),
+  },
+  {
+    // the moderation's writing round: „Nächste Runde“ as the primary action, „Fertig für diese Runde“ beside it, the
+    // clock with its controls, a blank sheet
+    name: "wand-blatt-moderation",
+    path: "/",
+    heading: SHEET_QUESTION,
+    view: '[data-sb-view="wand"][data-sb-view-type="form"]',
+    overlay: null,
+    prepare: then(
+      (page) => enterSheets(page, { admin: true }),
+      (page) => expect(page.locator(".sb-primary-action")).toHaveText("Nächste Runde"),
+      (page) => expect(page.getByText("Das Blatt ist noch leer: Du schreibst die erste Reihe.")).toBeVisible(),
+    ),
+  },
+  {
+    // after the rounds: every idea revealed, in the list under the heading of its sheet
+    name: "wand-blaetter-liste",
+    path: "/",
+    heading: SHEET_QUESTION,
+    view: '[data-sb-view="wand"][data-sb-view-type="list"]',
+    overlay: null,
+    prepare: then(
+      async (page) => {
+        const { guests } = await enterSheets(page, { round: 1 });
+        await guests[0]?.go(SHEET_STEPS.rounds, SHEET_STEPS.reveal);
+      },
+      (page) => page.getByRole("radio", { name: "Liste", exact: true }).check(),
+      (page) => expect(page.getByRole("heading", { name: /^Blatt 1 \d$/ })).toBeVisible(),
+      (page) => expect(page.locator(".app-state__sentence")).toHaveText("6 Zettel. 3 Personen sind da."),
     ),
   },
   {

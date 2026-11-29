@@ -76,6 +76,10 @@ export type Standing = {
    *  fours by themselves: the presenting of the small groups (`presentGroups`), the hidden writing before them, which
    *  waits for „Weiter“ (`beforeGroups`). Left out: none of these. */
   teams?: "team" | "present" | "before" | "presentGroups" | "beforeGroups" | null;
+  /** In a step of writing rounds („Brainwriting 6-3-5“): whether this person has a sheet in front of them (`write`),
+   *  rests in this round (`rest`: the sheet came back to them) or has no seat (`none`); whether they have written
+   *  their ideas of the round; and whether it is the last round. null or left out: no such step. */
+  sheet?: { is: "write" | "rest" | "none"; written: boolean; last: boolean } | null;
 };
 
 export type GuideKey =
@@ -155,7 +159,17 @@ export type GuideKey =
   | "adminRecordDecision"
   | "memberRecordDecision"
   | "adminRecordResult"
-  | "memberRecordResult";
+  | "memberRecordResult"
+  | "adminSheet"
+  | "adminSheetWritten"
+  | "adminSheetLast"
+  | "adminSheetLastWrite"
+  | "memberSheet"
+  | "memberSheetWritten"
+  | "memberSheetWrittenLast"
+  | "sheetRest"
+  | "sheetRestLast"
+  | "sheetNone";
 
 /** The sentence that says what to do now. Alone, the next step is to bring the others in; with others, to write;
  *  once notes lie there, to put what belongs together into a group; once groups stand, to move the rest together
@@ -173,6 +187,20 @@ export function guide(standing: Standing): GuideKey {
   const { arrangeable = 0, arranged = null } = standing;
   const alone = people <= 1;
   const empty = notes === 0;
+  // writing rounds on sheets („Brainwriting 6-3-5“): write on the sheet in front of you; the moderation moves the
+  // rounds on, and after the last one reveals every sheet
+  const sheet = standing.sheet ?? null;
+  if (sheet !== null) {
+    // the last round passes nothing on: it waits for „Weiter“, which reveals every sheet
+    if (admin) {
+      if (sheet.is === "write" && !sheet.written) return sheet.last ? "adminSheetLastWrite" : "adminSheet";
+      return sheet.last ? "adminSheetLast" : "adminSheetWritten";
+    }
+    if (sheet.is === "none") return "sheetNone";
+    if (sheet.is === "rest") return sheet.last ? "sheetRestLast" : "sheetRest";
+    if (sheet.written) return sheet.last ? "memberSheetWrittenLast" : "memberSheetWritten";
+    return "memberSheet";
+  }
   // a step that votes: how, and who counts. First, since the first estimate is a step that votes while the reasons
   // beside it are hidden
   const vote = standing.vote ?? null;

@@ -28,6 +28,8 @@ export type RejectKey =
   | "invalidTeams"
   | "invalidAgenda"
   | "staleAgenda"
+  | "phaseSheet"
+  | "staleSheet"
   | "daySpent"
   | "notAdmin"
   | "rateLimit"
@@ -93,8 +95,10 @@ export function rejectKey(rejected: Rejected): RejectKey {
       if (applying || undoing) return "phaseArrange";
       // the teams crossed a step move: the wall is in a step without teams by now
       if (command === "admin.teams.set") return "phaseTeams";
-      // „Nächster Zettel“ that crossed a step move
-      if (command === "admin.turn.next") return "staleStep";
+      // „Nächster Zettel“ that crossed a step move, „Nächste Runde“ that crossed the last round or a step move
+      if (command === "admin.turn.next" || command === "admin.round.next") return "staleStep";
+      // ideas for a sheet that is no longer in front of the writer: the wall left the rounds meanwhile
+      if (command === "sheet.write") return "phaseSheet";
       return command?.startsWith("admin.clock.") ? "phaseClock" : "invalid";
     case "STALE":
       // An arrangement that is no longer the wall's last one cannot be taken back. A step move made for a step the
@@ -108,6 +112,9 @@ export function rejectKey(rejected: Rejected): RejectKey {
       // an agenda made for one the wall has left: it began a method meanwhile, or another tab changed it (stage M7)
       if (command === "admin.agenda.set") return "staleAgenda";
       if (command === "admin.step.count" || command === "admin.turn.next") return "staleStep";
+      // ideas made in a round the wall has left meanwhile („Brainwriting 6-3-5“), or „Nächste Runde“ pressed twice
+      if (command === "sheet.write") return "staleSheet";
+      if (command === "admin.round.next") return "staleStep";
       return command === "admin.step.go" ? "staleStep" : "staleClock";
     case "DAY_SPENT":
       // the wall's brake: its day's changes are written; the sentence names the time it goes on (`resetsAt`)

@@ -397,6 +397,7 @@ describe("server events", () => {
         },
         manual: [2],
         turns: [{ step: 1, shown: 2, left: 3 }],
+        sheet: null,
       },
       { type: "ack", opId: generateHexId(), seq: 13 },
       { type: "reject", opId: generateHexId(), code: "NOT_ADMIN" },

@@ -890,7 +890,7 @@ describe("what 1-2-4-Alle costs", { timeout: 60_000 }, () => {
 
 /** A wall of the method with everybody on it, the rows counted from here on, by what the run does (the methods of
  *  stages M5 and M6). */
-async function run(methodId: string | AgendaItemRequest[]) {
+async function run(methodId: string | AgendaItemRequest[], names: readonly string[] = PEOPLE) {
   const { wallId, stub } = newWall(env);
   const adminToken = "a".repeat(32);
   await runInDurableObject(stub, (instance) =>
@@ -903,7 +903,7 @@ async function run(methodId: string | AgendaItemRequest[]) {
     }),
   );
   const sockets: TestSocket[] = [];
-  for (const name of PEOPLE) {
+  for (const name of names) {
     const socket = await connect(wallId);
     socket.send({
       type: "join",
@@ -1430,5 +1430,74 @@ describe("what an agenda of three methods costs", { timeout: 60_000 }, () => {
     expect(rows.turns).toBe(PEOPLE.length);
     expect(rows.records).toBe(4);
     expect(total).toBeLessThanOrEqual(AGENDA_ROWS);
+  });
+});
+
+// „Brainwriting 6-3-5“ (PLAN.md 7.2, no. 37): one full group of six from the first step to the last, six rounds of
+// three ideas each, 18 ideas on every sheet, 108 in all; the rounds moved on by the moderation (as the alarm would:
+// the same row and the same alarm), the sheets revealed, bundled into three, voted on, the result. An idea is a row;
+// the command that writes a person's three ideas of a round writes three, and no other row: no write per keystroke,
+// none for being done.
+describe("what Brainwriting 6-3-5 costs", { timeout: 60_000 }, () => {
+  const SIX = PEOPLE.slice(0, 6);
+  /** The bound for a full group: the 108 ideas and about 40 rows for everything around them. */
+  const BRAINWRITING_ROWS = 150;
+
+  it(`one full group of ${SIX.length} over ${SIX.length} rounds writes at most ${BRAINWRITING_ROWS} rows`, async () => {
+    const { moderation, sockets, said, next, rows, done } = await run("brainwriting", SIX);
+    await next(); // the writing rounds: the sheets formed, the round's clock and the alarm
+    const ideas: string[] = [];
+    for (let round = 0; round < SIX.length; round++) {
+      for (const [n, socket] of sockets.entries()) {
+        const three = [1, 2, 3].map((k) => ({ noteId: generateHexId(), text: `round ${round + 1}, ${n}.${k}` }));
+        ideas.push(...three.map((idea) => idea.noteId));
+        await said(socket, "ideas", { type: "sheet.write", step: 1, round, ideas: three });
+      }
+      if (round < SIX.length - 1) await said(moderation, "rounds", { type: "admin.round.next", step: 1, round });
+    }
+    await next(); // reveal: every idea laid out a column a sheet, the alarm back on the wall's last day
+    await next(); // bundle into three
+    const groups: string[] = [];
+    for (let n = 0; n < 3; n++) {
+      const groupId = generateHexId();
+      groups.push(groupId);
+      await said(moderation, "bundles", {
+        type: "group.create",
+        groupId,
+        title: `Bundle ${n + 1}`,
+        x: n * 600,
+        y: 4000,
+        w: 528,
+        h: 400,
+      });
+    }
+    await said(moderation, "bundles", {
+      type: "notes.move",
+      moves: ideas
+        .slice(0, 12)
+        .map((noteId, n) => ({ noteId, x: (n % 3) * 600 + 16, y: 4040, groupId: groups[n % 3] })),
+    });
+    await next(); // vote
+    for (const [n, socket] of sockets.entries()) {
+      await said(socket, "ballots", {
+        type: "ballot.cast",
+        step: 4,
+        ballot: { kind: "dots", points: { [groups[n % 3] as string]: 2 } },
+      });
+    }
+    await said(moderation, "count", { type: "admin.step.count", step: 4 });
+    await next(); // discuss
+    const total = await done(
+      `„Brainwriting 6-3-5“ with one full group of ${SIX.length} (${ideas.length} ideas in ${SIX.length} rounds, 3 bundles, ${SIX.length} ballots)`,
+    );
+    // a row an idea and the mark of the wall's day
+    expect(ideas).toHaveLength(108);
+    expect(rows.ideas).toBe(108 + 1);
+    // five times the flow and the alarm of the new round (the last round's alarm is the wall's last day)
+    expect(rows.rounds).toBe(2 * (SIX.length - 1));
+    // into the rounds the flow and the alarm; the reveal the flow and the layout row (the last round set the alarm
+    // back on the wall's last day already); three more moves
+    expect(rows.steps).toBe(7);
+    expect(total).toBeLessThanOrEqual(BRAINWRITING_ROWS);
   });
 });

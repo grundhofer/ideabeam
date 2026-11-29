@@ -131,6 +131,10 @@ export type Guest = {
     noteId: string,
     action: { who: string; due: string; why?: string; open?: string; target?: string; goal?: string } | null,
   ): Promise<void>;
+  /** „Fertig für diese Runde“ („Brainwriting 6-3-5“): the guest's ideas of the round on the sheet in front of them. */
+  sheet(step: number, round: number, texts: string[]): Promise<void>;
+  /** The moderation's „Nächste Runde“. */
+  round(step: number, round: number): Promise<void>;
 };
 
 /** Somebody on the wall who is no browser: a socket of the test itself; with the wall's admin token, its
@@ -190,6 +194,9 @@ export function join(wallId: string, name: string, adminToken?: string): Promise
         count: (step) => ask({ type: "admin.step.count", step }),
         turn: (step, shown) => ask({ type: "admin.turn.next", step, shown }),
         agree: (noteId, action) => ask({ type: "note.action", noteId, action }),
+        sheet: (step, round, texts) =>
+          ask({ type: "sheet.write", step, round, ideas: texts.map((text) => ({ noteId: hex(16), text })) }),
+        round: (step, round) => ask({ type: "admin.round.next", step, round }),
       });
     });
     ws.addEventListener("error", () => reject(new Error(`${name}: the socket failed`)));
@@ -466,6 +473,38 @@ export async function enterTeams(
   if (fours) await ben.go(TEAM_STEPS.pairs, TEAM_STEPS.fours);
   await expect(page.locator(".app-state__team")).toContainText(/^Du bist in Team \d mit /);
   return { ...wall, guests: [ben, cem, dora] };
+}
+
+/** „Brainwriting 6-3-5“ (PLAN.md 7.2, no. 37): present 0, writing rounds 1, reveal 2, group 3, vote 4, result 5. */
+export const SHEET_STEPS = { intro: 0, rounds: 1, reveal: 2, cluster: 3, vote: 4, discuss: 5 } as const;
+export const SHEET_QUESTION = "Wie bekommen wir mehr Leute zum Treffen?";
+
+/** A wall of „Brainwriting 6-3-5“ in its writing rounds: the page is on it as Anna (with the admin token where `admin`
+ *  says so) and two guests who are no browser, Ben (who moderates too) and Cem; Ben moves the wall into the rounds,
+ *  which seats the three; with `round` 1 the guests write their ideas and Ben passes the sheets on once, so a sheet
+ *  with a row lies in front of Anna. */
+export async function enterSheets(page: Page, options: { admin?: boolean; round?: 0 | 1 } = {}) {
+  const { admin = false, round = 0 } = options;
+  const wall = await makeWall(page, SHEET_QUESTION, { agenda: { items: [{ methodId: "brainwriting" }] } });
+  await know(page, [
+    { id: wall.wallId, question: SHEET_QUESTION, as: "Anna", ...(admin ? { adminToken: wall.adminToken } : {}) },
+  ]);
+  await page.goto(`/w/${wall.wallId}`);
+  await page.locator(".app-state__sentence").waitFor();
+  const ben = await join(wall.wallId, "Ben", wall.adminToken);
+  const cem = await join(wall.wallId, "Cem");
+  await ben.go(SHEET_STEPS.intro, SHEET_STEPS.rounds);
+  await expect(page.getByRole("heading", { name: /^Blatt \d$/ })).toBeVisible();
+  if (round === 1) {
+    await ben.sheet(SHEET_STEPS.rounds, 0, ["Ein fester Termin im Monat", "Kostenlose Pizza"]);
+    await cem.sheet(SHEET_STEPS.rounds, 0, ["Vorträge von Mitgliedern", "Ein gemeinsamer Kalender", "Kinderbetreuung"]);
+    await page.getByLabel(/^Idee 1/).fill("Einladungen über die Nachbarschaft");
+    await page.getByRole("button", { name: "Fertig für diese Runde" }).first().click();
+    await expect(page.getByTestId("sheet-sent")).toContainText("Gesendet");
+    await ben.round(SHEET_STEPS.rounds, 0);
+    await expect(page.getByText("Runde 2 von 3", { exact: true })).toBeVisible();
+  }
+  return { ...wall, guests: [ben, cem] };
 }
 
 /** „Stille Ideenrunde mit Rangfolge“ (stage M5): collect 0, reveal by turn 1, clarify 2, rank 3, result 4. */

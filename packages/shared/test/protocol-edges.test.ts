@@ -86,6 +86,7 @@ const sync = {
   teams: null,
   manual: [],
   turns: [],
+  sheet: null,
 };
 const answer = {
   proposal: { groups: [{ title: "Meetings", noteIds: [ID] }], loose: [] },

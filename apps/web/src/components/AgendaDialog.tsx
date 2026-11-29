@@ -9,13 +9,14 @@ import {
   CATALOGUE,
   reachedItems,
   requestOf,
+  SHEET_MINUTES_DEFAULT,
   type AgendaItemRequest,
   type MethodLanguage,
   type ResolvedAgenda,
 } from "@ideabeam/shared";
 import { tidy } from "../lib/input";
 import { Dialog } from "../sebaro/react/Dialog";
-import { AgendaBuilder, agendaFaults, estimates, newItem, type AgendaItem } from "./AgendaBuilder";
+import { AgendaBuilder, agendaFaults, estimates, newItem, writesOnSheets, type AgendaItem } from "./AgendaBuilder";
 
 type Props = {
   open: boolean;
@@ -30,7 +31,9 @@ type Props = {
 
 /** The items of the agenda as the builder edits them. */
 function draftOf(agenda: ResolvedAgenda): AgendaItem[] {
-  return requestOf(agenda).map((item) => newItem(item.methodId, item.prompt ?? "", item.unit ?? ""));
+  return requestOf(agenda).map((item) =>
+    newItem(item.methodId, item.prompt ?? "", item.unit ?? "", item.minutes ?? SHEET_MINUTES_DEFAULT),
+  );
 }
 
 export function AgendaDialog({ open, lang, agenda, reach, onSave, onClose }: Props) {
@@ -66,6 +69,8 @@ export function AgendaDialog({ open, lang, agenda, reach, onSave, onClose }: Pro
       ...items.slice(fixed).map((item) => ({
         methodId: item.methodId,
         ...(estimates(item.methodId) && tidy(item.unit) !== "" ? { unit: tidy(item.unit) } : {}),
+        // the time of a writing round („Brainwriting 6-3-5“)
+        ...(writesOnSheets(item.methodId) ? { minutes: item.minutes } : {}),
         ...(CATALOGUE[item.methodId].fields === undefined ? {} : { language: lang }),
         ...(tidy(item.prompt) !== "" ? { prompt: tidy(item.prompt) } : {}),
       })),

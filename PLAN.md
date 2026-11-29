@@ -158,7 +158,7 @@ dafür nicht nötig ist, wartet.
 | Idee | Warum später |
 |---|---|
 | Lücken-Hinweis gegen Vorlage | Braucht Vorlagen mit beschriebenen Feldern |
-| Brainwriting 6-3-5 | Eigene Rundenmechanik, kein Flächen-Feature |
+| Brainwriting 6-3-5 | Gebaut am 28.11.2026 als geführte Methode (7.2, Nr. 37; PLAN-METHODEN.md, „Brainwriting 6-3-5“) |
 | Rechen-Helfer | Ein anderes Gerät im Raum rechnet für die Moderation. Nur noch für die Reserve im Browser von Belang |
 | Sprachzettel | whisper-base 77 MB, deutsche Wortfehlerrate laut Whisper-Paper 18 bis 25 %. Erst Prototyp |
 | Foto echter Post-its | Handschrift ist bei telefontauglichen Modellgrößen unzuverlässig. Erst Prototyp. Das Foto darf das Gerät nie verlassen |
@@ -1127,6 +1127,7 @@ Ablehnungen, nie bis `wrangler deploy`. Mehr in `apps/web/CHECKS.md`.
 | 33 | **Öffentliches Repository** (26.11.), Umsetzung von Nr. 28 | – | Das private Repository öffentlich zu schalten, hätte die alte Historie nicht entfernt: Die Pull Requests von Dependabot halten alte Commits auf GitHub fest. Deshalb wird es zu `ideabeam-archiv` (privat), und `grundhofer/ideabeam` entsteht neu, öffentlich, mit einem Commit; Autor ist die Noreply-Adresse von GitHub |
 | 34 | **DeepSeek anbieten** (28.11.). DeepSeek V4.1 Flash ordnet mit ARI 0,79 bis 0,92 (docs/messung-4b-deepseek.md). DeepSeeks eigene API verbietet einen Schlüssel im Browser und speichert in China | Weglassen; das Modell bei OVHcloud (EU) fest anbieten; eine eigene Adresse eintragbar machen | DeepSeek direkt: weglassen. OVHcloud als fester Anbieter (nicht gemessen, bis ein Lauf mit einem OVH-Schlüssel vorliegt). „Eigene Adresse“: jede Moderation darf eine https-Adresse im Format von OpenAI mit Modell eintragen; dafür erlaubt die Content-Security-Policy jede https-Adresse (docs/sebaro-luecken.md, A4) |
 | 35 | **Messen vor dem Anbieten** (28.11.) | – | „wir messen jetzt nicht mehr. bau bitte einfach weiter!“ Alle Anbieter der Liste stehen jeder Moderation offen, ohne Messung; der Schalter `#eigener-schluessel` und der Satz „noch nicht gemessen“ entfallen. Ersetzt Nr. 20 |
+| 37 | **Brainwriting 6-3-5** (28.11.), bisher „Später“ (2.3) | – | „mach 1-3 sofort in voller ausbaustufe“ und „mach so viel wie möglich parallel“. Eine geführte Methode im Katalog, allein und in einer Agenda: Frage vorstellen, Schreibrunden, alle Blätter aufdecken, bündeln (mit „Ordnen“), verdeckt wählen, Ergebnis. Gruppen aus höchstens sechs Personen nach der Zufallsbildung von M4 (drei bis sechs, unter drei eine Gruppe), ein Blatt je Person, je Runde bis zu drei Ideen auf das Blatt vor einem, sichtbar nur dessen frühere Reihen ohne Namen; so viele Runden wie die größte Gruppe Plätze hat, 5 Minuten je Runde (2 bis 10 auf `/neu` und im „Ablauf“), weiter durch den einen Wecker und durch „Nächste Runde“, die letzte Runde wartet auf „Weiter“. Gebaut auf dem Branch `brainwriting-635`, nicht gemergt, nicht deployt; nach dem Review (29.11.) sendet der Browser Ungesendetes beim Verlassen eines Felds und kurz vor Ablauf der Zeit, und nach „Zurück“ hinter das Aufdecken sind die Runden vorbei; Stand in PLAN-METHODEN.md |
 
 ### 7.3 Noch offen
 

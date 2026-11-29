@@ -11,7 +11,8 @@
 // browser, section 3.6), state d3cc22a, read again end to end against the code on 2026-11-25. Stage M1 of the methods
 // (PLAN-METHODEN.md): the wall's method with its steps and the step it stands in, section 3.1; stage M2: the hidden
 // vote, its ballots per person and its result, sections 3.1 and 3.3; stage M3: estimates as ballots with a number,
-// the unit of a method that estimates, the summary of a round, sections 3.1 and 3.3. Arranging in the
+// the unit of a method that estimates, the summary of a round, sections 3.1 and 3.3; „Brainwriting 6-3-5“ (PLAN.md
+// 7.2, no. 37): the groups, seats and sheets, the sheet and row of an idea, sections 3.1 and 3.3. Arranging in the
 // browser (4c) is not built: section 3.4 names it as a plan. Who is responsible for a run with a key of one's own
 // (section 3.5, „Wer verantwortlich ist“, and section 6) is the operator's understanding and an open point for a legal
 // review. It is a draft until the operator has read it (operator.ts, NOTICE_REVIEWED), and no lawyer has reviewed it.
@@ -223,6 +224,21 @@ export function PrivacyDe() {
           nennt nur, wie viele Teams es gab, nie wer darin war. In einer Methode mit mehreren Runden (etwa „Was? Na und?
           Was nun?“) bleiben die Kleingruppen von Runde zu Runde dieselben.
         </li>
+        <li>
+          <strong>Blätter:</strong> in „Brainwriting 6-3-5“ die Gruppen aus höchstens sechs Personen: welche Kennungen
+          von Personen in welcher Gruppe auf welchem Platz sitzen, vor welchem Platz jedes Blatt gerade liegt, die
+          laufende Runde und eine Zufallszahl, mit der die Anwendung die Gruppen gebildet hat. Die Anwendung bildet die
+          Gruppen zufällig aus allen, die beim Beginn der Schreibrunden verbunden sind; wer später kommt, bekommt einen
+          Platz in der kleinsten Gruppe und ein leeres Blatt. Jede Idee ist ein Zettel wie jeder andere (oben), dazu mit
+          der Nummer ihres Blatts und der Runde, in der sie geschrieben wurde. Was in den drei Feldern steht, sendet die
+          Anwendung auch ohne „Fertig für diese Runde“: wenn du ein Feld verlässt und kurz bevor die Zeit der Runde um
+          ist. <strong>Gruppen und Plätze bleiben gespeichert, solange die Wand besteht</strong> (Abschnitt 3.3).
+          Während der Runden sendet der Server jeder Person nur das Blatt, das gerade vor ihr liegt: die Ideen der
+          Reihen davor, ohne Namen, und die eigenen der laufenden Runde; von allen anderen Blättern nichts, auch der
+          Moderation nicht, die nur sieht, wie viele in dieser Runde geschrieben haben. Wer ein Blatt zuvor hatte, ist
+          in einer kleinen Gruppe leicht zu erraten. Nach den Runden zeigt der nächste Schritt alle Ideen allen, ohne
+          Namen, mit der Nummer ihres Blatts und der Runde; die Datei von „Als Markdown sichern“ listet die Blätter so.
+        </li>
       </ul>
       <p>
         Zu jedem Zettel, zu jeder Gruppe und zur Lage der Zettel hält die Wand außerdem die laufende Nummer der letzten
@@ -314,9 +330,10 @@ export function PrivacyDe() {
           Tag weiter; die Löschung liegt deshalb 29 bis 30 Tage nach dem letzten Beitritt. Tritt niemand bei, löscht
           sich die Wand 30 Tage nach dem Anlegen. Die Anwendung löscht dabei den gesamten Speicher der Wand, mit allen
           Zetteln, Gruppen, Stimmzetteln, Teams, Aktionen und Ergebnissen. Bis dahin bleiben die Stimmzettel je Person
-          (auch die Antworten und Begründungen der Zustimmungsrunde), die Zuordnung zu den Teams, bei den Aktionen „Wer“
-          und „Bis wann“ und bei Entscheidungen und messbaren Ergebnissen ihre Felder gespeichert. Der Link führt danach
-          zu „Unbekannte Wand“, wie bei einer Wand, die es nie gab.
+          (auch die Antworten und Begründungen der Zustimmungsrunde), die Zuordnung zu den Teams, die Gruppen und Plätze
+          von „Brainwriting 6-3-5“, bei den Aktionen „Wer“ und „Bis wann“ und bei Entscheidungen und messbaren
+          Ergebnissen ihre Felder gespeichert. Der Link führt danach zu „Unbekannte Wand“, wie bei einer Wand, die es
+          nie gab.
         </li>
         <li>
           Die Moderation kann die Wand <strong>jederzeit löschen</strong> („Wand löschen“): sofort und vollständig, mit

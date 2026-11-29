@@ -266,3 +266,16 @@ test("the phase and a stale control of the clock have sentences of their own", (
     "The clock was changed at the same moment: your step was not taken. It shows what holds now.",
   );
 });
+
+test("ideas for a round the wall has left, or after the rounds, and „Nächste Runde“ that crossed a move", () => {
+  expect(rejectKey({ code: "STALE", command: "sheet.write" })).toBe("staleSheet");
+  expect(rejectKey({ code: "PHASE", command: "sheet.write" })).toBe("phaseSheet");
+  expect(rejectKey({ code: "STALE", command: "admin.round.next" })).toBe("staleStep");
+  expect(rejectKey({ code: "PHASE", command: "admin.round.next" })).toBe("staleStep");
+  expect(i18n.t("reject.staleSheet")).toBe(
+    "Die Runde war im selben Moment schon vorbei: Deine Ideen wurden nicht übernommen. Vor dir liegt jetzt das nächste Blatt.",
+  );
+  expect(i18n.t("reject.phaseSheet", { lng: "en" })).toBe(
+    "The writing rounds are over: your ideas were not taken. The top says where the wall is now.",
+  );
+});

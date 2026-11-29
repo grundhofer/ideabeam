@@ -79,6 +79,7 @@ const sync = (notes: Note[] = NOTES, seq = notes.length): ServerEvent => ({
   teams: null,
   manual: [],
   turns: [],
+  sheet: null,
 });
 
 /** What the Worker answers to „Ordnen“: set by each test, asked for by the app's request. */

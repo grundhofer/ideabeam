@@ -18,7 +18,8 @@ import { voteConfigSchema } from "./vote.js";
 // M6 the score of options per criterion, the criteria taken from notes (`criteriaFrom`), roles for the teams of a step
 // (`TeamSettings.roles`), the consent round (a step of type `consent`), decisions and measurable results recorded in a
 // step of type `decide` (`noteKind: "decision"` and `"result"`), fixed fields a wall begins with (`Method.fields`) and
-// five methods with them. The enums already name what the later stages bring, so that a wall's stored copy of its
+// five methods with them; „Brainwriting 6-3-5“ (PLAN.md 7.2, no. 37) sheets passed on in rounds (`sheets`,
+// domain/sheets.ts). The enums already name what the later stages bring, so that a wall's stored copy of its
 // agenda keeps one shape from now on.
 
 /** The ids of the methods in the catalogue. A method is never renamed: a wall stores the id. */
@@ -37,6 +38,7 @@ export const METHOD_IDS = [
   "entscheidung",
   "annahmen",
   "ziele",
+  "brainwriting",
 ] as const;
 export const methodIdSchema = z.enum(METHOD_IDS);
 export type MethodId = z.infer<typeof methodIdSchema>;
@@ -165,6 +167,13 @@ export const stepSchema = z.object({
    *  frozen, as the options are, when the wall enters the step, the first MAX_CRITERIA of them in the order they were
    *  written. Its vote names no criteria of its own. */
   criteriaFrom: z.optional(z.array(stepKeySchema).check(z.minLength(1), z.maxLength(4))),
+  /** A step of writing rounds on sheets („Brainwriting 6-3-5“, domain/sheets.ts): when the wall enters it the people
+   *  present are split into groups of at most six, each person gets a sheet, and in every round everybody writes up
+   *  to three ideas on the sheet in front of them, reading only the earlier rows of that sheet; then the sheets pass
+   *  on within the group. The step's time is the time of one round, and its clock moves the rounds on through the one
+   *  alarm (`advance: "auto"`); the last round waits for „Weiter“. Ideas are written with `sheet.write` alone, never
+   *  as notes of the surface. */
+  sheets: z.optional(z.literal(true)),
 });
 export type Step = z.infer<typeof stepSchema>;
 

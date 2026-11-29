@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { criterionName, methodAttribution, methodTexts, roleTexts, stepName } from "../methods/texts.js";
-import type { ArrangeLanguage, Group } from "../protocol.js";
+import type { ArrangeLanguage, Group, Note } from "../protocol.js";
 import { keepsSteps } from "./agenda.js";
 import type { MethodId, Step } from "./method.js";
 import { areaAt, roleOf, teamCounts, type TeamArea, type Teams } from "./teams.js";
@@ -61,6 +61,10 @@ type VoteKind = RankingResult["kind"];
 //    description, its attribution, its prompt where it has one, and below it, one heading level down, what the
 //    method made: its counted votes, the groups whose earliest note was written in it, its notes by step and its
 //    records. A wall of one method keeps the file as it was.
+//  - **The sheets of „Brainwriting 6-3-5“** (PLAN.md 7.2, no. 37): once the rounds are over, every sheet under
+//    „Blätter“, by its number, its ideas round by round, in the order they were written, without names; then the result
+//    of the vote. The ideas stand in their groups as well, where they were bundled, but not again as loose notes of
+//    their step. During the rounds they are hidden like every hidden note, and a line says how many.
 //  - **The fixed words in the language of whoever asks** (`de` or `en`, as „Ordnen“ takes it: a wall has no
 //    language of its own). They stand in the table below and nowhere else; the Worker writes the file, so they
 //    cannot come from the app's string tables.
@@ -111,6 +115,9 @@ const COUNTED_EN: Record<VoteKind, (limit: number) => string> = {
 const WORDS = {
   de: {
     item: (n: number, name: string) => `${n}. ${name}`,
+    sheets: "Blätter",
+    sheet: (n: number) => `Blatt ${n}`,
+    sheetRound: (n: number) => `Runde ${n}`,
     prompt: "Frage",
     consent: "Zustimmungsrunde",
     answered: (n: number) => `Verdeckt abgegeben, zugleich ausgezählt: ${n === 1 ? "1 Antwort" : `${n} Antworten`}.`,
@@ -186,6 +193,9 @@ const WORDS = {
   },
   en: {
     item: (n: number, name: string) => `${n}. ${name}`,
+    sheets: "Sheets",
+    sheet: (n: number) => `Sheet ${n}`,
+    sheetRound: (n: number) => `Round ${n}`,
     prompt: "Question",
     consent: "Consent round",
     answered: (n: number) => `Answered in secret, counted at once: ${n === 1 ? "1 answer" : `${n} answers`}.`,
@@ -374,6 +384,31 @@ function scoreTable(result: RankingResult, criteria: readonly string[], language
 }
 
 /** The areas of the teams a step had (stage M6, the notes of a step with roles by team), or null. */
+/** The sheets of „Brainwriting 6-3-5“ among the notes a person may see, as the file lists them: „Blätter“, then each
+ *  sheet by its number with its ideas round by round (the notes come in the order they were made). Nothing where
+ *  there is no idea of a sheet. */
+function sheetLines(notes: readonly Note[], language: ArrangeLanguage): string[] {
+  const words = WORDS[language];
+  const sheets = new Map<number, Map<number, string[]>>();
+  for (const note of notes) {
+    if (note.sheet === undefined) continue;
+    const rows = sheets.get(note.sheet.n) ?? new Map<number, string[]>();
+    rows.set(note.sheet.row, [...(rows.get(note.sheet.row) ?? []), note.text]);
+    sheets.set(note.sheet.n, rows);
+  }
+  if (sheets.size === 0) return [];
+  const lines = [`## ${words.sheets}`, ""];
+  for (const [n, rows] of [...sheets.entries()].sort((a, b) => a[0] - b[0])) {
+    lines.push(`### ${words.sheet(n)}`, "");
+    for (const [row, texts] of [...rows.entries()].sort((a, b) => a[0] - b[0])) {
+      lines.push(`- ${words.sheetRound(row)}`);
+      for (const text of texts) lines.push(`  - ${escapeMarkdown(text)}`);
+    }
+    lines.push("");
+  }
+  return lines;
+}
+
 function areasOf(teams: Teams | null | undefined, step: number): readonly TeamArea[] | null {
   if (teams === null || teams === undefined) return null;
   if (teams.step === step) return teams.areas;
@@ -410,8 +445,9 @@ export function wallMarkdown(input: ExportInput): string {
   const looseBy = new Map<number, string[]>();
   for (const note of notes) {
     if (recorded.has(note)) continue;
-    // a note whose group is gone counts as in none, as in the list
+    // a note whose group is gone counts as in none, as in the list; an idea of a sheet stands under its sheet
     if (note.groupId === null || !known.has(note.groupId)) {
+      if (note.sheet !== undefined) continue;
       loose.push(note.text);
       looseBy.set(note.step ?? 0, [...(looseBy.get(note.step ?? 0) ?? []), note.text]);
     } else inGroup.set(note.groupId, [...(inGroup.get(note.groupId) ?? []), note.text]);
@@ -436,6 +472,8 @@ export function wallMarkdown(input: ExportInput): string {
     );
     lines.push(`_${escapeMarkdown(words.teams(parts.join("; ")))}_`, "");
   }
+  // the sheets of „Brainwriting 6-3-5“, before the result of the vote on them
+  lines.push(...sheetLines(notes, input.language));
   const results = input.results ?? [];
   const rankings = results.filter(
     (result): result is RankingResult => result.kind !== "estimate" && result.kind !== "consent",
@@ -635,8 +673,11 @@ function agendaMarkdown(
       .filter(({ step }) => mine(step))
       .map(({ step, teams }) => words.teamCount(stepName(language, item.methodId, steps[step]?.key ?? ""), teams));
     if (teamParts.length > 0) lines.push(`_${escapeMarkdown(words.teams(teamParts.join("; ")))}_`, "");
-    // the section's body, one heading level below the method's
-    const body: string[] = [];
+    // the section's body, one heading level below the method's: the sheets of „Brainwriting 6-3-5“ first
+    const body: string[] = sheetLines(
+      notes.filter((note) => mine(note.step ?? 0)),
+      language,
+    );
     const own = results.filter((result) => mine(result.step));
     const rankings = own.filter(
       (result): result is RankingResult => result.kind !== "estimate" && result.kind !== "consent",
@@ -685,7 +726,11 @@ function agendaMarkdown(
     const agreed = ofKind("action");
     const recorded = new Set([...decided, ...measured, ...agreed]);
     const loose = notes.filter(
-      (note) => mine(note.step ?? 0) && !recorded.has(note) && (note.groupId === null || !known.has(note.groupId)),
+      (note) =>
+        mine(note.step ?? 0) &&
+        !recorded.has(note) &&
+        note.sheet === undefined &&
+        (note.groupId === null || !known.has(note.groupId)),
     );
     const bySteps = new Map<number, string[]>();
     for (const note of loose) bySteps.set(note.step ?? 0, [...(bySteps.get(note.step ?? 0) ?? []), note.text]);
@@ -733,7 +778,7 @@ function agendaMarkdown(
       }
       body.push("");
     }
-    lines.push(...body.map((line) => (line.startsWith("## ") ? `#${line}` : line)));
+    lines.push(...body.map((line) => (/^#+ /.test(line) ? `#${line}` : line)));
   });
   return lines.join("\n").trimEnd() + "\n";
 }
