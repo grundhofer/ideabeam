@@ -41,8 +41,8 @@ const id = (n: number) => n.toString(16).padStart(32, "0");
 const group = (n: number, title: string, ord: number): Group => ({
   id: id(100 + n),
   title,
-  titleSource: "person",
-  locked: true,
+  titleSource: "ki",
+  locked: false,
   x: n * 1000,
   y: 0,
   w: 600,
@@ -229,7 +229,9 @@ test("an empty summary of the whole wall is not taken over", async () => {
 });
 
 test("with a key the provider is asked from this browser with the groups and their notes, no name; the Worker is not", async () => {
-  const socket = await onWall();
+  // a group made by hand, with a note: it stays out (privacy 3.4, „Ohne KI“)
+  const mine: Group = { ...group(3, "Von Hand", 3), titleSource: "person", locked: true };
+  const socket = await onWall(sync([...NOTES, note(5, "Geheimer Zettel", mine.id)], [...GROUPS, mine]));
   useSummary.getState().askWithKey(WALL, OWN, "en");
   expect(state()).toMatchObject({ is: "running", provider: "mistral" });
   await vi.waitFor(() => expect(state().is).toBe("preview"));
@@ -239,6 +241,8 @@ test("with a key the provider is asked from this browser with the groups and the
   expect(body).toContain("in English");
   expect(body).not.toContain("Anna");
   expect(body).not.toContain("Kaffee");
+  expect(body).not.toContain("Von Hand");
+  expect(body).not.toContain("Geheimer Zettel");
   expect(body).not.toContain(TOKEN);
   expect(body).not.toContain(id(101));
   expect(state()).toMatchObject({

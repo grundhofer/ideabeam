@@ -5,6 +5,8 @@
 // sentences under its heading, and in the column beside the surface; a quiet line once the groups change; the export
 // holds it; „Mehr“ → „Zusammenfassung entfernen“ takes it away. By keyboard alone; with the moderation's own key, whose
 // provider the test answers; and from „Mehr“ in a step where „Ordnen“ is not offered, where the dialog asks first.
+// The groups are the AI's, as „Ordnen“ → „Anwenden“ leaves them (`ai`): a group a person made or renamed never goes
+// to the AI, with its notes (privacy 3.4, „Ohne KI“), and the dialog says how many stay out.
 // The rules: packages/shared/test/summary.test.ts; the frames: apps/worker/test/summary.test.ts.
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Download, type Page } from "@playwright/test";
@@ -25,6 +27,19 @@ const summarise = (page: Page) =>
 const askNow = (page: Page) => dialog(page).getByRole("button", { name: "Zusammenfassen", exact: true });
 const section = (page: Page) => page.getByTestId("summary");
 const said = (page: Page) => page.locator("main p.sb-visually-hidden[role=status]");
+const BY_HAND = { title: "Von Hand", note: "Nur für uns, nicht für die KI" };
+const LEFT_OUT =
+  "1\u00a0Gruppe bleibt draußen: Sie wurde von Hand angelegt oder umbenannt, und ihre Zettel gehen nie an die KI.";
+
+/** A group made by hand with a note in it, beside the AI's: by a guest who is no browser and leaves again. */
+async function byHand(wallId: string) {
+  const guest = await join(wallId, "Eva");
+  const frame = { x: 1680, y: 0, w: 528, h: 280 };
+  const groupId = await guest.group(BY_HAND.title, frame);
+  const noteId = await guest.write(BY_HAND.note, frame.x + 16, 40);
+  await guest.move([{ noteId, x: frame.x + 16, y: 40, groupId }]);
+  await guest.leave();
+}
 
 /** Another person in a browser of their own, on the wall under a name, looking at the list. */
 async function another(browser: Browser, address: string, name: string, view: "list" | "surface" = "list") {
@@ -55,7 +70,9 @@ test("ACCEPTANCE: the moderation summarises, edits and takes over; everybody see
   page.on("request", (request) => {
     if (SUMMARY_ROUTE.test(request.url())) toServer.push(request.postData() ?? "");
   });
-  const wall = await enter(page, { hidden: false, notes: NOTES, groups: GROUPS });
+  const wall = await enter(page, { hidden: false, notes: NOTES, groups: GROUPS, ai: true });
+  await byHand(wall.wallId);
+  await expect(note(page, BY_HAND.note)).toHaveCount(1);
   const ben = await another(browser, page.url(), "Dora");
   // only the moderation is offered it
   await expect(ben.getByRole("button", { name: "Zusammenfassen" })).toHaveCount(0);
@@ -63,7 +80,11 @@ test("ACCEPTANCE: the moderation summarises, edits and takes over; everybody see
   // where it goes, before anything is sent
   await summarise(page).click();
   await expect(dialog(page)).toBeVisible();
-  const hint = dialog(page).locator(".sb-action-hint");
+  // the group made by hand stays out, said first
+  const hints = dialog(page).locator(".sb-action-hint");
+  await expect(hints).toHaveCount(2);
+  await expect(hints.first()).toHaveText(LEFT_OUT);
+  const hint = hints.last();
   await expect(hint).toContainText(
     "„Zusammenfassen“ schickt die Frage, die Überschriften der Gruppen und die Texte ihrer Zettel, ohne Namen, an Cloudflares KI-Dienst Workers AI",
   );
@@ -80,6 +101,10 @@ test("ACCEPTANCE: the moderation summarises, edits and takes over; everybody see
   await expect(dialog(page).getByLabel("Gruppe „Ohne Titel“ (optional)")).toHaveValue(
     "(no title): 1 Zettel, zuerst „Mehr Pausen“.",
   );
+  // the group made by hand is not in what is summarised: no field of its own (the whole wall's text above, where the
+  // stand-in names every group it was given, names three)
+  await expect(dialog(page).getByLabel(`Gruppe „${BY_HAND.title}“ (optional)`)).toHaveCount(0);
+  await expect(dialog(page).locator("textarea")).toHaveCount(4);
   // nobody else sees the preview
   await expect(section(ben)).toHaveCount(0);
   // an empty summary of the whole wall is not taken over
@@ -141,7 +166,7 @@ test("ACCEPTANCE: the moderation summarises, edits and takes over; everybody see
 });
 
 test("keyboard alone: „Zusammenfassen“, the fields of the preview, „Übernehmen“", async ({ page }) => {
-  await enter(page, { hidden: false, notes: NOTES, groups: GROUPS, view: "list" });
+  await enter(page, { hidden: false, notes: NOTES, groups: GROUPS, view: "list", ai: true });
   const start = summarise(page);
   for (let presses = 0; presses < 120; presses++) {
     if (await start.evaluate((el) => el === document.activeElement).catch(() => false)) break;
@@ -197,10 +222,13 @@ test("with the moderation's own key the provider is asked once with the groups a
   page.on("request", (request) => {
     if (SUMMARY_ROUTE.test(request.url())) toServer.push(request.url());
   });
-  await enter(page, { hidden: false, notes: NOTES, groups: GROUPS });
+  const wall = await enter(page, { hidden: false, notes: NOTES, groups: GROUPS, ai: true });
+  await byHand(wall.wallId);
+  await expect(note(page, BY_HAND.note)).toHaveCount(1);
   await takeOwnKey(page, "Mistral", "ideabeam-test-key-summary-0001");
   await summarise(page).click();
-  await expect(dialog(page).locator(".sb-action-hint")).toContainText(
+  await expect(dialog(page).locator(".sb-action-hint").first()).toHaveText(LEFT_OUT);
+  await expect(dialog(page).locator(".sb-action-hint").last()).toContainText(
     "mit deinem Schlüssel direkt aus diesem Browser an Mistral",
   );
   await askNow(page).click();
@@ -210,6 +238,10 @@ test("with the moderation's own key the provider is asked once with the groups a
   expect(user).toContain("Group 1: Abstimmung\n- Unklar, wer entscheidet");
   expect(user).not.toContain("Anna");
   expect(user).not.toContain("Ben");
+  // the group made by hand and its note are in no part of the request
+  const request = JSON.stringify(asked[0]);
+  expect(request).not.toContain(BY_HAND.title);
+  expect(request).not.toContain(BY_HAND.note);
   expect(toServer).toEqual([]);
   await dialog(page).getByRole("button", { name: "Übernehmen" }).click();
   await expect(section(page).locator(".app-summary__overall")).toHaveText(OVERALL);
@@ -218,7 +250,7 @@ test("with the moderation's own key the provider is asked once with the groups a
 test("from „Mehr“ where „Ordnen“ is not offered: the dialog says where the texts go and asks first; the summary stands beside the result", async ({
   page,
 }) => {
-  await enterVote(page, { counted: true, admin: true });
+  await enterVote(page, { counted: true, admin: true, ai: true });
   const { row } = await openMore(page);
   await row("Zusammenfassen").click();
   await expect(dialog(page)).toBeVisible();

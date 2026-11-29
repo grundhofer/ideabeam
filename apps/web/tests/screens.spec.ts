@@ -2154,6 +2154,10 @@ checkScreens(categoryScreens, { viewCheck: "src/sebaro/checks/sb-colour-count.js
 // top of the list (also at 200 %) and in the column beside the surface; the question before it is taken away; and the
 // dialog that asks first, from „Mehr“ in a step where „Ordnen“ is not offered. The Worker behind the build asks its
 // stand-in, which names each group's title, how many notes it holds and its first one.
+/** As `onGroups`, but the groups are the AI's, as „Ordnen“ → „Anwenden“ leaves them: a group made by hand never goes
+ *  to the AI (privacy 3.4, „Ohne KI“), so only the AI's are summed up. */
+const onAiGroups = (view: "surface" | "list", ...steps: Step[]) =>
+  then((page) => enter(page, { hidden: false, groups: GROUPS, notes: NOTES.slice(0, 3), view, ai: true }), ...steps);
 /** „Zusammenfassen“: in the wall's bar, on a phone under „Mehr“. */
 const openSummary = async (page: Page) => {
   const inBar = page.locator(".app-wall-bar").getByRole("button", { name: "Zusammenfassen", exact: true });
@@ -2176,7 +2180,7 @@ const summaryScreens: Screen[] = [
     path: "/",
     heading: QUESTION,
     overlay: "app-dlg-summary",
-    prepare: onGroups(
+    prepare: onAiGroups(
       "surface",
       openSummary,
       (page) => page.locator("#app-dlg-summary").getByRole("button", { name: "Zusammenfassen", exact: true }).click(),
@@ -2191,7 +2195,7 @@ const summaryScreens: Screen[] = [
     heading: QUESTION,
     view: '[data-sb-view="wand"][data-sb-view-type="list"]',
     overlay: null,
-    prepare: onGroups("list", takeSummary, (page) => expect(page.getByTestId("group-summary")).toHaveCount(3)),
+    prepare: onAiGroups("list", takeSummary, (page) => expect(page.getByTestId("group-summary")).toHaveCount(3)),
   },
   {
     // taken over, on the surface: the section in the column beside it (under it on a phone), with the groups
@@ -2200,7 +2204,7 @@ const summaryScreens: Screen[] = [
     heading: QUESTION,
     view: view("wand"),
     overlay: null,
-    prepare: onGroups("surface", takeSummary, (page) =>
+    prepare: onAiGroups("surface", takeSummary, (page) =>
       expect(page.getByTestId("summary").locator(".app-summary__row")).toHaveCount(3),
     ),
   },
@@ -2210,7 +2214,7 @@ const summaryScreens: Screen[] = [
     path: "/",
     heading: QUESTION,
     overlay: "app-dlg-summary-remove",
-    prepare: onGroups("surface", takeSummary, press("Mehr"), item("Zusammenfassung entfernen")),
+    prepare: onAiGroups("surface", takeSummary, press("Mehr"), item("Zusammenfassung entfernen")),
   },
   {
     // the question first, from the wall's bar (on a phone from „Mehr“): where the texts go, „Abbrechen“ and „Zusammenfassen“
@@ -2218,7 +2222,7 @@ const summaryScreens: Screen[] = [
     path: "/",
     heading: QUESTION,
     overlay: "app-dlg-summary",
-    prepare: onGroups("surface", openSummary, (page) =>
+    prepare: onAiGroups("surface", openSummary, (page) =>
       expect(page.locator("#app-dlg-summary")).toContainText("Workers AI"),
     ),
   },
@@ -2229,7 +2233,7 @@ const summaryScreens: Screen[] = [
     heading: QUESTION,
     overlay: "app-dlg-summary",
     prepare: then(
-      (page) => enterVote(page, { counted: true, admin: true }),
+      (page) => enterVote(page, { counted: true, admin: true, ai: true }),
       press("Mehr"),
       item("Zusammenfassen"),
       (page) => expect(page.locator("#app-dlg-summary")).toContainText("Workers AI"),

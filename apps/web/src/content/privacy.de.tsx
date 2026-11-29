@@ -463,22 +463,23 @@ export function PrivacyDe() {
         <strong>den Titeln der Gruppen, die Zettel enthalten, und den Texten dieser Zettel</strong>, je Gruppe unter
         ihrer Nummer, und der Sprache, in der die KI schreiben soll (der des Browsers der Moderation). Das sind die
         Gruppen der KI und die Felder einer Vorlage. Nicht mit gehen Gruppen, die eine Person von Hand angelegt oder
-        umbenannt hat, mit ihren Zetteln (unten, „Ohne KI“), Namen, Kennungen, Orte, Kategorien und Zettel, die in keiner
-        Gruppe liegen. Bleibt eine Antwort aus, geht die
-        Anfrage wie oben ein zweites Mal daneben hinaus, und eine unbrauchbare Antwort wird einmal wiederholt: Dieselben
-        Texte können so bis zu viermal an den Dienst gehen. Die Antwort (ein bis zwei Sätze je Gruppe, zwei bis vier für
-        die ganze Wand) geht nur an den Browser der Moderation, wo sie sie lesen und ändern kann; gespeichert wird erst,
-        was sie mit „Übernehmen“ übernimmt (Abschnitt 3.1, „Zusammenfassung“). Ein Lauf zählt gegen dieselben Grenzen
-        und denselben Zähler wie „Ordnen“. Mit eigenem Schlüssel gilt Abschnitt 3.5.
+        umbenannt hat, mit ihren Zetteln (unten, „Ohne KI“), Namen, Kennungen, Orte, Kategorien und Zettel, die in
+        keiner Gruppe liegen. Bleibt eine Antwort aus, geht die Anfrage wie oben ein zweites Mal daneben hinaus, und
+        eine unbrauchbare Antwort wird einmal wiederholt: Dieselben Texte können so bis zu viermal an den Dienst gehen.
+        Die Antwort (ein bis zwei Sätze je Gruppe, zwei bis vier für die ganze Wand) geht nur an den Browser der
+        Moderation, wo sie sie lesen und ändern kann; gespeichert wird erst, was sie mit „Übernehmen“ übernimmt
+        (Abschnitt 3.1, „Zusammenfassung“). Ein Lauf zählt gegen dieselben Grenzen und denselben Zähler wie „Ordnen“.
+        Mit eigenem Schlüssel gilt Abschnitt 3.5.
       </p>
       <p>
         <strong>Ohne KI.</strong> Wer nicht will, dass die Zettel an den KI-Dienst gehen, ordnet von Hand: Eine Gruppe,
         die eine Person anlegt, lässt das Ordnen samt ihren Zetteln unberührt, und diese Zettel gehen nie an den
         KI-Dienst, auch nicht beim Zusammenfassen. Ebenso eine Gruppe der KI, sobald eine Person sie umbenennt: Ab dann
-        gehen ihre Zettel in späteren Läufen nicht mehr hinaus; im Lauf, der die Gruppe angelegt hat, gingen sie hinaus. Das gilt für Umbenennungen ab
-        dem 23. November 2026; eine Gruppe, die früher umbenannt wurde, erst, wenn sie erneut umbenannt wird. Noch nicht
-        gebaut und weiter nur geplant ist das Ordnen im Browser; kommt es, wird dieser Abschnitt ergänzt.
-        Rechtsgrundlage wie in Abschnitt 3.7: Das Ordnen ist eine Funktion der Wand, die die Moderation auslöst.
+        gehen ihre Zettel in späteren Läufen nicht mehr hinaus; im Lauf, der die Gruppe angelegt hat, gingen sie hinaus.
+        Das gilt für Umbenennungen ab dem 23. November 2026; eine Gruppe, die früher umbenannt wurde, erst, wenn sie
+        erneut umbenannt wird. Noch nicht gebaut und weiter nur geplant ist das Ordnen im Browser; kommt es, wird dieser
+        Abschnitt ergänzt. Rechtsgrundlage wie in Abschnitt 3.7: Das Ordnen ist eine Funktion der Wand, die die
+        Moderation auslöst.
       </p>
 
       <h3 id="eigener-ki-schluessel">3.5 Ordnen mit eigenem KI-Schlüssel</h3>
@@ -517,12 +518,13 @@ export function PrivacyDe() {
         genannt hat; bei „In Felder ordnen“ (Abschnitt 3.4) entfällt die erste Anfrage, und die Anfragen tragen statt
         der Themen die Titel der Felder und die Hinweise der Vorlage. Bei „Zusammenfassen“ (Abschnitt 3.4) geht je Lauf
         eine einzige Anfrage hinaus, wiederholt wie oben, mit den Titeln der Gruppen, die Zettel enthalten, und den
-        Texten dieser Zettel unter ihrer Gruppe, ohne die Gruppen, die eine Person angelegt oder umbenannt hat. Außerdem gehen das Schema der erwarteten Antwort und technische Angaben
-        mit (etwa, wie lang die Antwort höchstens sein darf). Wie jeder Anfrage fügt der Browser hinzu: die IP-Adresse
-        des Geräts, <code>Origin</code> (die Adresse der Anwendung, nicht die der Wand), die Kennung des Browsers
-        (User-Agent), die bevorzugten Sprachen (Accept-Language) und, je nach Browser, weitere Angaben über Browser und
-        Gerät (Client Hints). Ein Referer und Cookies gehen nicht mit. Nur bei Anthropic kommen Kopfzeilen der
-        Programmbibliothek von Anthropic hinzu, die unter anderem Name und Version des Browsers nennen.
+        Texten dieser Zettel unter ihrer Gruppe, ohne die Gruppen, die eine Person angelegt oder umbenannt hat. Außerdem
+        gehen das Schema der erwarteten Antwort und technische Angaben mit (etwa, wie lang die Antwort höchstens sein
+        darf). Wie jeder Anfrage fügt der Browser hinzu: die IP-Adresse des Geräts, <code>Origin</code> (die Adresse der
+        Anwendung, nicht die der Wand), die Kennung des Browsers (User-Agent), die bevorzugten Sprachen
+        (Accept-Language) und, je nach Browser, weitere Angaben über Browser und Gerät (Client Hints). Ein Referer und
+        Cookies gehen nicht mit. Nur bei Anthropic kommen Kopfzeilen der Programmbibliothek von Anthropic hinzu, die
+        unter anderem Name und Version des Browsers nennen.
       </p>
       <p>
         <strong>Nicht mit geht</strong>, wer einen Zettel geschrieben hat, kein Name, keine Kennung eines Zettels oder
