@@ -29,15 +29,16 @@ const WORDS = {
  *  the file (what its reader may see): from them the line that the summary is older than the wall. */
 export function summaryLines(
   summary: WallSummary | null | undefined,
-  groups: ReadonlyArray<{ id: string; title: string; ord: number }>,
+  groups: ReadonlyArray<{ id: string; title: string; ord: number; locked?: boolean }>,
   notes: ReadonlyArray<{ id: string; text: string; groupId: string | null; createdAt: number }>,
   language: ArrangeLanguage,
   escape: (text: string) => string,
+  fields: readonly string[] = [],
 ): string[] {
   if (summary === null || summary === undefined) return [];
   const words = WORDS[language];
   const lines = [`## ${words.heading}`, "", `_${words.made}_`, ""];
-  if (summaryStale(summary, summarySource(groups, notes))) lines.push(`_${words.stale}_`, "");
+  if (summaryStale(summary, summarySource(groups, notes, fields))) lines.push(`_${words.stale}_`, "");
   lines.push(escape(summary.overall), "");
   return lines;
 }

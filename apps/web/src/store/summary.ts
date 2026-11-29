@@ -13,6 +13,7 @@
 // action in the wall's state says that under itself and starts at once.
 import { create } from "zustand";
 import {
+  fieldGroupIds,
   promptOf,
   shown,
   stepContextOf,
@@ -82,7 +83,7 @@ function sourceOf(state: WallState) {
     state.agenda === null
       ? (state.wall?.question ?? "")
       : promptOf(state.agenda, state.step, state.wall?.question ?? "");
-  return { question, groups: summarySource(content.groups, content.notes) };
+  return { question, groups: summarySource(content.groups, content.notes, fieldGroupIds(state.template, content.groups)) };
 }
 
 /** The texts of an answer as a preview: every group asked about, with the AI's sentences or none. */

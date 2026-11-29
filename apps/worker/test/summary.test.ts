@@ -99,17 +99,33 @@ async function write(socket: TestSocket, text: string, groupId: string | null, x
   return noteId;
 }
 
-/** A free wall with Anna (the moderation) and Ben, two groups with notes and a loose note. */
+/** A free wall with Anna (the moderation) and Ben, two groups of the AI with notes (applied as „Ordnen“ applies a
+ *  proposal: groups a person made by hand never go to the AI) and a loose note. */
 async function wallWithGroups() {
   const { wallId, adminToken } = await createWall("Was hilft uns?");
   const anna = await join(wallId, "Anna", { adminToken });
   const ben = await join(wallId, "Ben");
-  const time = await group(anna.socket, "Zeit", 0);
-  const tools = await group(anna.socket, "Werkzeuge", 1000);
-  await write(ben.socket, "Weniger Meetings", time, 0);
-  await write(anna.socket, "Ruhige Vormittage", time, 0);
-  await write(ben.socket, "Ein gutes Board", tools, 1000);
+  const meetings = await write(ben.socket, "Weniger Meetings", null, 0);
+  const mornings = await write(anna.socket, "Ruhige Vormittage", null, 300);
+  const board = await write(ben.socket, "Ein gutes Board", null, 1000);
   await write(ben.socket, "Kaffee", null, 4000);
+  const time = generateHexId();
+  const tools = generateHexId();
+  const apply = {
+    type: "admin.arrange.apply",
+    opId: generateHexId(),
+    source: "browser",
+    groups: [
+      { groupId: time, title: "Zeit", x: 0, y: 0, w: 600, h: 600, noteIds: [meetings, mornings] },
+      { groupId: tools, title: "Werkzeuge", x: 1000, y: 0, w: 600, h: 600, noteIds: [board] },
+    ],
+    moves: [
+      { noteId: meetings, x: 16, y: 60, groupId: time },
+      { noteId: mornings, x: 16, y: 260, groupId: time },
+      { noteId: board, x: 1016, y: 60, groupId: tools },
+    ],
+  };
+  expect(await ask(anna.socket, apply as never)).toBe("ack");
   return { wallId, adminToken, anna, ben, time, tools };
 }
 
@@ -182,6 +198,20 @@ describe("the route of „Zusammenfassen“", () => {
     expect(await runsOf(wallId)).toBe(1);
     // the route stores nothing: no wall knows of a summary yet
     expect(wall.summary).toBeNull();
+  });
+
+  it("never sends a group a person made by hand, nor its notes (privacy 3.4 „Ohne KI“)", async () => {
+    const { wallId, adminToken, anna, ben } = await wallWithGroups();
+    const own = await group(anna.socket, "Von Hand", 2000);
+    await write(ben.socket, "Ganz privat", own, 2000);
+    const ai = summaryAi(() => GOOD);
+    await summarised(await summaryRoute(wallId, adminToken, ai));
+    for (const text of [ai.calls[0]?.user ?? "", ai.calls[0]?.system ?? ""]) {
+      expect(text).not.toContain("Von Hand");
+      expect(text).not.toContain("Ganz privat");
+    }
+    expect(ai.calls[0]?.user).toContain("Group 2: Werkzeuge");
+    expect(ai.calls[0]?.user).not.toContain("Group 3");
   });
 
   it("asks a second time after an answer that breaks the check, and gives no summary after two", async () => {

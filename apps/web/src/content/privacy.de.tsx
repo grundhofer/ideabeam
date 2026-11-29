@@ -461,8 +461,10 @@ export function PrivacyDe() {
         Moderation die KI die Wand zusammenfassen lassen („Zusammenfassen“). An denselben Dienst geht dann eine Anfrage
         mit der Frage der Wand (oder der eigenen Frage der Methode, wie oben),{" "}
         <strong>den Titeln der Gruppen, die Zettel enthalten, und den Texten dieser Zettel</strong>, je Gruppe unter
-        ihrer Nummer, und der Sprache, in der die KI schreiben soll (der des Browsers der Moderation). Nicht mit gehen
-        Namen, Kennungen, Orte, Kategorien und Zettel, die in keiner Gruppe liegen. Bleibt eine Antwort aus, geht die
+        ihrer Nummer, und der Sprache, in der die KI schreiben soll (der des Browsers der Moderation). Das sind die
+        Gruppen der KI und die Felder einer Vorlage. Nicht mit gehen Gruppen, die eine Person von Hand angelegt oder
+        umbenannt hat, mit ihren Zetteln (unten, „Ohne KI“), Namen, Kennungen, Orte, Kategorien und Zettel, die in keiner
+        Gruppe liegen. Bleibt eine Antwort aus, geht die
         Anfrage wie oben ein zweites Mal daneben hinaus, und eine unbrauchbare Antwort wird einmal wiederholt: Dieselben
         Texte können so bis zu viermal an den Dienst gehen. Die Antwort (ein bis zwei Sätze je Gruppe, zwei bis vier für
         die ganze Wand) geht nur an den Browser der Moderation, wo sie sie lesen und ändern kann; gespeichert wird erst,
@@ -472,8 +474,8 @@ export function PrivacyDe() {
       <p>
         <strong>Ohne KI.</strong> Wer nicht will, dass die Zettel an den KI-Dienst gehen, ordnet von Hand: Eine Gruppe,
         die eine Person anlegt, lässt das Ordnen samt ihren Zetteln unberührt, und diese Zettel gehen nie an den
-        KI-Dienst. Ebenso eine Gruppe der KI, sobald eine Person sie umbenennt: Ab dann gehen ihre Zettel in späteren
-        Läufen nicht mehr hinaus; im Lauf, der die Gruppe angelegt hat, gingen sie hinaus. Das gilt für Umbenennungen ab
+        KI-Dienst, auch nicht beim Zusammenfassen. Ebenso eine Gruppe der KI, sobald eine Person sie umbenennt: Ab dann
+        gehen ihre Zettel in späteren Läufen nicht mehr hinaus; im Lauf, der die Gruppe angelegt hat, gingen sie hinaus. Das gilt für Umbenennungen ab
         dem 23. November 2026; eine Gruppe, die früher umbenannt wurde, erst, wenn sie erneut umbenannt wird. Noch nicht
         gebaut und weiter nur geplant ist das Ordnen im Browser; kommt es, wird dieser Abschnitt ergänzt.
         Rechtsgrundlage wie in Abschnitt 3.7: Das Ordnen ist eine Funktion der Wand, die die Moderation auslöst.
@@ -515,7 +517,7 @@ export function PrivacyDe() {
         genannt hat; bei „In Felder ordnen“ (Abschnitt 3.4) entfällt die erste Anfrage, und die Anfragen tragen statt
         der Themen die Titel der Felder und die Hinweise der Vorlage. Bei „Zusammenfassen“ (Abschnitt 3.4) geht je Lauf
         eine einzige Anfrage hinaus, wiederholt wie oben, mit den Titeln der Gruppen, die Zettel enthalten, und den
-        Texten dieser Zettel unter ihrer Gruppe. Außerdem gehen das Schema der erwarteten Antwort und technische Angaben
+        Texten dieser Zettel unter ihrer Gruppe, ohne die Gruppen, die eine Person angelegt oder umbenannt hat. Außerdem gehen das Schema der erwarteten Antwort und technische Angaben
         mit (etwa, wie lang die Antwort höchstens sein darf). Wie jeder Anfrage fügt der Browser hinzu: die IP-Adresse
         des Geräts, <code>Origin</code> (die Adresse der Anwendung, nicht die der Wand), die Kennung des Browsers
         (User-Agent), die bevorzugten Sprachen (Accept-Language) und, je nach Browser, weitere Angaben über Browser und

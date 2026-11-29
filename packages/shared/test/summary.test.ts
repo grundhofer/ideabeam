@@ -97,6 +97,18 @@ describe("what a summary is made from", () => {
   it("is empty on a wall without a group that holds a note", () => {
     expect(summarySource(groups, [note("4", "Kaffee", null)])).toEqual([]);
   });
+
+  it("leaves out a group a person made by hand or renamed, with its notes: they never go to the AI (privacy 3.4)", () => {
+    const byHand = groups.map((g) => (g.id === id("7") ? { ...g, locked: true, titleSource: "person" as const } : g));
+    expect(summarySource(byHand, notes).map((g) => g.groupId)).toEqual([id("8")]);
+    expect(JSON.stringify(summarySource(byHand, notes))).not.toContain("Weniger Meetings");
+  });
+
+  it("takes the fields of the wall's template, locked as they are", () => {
+    const fields = groups.map((g) => ({ ...g, locked: true, titleSource: "person" as const }));
+    expect(summarySource(fields, notes, [id("7")]).map((g) => g.groupId)).toEqual([id("7")]);
+    expect(summarySource(fields, notes, [id("7"), id("8")]).map((g) => g.groupId)).toEqual([id("7"), id("8")]);
+  });
 });
 
 describe("the fingerprint", () => {

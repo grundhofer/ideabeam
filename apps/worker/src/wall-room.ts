@@ -553,7 +553,11 @@ export class WallRoom extends DurableObject<Env> {
     if (stored === null || !safeEqual(adminToken, stored)) return { kind: "refused", code: "NOT_ADMIN" };
     if (this.stepNow().seen !== "all") return { kind: "refused", code: "PHASE" };
     const content = this.readContent();
-    const groups = summarySource(content.groups, content.notes);
+    const groups = summarySource(
+      content.groups,
+      content.notes,
+      fieldGroupIds(this.readTemplate().template, content.groups),
+    );
     if (groups.length === 0) return { kind: "refused", code: "NO_GROUPS" };
     const { flow, agenda } = this.readFlow();
     return {

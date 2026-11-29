@@ -55,12 +55,16 @@ export interface SummaryGroup {
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** What a summary is made from: every group that holds a note, in the order of the list (`ord`, then id), each with
- *  its notes in the order they were made (then id). A note whose group is not on the wall lies in none. The Worker
+ *  its notes in the order they were made (then id). A note whose group is not on the wall lies in none. A locked
+ *  group, one a person made by hand or renamed, is left out with its notes: its notes never go to the AI (the privacy
+ *  notice, 3.4 „Ohne KI“; the owner's word of 2026-11-29, PLAN.md 7.2, no. 39). The fields of the wall's template
+ *  (`fields`, `fieldGroupIds`) are locked too, but made by the template, not by hand: they are summed up. The Worker
  *  reads it from the wall, a browser with its own key from the wall as it shows it: both through this, so both send
  *  the same and get the same fingerprint. */
 export function summarySource(
-  groups: ReadonlyArray<{ id: string; title: string; ord: number }>,
+  groups: ReadonlyArray<{ id: string; title: string; ord: number; locked?: boolean }>,
   notes: ReadonlyArray<{ id: string; text: string; groupId: string | null; createdAt: number }>,
+  fields: readonly string[] = [],
 ): SummaryGroup[] {
   const members = new Map<string, Array<{ id: string; text: string; createdAt: number }>>();
   for (const note of notes) {
@@ -70,6 +74,7 @@ export function summarySource(
   return [...groups]
     .sort((a, b) => a.ord - b.ord || byId(a, b))
     .flatMap((group) => {
+      if (group.locked === true && !fields.includes(group.id)) return [];
       const held = members.get(group.id);
       if (held === undefined || held.length === 0) return [];
       const sorted = [...held].sort((a, b) => a.createdAt - b.createdAt || byId(a, b));

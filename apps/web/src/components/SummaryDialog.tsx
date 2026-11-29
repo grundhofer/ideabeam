@@ -25,6 +25,8 @@ type Props = {
   keyOf: { name: string; facts: string } | null;
   /** how the wall names a provider by its id (a provider of the list, or the address typed) */
   providerName(id: KeyProviderId): string;
+  /** how many groups with notes stay out: made by hand or renamed, their notes never go to the AI (privacy 3.4) */
+  leftOut: number;
   onStart(): void;
   onEdit(draft: SummaryDraft): void;
   /** „Übernehmen“; false: the whole wall's text is empty */
@@ -51,6 +53,7 @@ export function SummaryDialog({
   titles,
   keyOf,
   providerName,
+  leftOut,
   onStart,
   onEdit,
   onTake,
@@ -91,7 +94,14 @@ export function SummaryDialog({
         open={open}
         title={t("aiSummary.title")}
         text={t("aiSummary.askText")}
-        body={open && <p className="sb-action-hint">{where}</p>}
+        body={
+          open && (
+            <>
+              {leftOut > 0 && <p className="sb-action-hint">{t("aiSummary.leftOut", { count: leftOut })}</p>}
+              <p className="sb-action-hint">{where}</p>
+            </>
+          )
+        }
         onClose={(value) => (value === "start" ? onStart() : onClose())}
       >
         <button className="sb-secondary-action" value="cancel" data-sb-dialog-cancel>

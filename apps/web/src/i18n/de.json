@@ -1159,6 +1159,8 @@
     }
   },
   "aiSummary": {
+    "leftOut_one": "1\u00a0Gruppe bleibt draußen: Sie wurde von Hand angelegt oder umbenannt, und ihre Zettel gehen nie an die KI.",
+    "leftOut_other": "{{count}}\u00a0Gruppen bleiben draußen: Sie wurden von Hand angelegt oder umbenannt, und ihre Zettel gehen nie an die KI.",
     "start": "Zusammenfassen",
     "title": "Zusammenfassen",
     "askText": "Die KI fasst jede Gruppe in ein oder zwei Sätzen zusammen und die ganze Wand in zwei bis vier. Du siehst die Texte zuerst allein und kannst sie ändern; erst „Übernehmen“ zeigt sie allen.",

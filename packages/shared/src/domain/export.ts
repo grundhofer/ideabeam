@@ -12,7 +12,7 @@ import { CATALOGUE } from "../methods/catalogue.js";
 import { groupSummaryLines, summaryLines } from "./summary-export.js";
 import type { WallSummary } from "./summary.js";
 import { emptyFieldLine, templateLines } from "./template-export.js";
-import type { WallTemplate } from "./template.js";
+import { fieldGroupIds, type WallTemplate } from "./template.js";
 import type { ConsentResult, EstimateResult, EstimateSummary, RankingResult, VoteResult } from "./vote.js";
 
 type VoteKind = RankingResult["kind"];
@@ -519,7 +519,16 @@ export function wallMarkdown(input: ExportInput): string {
   // the sheets of „Brainwriting 6-3-5“, before the result of the vote on them
   lines.push(...sheetLines(notes, input.language));
   lines.push(...categoriesLine(input.categories, input.language));
-  lines.push(...summaryLines(input.summary, groups, notes, input.language, escapeMarkdown));
+  lines.push(
+    ...summaryLines(
+      input.summary,
+      groups,
+      notes,
+      input.language,
+      escapeMarkdown,
+      fieldGroupIds(input.template ?? null, groups),
+    ),
+  );
   const results = input.results ?? [];
   const rankings = results.filter(
     (result): result is RankingResult => result.kind !== "estimate" && result.kind !== "consent",
@@ -705,7 +714,16 @@ function agendaMarkdown(
   }
   if (notes.length === 0 && groups.length === 0) lines.push(`_${writing ? words.noneOwn : words.none}_`, "");
   if (input.template) lines.push(...templateLines(input.template, groups, notes, language, writing, escapeMarkdown));
-  lines.push(...summaryLines(input.summary, groups, notes, language, escapeMarkdown));
+  lines.push(
+    ...summaryLines(
+      input.summary,
+      groups,
+      notes,
+      language,
+      escapeMarkdown,
+      fieldGroupIds(input.template ?? null, groups),
+    ),
+  );
   // a group belongs to the method of its earliest note; one without notes to the last method with notes
   const groupItem = new Map<string, number>();
   for (const note of notes) {

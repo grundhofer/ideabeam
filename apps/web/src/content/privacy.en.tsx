@@ -426,8 +426,9 @@ export function PrivacyEn() {
         facilitator can have the AI summarise the wall (“Summarise”). One request then goes to the same service with the
         wall’s question (or the own question of the method, as above),{" "}
         <strong>the titles of the groups that hold notes and the texts of those notes</strong>, each group under its
-        number, and the language the AI is to write in (that of the facilitator’s browser). Names, identifiers, places,
-        categories and notes in no group do not go along. If an answer does not come, the request goes out a second time
+        number, and the language the AI is to write in (that of the facilitator’s browser). These are the groups of the
+        AI and the fields of a template. Groups a person created by hand or renamed do not go along, nor their notes
+        (below, “Without AI”), nor names, identifiers, places, categories and notes in no group. If an answer does not come, the request goes out a second time
         beside it as above, and an unusable answer is asked once more: the same texts can so go to the service up to
         four times. The answer (one or two sentences per group, two to four for the whole wall) goes only to the
         facilitator’s browser, where it can be read and changed; only what the facilitator takes over with “Take over”
@@ -436,7 +437,8 @@ export function PrivacyEn() {
       </p>
       <p>
         <strong>Without AI.</strong> Whoever does not want the notes to go to the AI service groups by hand: grouping
-        leaves a group that a person creates untouched, with its notes, and these notes never go to the AI service. So
+        leaves a group that a person creates untouched, with its notes, and these notes never go to the AI service, not
+        when summarising either. So
         does a group of the AI as soon as a person renames it: from then on its notes no longer go out in later runs; in
         the run that created the group, they went out. This holds for renaming from 23 November 2026; a group renamed
         earlier, only once it is renamed again. Not built yet and still only planned is grouping in the browser; when it
@@ -479,7 +481,7 @@ export function PrivacyEn() {
         named in its first answer; with “Sort into fields” (section 3.4) the first request is left out, and the requests
         carry the fields’ titles and the template’s hints instead of the themes. With “Summarise” (section 3.4) one
         single request goes out per run, repeated as above, with the titles of the groups that hold notes and the texts
-        of those notes under their group. In addition the schema of the expected answer and technical details go along
+        of those notes under their group, without the groups a person created or renamed. In addition the schema of the expected answer and technical details go along
         (such as how long the answer may be at most). As with every request, the browser adds: the IP address of the
         device, <code>Origin</code> (the address of the application, not that of the wall), the browser’s identification
         (User-Agent), the preferred languages (Accept-Language) and, depending on the browser, further details about

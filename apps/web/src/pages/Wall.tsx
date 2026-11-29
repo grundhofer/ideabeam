@@ -81,6 +81,7 @@ import {
   categoryCounts,
   extendClock,
   criterionName,
+  fieldGroupIds,
   generateHexId,
   itemSpan,
   MAX_GROUPS,
@@ -613,7 +614,10 @@ function OnWall({ wallId }: { wallId: string }) {
   // The wall's summary (PLAN.md 7.2, no. 39), as everybody sees it: with the groups' titles as they stand, and whether
   // the groups it was made from have changed since, worked out here from what this browser holds (no row is written
   // for it). What the AI may sum up: the groups that hold notes, once every note is seen by everybody.
-  const summarySourceNow = useMemo(() => summarySource(stored.groups, stored.notes), [stored.groups, stored.notes]);
+  const summarySourceNow = useMemo(
+    () => summarySource(stored.groups, stored.notes, fieldGroupIds(state.template, stored.groups)),
+    [stored.groups, stored.notes, state.template],
+  );
   const summaryView: SummaryView | null = useMemo(
     () =>
       state.summary === null
@@ -1427,6 +1431,12 @@ function OnWall({ wallId }: { wallId: string }) {
   // „Zusammenfassen“ (PLAN.md 7.2, no. 39): the moderation's, once the wall holds groups with notes and every note is
   // seen by everybody; never while it waits for a proposal or looks at one. With a key of its own its provider is
   // asked, else the Worker.
+  // groups with notes the summary leaves out: made by hand or renamed (locked), not a field of the template
+  const summaryLeftOut = useMemo(() => {
+    const fields = fieldGroupIds(state.template, stored.groups);
+    const held = new Set(stored.notes.map((note) => note.groupId));
+    return stored.groups.filter((group) => group.locked && !fields.includes(group.id) && held.has(group.id)).length;
+  }, [state.template, stored.groups, stored.notes]);
   const summarisable = admin && !paused && step.seen === "all" && state.hidden === 0 && summarySourceNow.length > 0;
   const summaryStore = useSummary.getState();
   // on a phone „Zusammenfassen“ stands under „Mehr“ alone, where the bar beside „Neue Gruppe“ has no room
@@ -2485,6 +2495,7 @@ function OnWall({ wallId }: { wallId: string }) {
           titles={summaryTitles}
           keyOf={keyOf}
           providerName={keyName}
+          leftOut={summaryLeftOut}
           onStart={startSummary}
           onEdit={summaryStore.edit}
           onTake={summaryStore.take}

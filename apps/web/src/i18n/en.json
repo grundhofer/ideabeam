@@ -1159,6 +1159,8 @@
     }
   },
   "aiSummary": {
+    "leftOut_one": "1 group stays out: it was made by hand or renamed, and its notes never go to the AI.",
+    "leftOut_other": "{{count}} groups stay out: they were made by hand or renamed, and their notes never go to the AI.",
     "start": "Summarise",
     "title": "Summarise",
     "askText": "The AI sums up each group in one or two sentences and the whole wall in two to four. You see the texts alone first and can change them; only “Take over” shows them to everyone.",
