@@ -1506,6 +1506,12 @@
     inset-inline: 0;
     border-block-start: var(--sb-border-width-hairline) solid var(--sb-color-border);
   }
+  /* „Eigene Felder“ leaves the wide rows again and stands in the page's reading column, in line with the question
+     above and the categories under it: the column is the main's measure less the container's gutter on both sides */
+  [data-sb-view="neu"] .app-templates > .app-custom-fields {
+    max-inline-size: calc(var(--sb-size-measure-prose) - 2 * var(--sb-spacing-gutter));
+    margin-inline: auto;
+  }
 }
 /* A field on the surface (a group that stands for a field of the template): its head carries, after the title, how
    full it is as a word („Leer“, „Wenig“), never as a colour alone; an empty field shows its prompt inside it, in the
