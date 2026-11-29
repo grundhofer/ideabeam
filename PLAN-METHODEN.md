@@ -555,7 +555,7 @@ nicht deployt.
 Deine Entscheidung vom 28.11.2026 (PLAN.md 7.2, Nr. 37): „mach 1-3 sofort in voller ausbaustufe“. Bis dahin stand die
 Methode in PLAN.md 2.3 unter „Später“ („Eigene Rundenmechanik, kein Flächen-Feature“).
 
-**Stand (28.11.2026, Branch `brainwriting-635` auf `d443aed`, zwei Commits, nicht gemergt):** gebaut, von dir nicht
+**Stand (28.11.2026, Branch `brainwriting-635` auf `d443aed`, nicht gemergt):** gebaut, von dir nicht
 abgenommen, nicht deployt.
 
 - Methode „Brainwriting 6-3-5“ (`brainwriting`, Ideen sammeln, 3–30 Personen, 50 Minuten) mit eigenen Texten DE/EN
@@ -604,8 +604,9 @@ abgenommen, nicht deployt.
   (`apps/worker/test/cost.test.ts`): Ideen 108 und die Tagesmarke 1, fünf Runden je Fluss und Wecker 10, Schritte 7
   (in die Runden Fluss und Wecker, Aufdecken Fluss und Lage, drei weitere), drei Bündel und eine Bewegung 4, sechs
   Stimmzettel und die Tabelle 8, Auszählen 2. Jede Idee ist eine Zeile, eine Runde kostet zwei; kein Schreiben je
-  Tastendruck und keine Zeile für „fertig“. Ein Ändern innerhalb der Runde kostet eine Zeile je geänderter Idee. Ein
-  Nachzügler kostet eine Zeile. Ein `sheet.write` zählt in der Bremse als eine Änderung, auch wenn es bis zu drei
+  Tastendruck und keine Zeile für „fertig“. Ein Ändern innerhalb der Runde kostet eine Zeile je geänderter Idee, auch wenn der
+  Browser es beim Verlassen eines Felds oder kurz vor Ablauf der Zeit selbst sendet. Ein Nachzügler kostet eine Zeile,
+  zwei, wo er eine Runde mehr macht und der Wecker neu gestellt wird. Ein `sheet.write` zählt in der Bremse als eine Änderung, auch wenn es bis zu drei
   Zeilen schreibt (wie ein Löschen zwei).
 - Abweichungen und Entscheidungen: (1) „Fertig“ ist kein gespeicherter Zustand: Geschrieben hat, wer in der Runde
   mindestens eine Idee auf seinem Blatt hat; „Fertig“ mit leeren Feldern nimmt eigene Ideen der Runde weg. (2) Die
@@ -614,7 +615,17 @@ abgenommen, nicht deployt.
   „Nächste Runde“. (4) Die Moderation sitzt mit in einer Gruppe, wenn sie beim Beginn der Runden da ist, wie bei M4.
   (5) Die Fläche zeigt die Blätter nach dem Aufdecken als Spalten ohne Überschrift; nur die Liste hat „Blatt n“
   (`docs/sebaro-luecken.md`, C36). (6) Eine Idee bekommt beim Schreiben einen Platz am Kopf ihrer Spalte; den
-  endgültigen gibt das Aufdecken.
+  endgültigen gibt das Aufdecken. Mehr als 24 Blätter stehen in Bändern von 24 Spalten untereinander, damit auch 200
+  Blätter in den Koordinaten der Fläche bleiben (`SHEET_COLUMNS`). (7) Was in den Feldern steht, sendet der Browser
+  auch ohne „Fertig“: beim Verlassen eines Felds und kurz vor Ablauf der Zeit (5 Sekunden vorher, `lib/sheet-send.ts`),
+  wie auf Papier, wo das Geschriebene auf dem Blatt bleibt. Das kostet eine Zeile je neuer oder geänderter Idee, nichts
+  für Gleiches. Geht die Runde vorher weiter (die Moderation drückt „Nächste Runde“, bevor die Zeit um ist), fehlt,
+  was seit dem letzten Senden geändert wurde; die Ansicht sagt das als Hinweis („Runde 2 ist vorbei, bevor deine
+  letzten Änderungen gesendet waren …“). (8) Geht die Moderation nach dem Aufdecken mit „Zurück“ in die Schreibrunden,
+  sind die Runden vorbei (`sheetsShown`): kein Blatt wird mehr beschrieben oder weitergereicht, niemand bekommt einen
+  neuen Platz, und die App zeigt die Fläche statt eines Blatts; was dort geschrieben würde, stünde sonst sofort vor
+  allen. (9) Ein Nachzügler, der eine Runde mehr macht, stellt den Wecker neu: Die bisher letzte Runde geht dann
+  wieder von selbst weiter (eine Zeile mehr, nur wo der Wecker sich ändert).
 - Nicht geprüft: kein echter Bildschirmleser (nur die Live-Region im Test gelesen); kein Ende-zu-Ende-Test mit mehr
   als einer Gruppe, mit einem Nachzügler oder einem Ruhenden im Browser (die prüfen Worker- und Regeltests); das
   selbst Weiterreichen nur im Worker-Test mit `runDurableObjectAlarm`; Firefox und Safari; die Texte hat niemand

@@ -33,6 +33,7 @@ import {
   MAX_NOTES,
   seatLatecomer,
   sheetRoundOf,
+  sheetsShown,
   sheetSpot,
   sheetViewFor,
   withSheetRound,
@@ -726,7 +727,7 @@ export class WallRoom extends DurableObject<Env> {
     const late = this.placeLatecomer(participant.id, now);
     // in a step of writing rounds, somebody who has no seat sits down with a blank sheet („Brainwriting 6-3-5“):
     // before the snapshot, which then holds their sheet; the others hear the new numbers after it
-    const seated = this.seatLatecomer(participant.id);
+    const seated = await this.seatLatecomer(participant.id);
     this.sendSync(ws, participant.id);
     const notice = joinNotice({ before: existing, after: participant, wasOnline });
     if (notice !== null) this.broadcast(notice, ws);
@@ -1715,6 +1716,7 @@ export class WallRoom extends DurableObject<Env> {
       ideasOf(content.notes, state.flow.step),
       (id) => ids.has(id),
       { count: content.notes.length, max: MAX_NOTES },
+      sheetsShown(state.agenda, state.flow),
     );
     if (decision.kind === "refused") {
       this.reject(ws, command.opId, decision.code);
@@ -1795,7 +1797,14 @@ export class WallRoom extends DurableObject<Env> {
   private async handleRoundNext(ws: WebSocket, participant: Participant, command: RoundCommand): Promise<void> {
     const now = Date.now();
     const state = this.readFlow();
-    const decision = decideRoundNext(state.flow, state.agenda.steps, command, participant, now);
+    const decision = decideRoundNext(
+      state.flow,
+      state.agenda.steps,
+      command,
+      participant,
+      now,
+      sheetsShown(state.agenda, state.flow),
+    );
     if (decision.kind === "refused") {
       this.reject(ws, command.opId, decision.code);
       return;
@@ -1851,16 +1860,21 @@ export class WallRoom extends DurableObject<Env> {
   }
 
   /** Somebody joined in a step of writing rounds and has no seat: they sit down with a blank sheet (`seatLatecomer`,
-   *  domain/sheets.ts), one row written, the flow. The sheets after it and the change's number, or null: nothing
-   *  changed. The caller tells the others (tellSheetCounts()) once the person has their snapshot. */
-  private seatLatecomer(participantId: string): { round: SheetRound; seq: number } | null {
+   *  domain/sheets.ts), one row written, the flow. A seat can add a round (a group grows past the largest), so the
+   *  wall may no longer be in its last round and its round moves on by itself again: the alarm follows (armAlarm(),
+   *  a row more only where it moves). Not once the step's ideas are shown to everybody (`sheetsShown`): the rounds
+   *  are over. The sheets after it and the change's number, or null: nothing changed. The caller tells the others
+   *  (tellSheetCounts()) once the person has their snapshot. */
+  private async seatLatecomer(participantId: string): Promise<{ round: SheetRound; seq: number } | null> {
     const state = this.readFlow();
-    if (state.agenda.steps[state.flow.step]?.sheets !== true) return null;
+    if (state.agenda.steps[state.flow.step]?.sheets !== true || sheetsShown(state.agenda, state.flow)) return null;
     const round = sheetRoundOf(state.flow.sheets, state.flow.step);
     const seated = round === null ? null : seatLatecomer(round, participantId);
     if (seated === null) return null;
     const seq = this.currentSeq() + 1;
-    this.writeFlow(state, { ...state.flow, sheets: withSheetRound(state.flow.sheets, seated), seq });
+    const flow: Flow = { ...state.flow, sheets: withSheetRound(state.flow.sheets, seated), seq };
+    this.writeFlow(state, flow);
+    await this.armAlarm(state.agenda, flow);
     return { round: seated, seq };
   }
 
@@ -2045,7 +2059,7 @@ export class WallRoom extends DurableObject<Env> {
     }
     const state = this.readFlow();
     // a round of writing whose time is up („Brainwriting 6-3-5“): the sheets pass on
-    const round = decideSheetAuto(state.flow, state.agenda.steps, now);
+    const round = decideSheetAuto(state.flow, state.agenda.steps, now, sheetsShown(state.agenda, state.flow));
     if (round !== null) {
       await this.moveRound(state, round, now);
       return;

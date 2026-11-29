@@ -2,8 +2,9 @@
 // view of the sheet in front of the person. At its top the sheet's number and the round; under it what already
 // stands on the sheet, row by row, read-only, without names (the ideas of whoever had it before); then three fields
 // for this round's ideas. „Fertig für diese Runde“ is the view's primary action in the action zone (pages/Wall.tsx),
-// at the bottom where a thumb reaches it on a phone, and Ctrl or Cmd with Enter in a field does the same. Whether the
-// ideas are sent is said under the rows, as text, when it changes. A person who rests this round (the sheet came
+// at the bottom where a thumb reaches it on a phone, and Ctrl or Cmd with Enter in a field does the same; leaving a
+// field sends too, and so does the wall shortly before the time is up (lib/sheet-send.ts). Whether the ideas are sent
+// stands under the rows as plain text: the wall's live region says it once the wall has stored them. A person who rests this round (the sheet came
 // back to them) or has no seat reads that, and nothing to fill in. Nothing of any other sheet is ever here: the wall
 // never sends it (packages/shared, domain/sheets.ts).
 import type { FormEvent, KeyboardEvent } from "react";
@@ -24,8 +25,13 @@ export function SheetPanel(props: {
   onDismiss(): void;
   onDraft(at: number, text: string): void;
   onSubmit(): void;
+  /** a field was left: the wall sends what it has not stored */
+  onLeave(): void;
+  /** the round's clock runs: what stands in the fields is sent by itself before the time is up */
+  autoSends: boolean;
 }) {
-  const { view, drafts, sent, problem, onDismiss, onDraft, onSubmit } = props;
+  const { view, drafts, sent, problem, onDismiss, onDraft, onSubmit, onLeave, autoSends } = props;
+  const last = view.round + 1 >= view.rounds;
   const { t } = useTranslation();
   const sheet = view.sheet;
   const round = t("sheet.round", { round: view.round + 1, rounds: view.rounds });
@@ -43,7 +49,7 @@ export function SheetPanel(props: {
           {t(view.rest ? "sheet.restTitle" : "sheet.noneTitle")}
         </h2>
         <p className="app-sheet__round sb-num">{round}</p>
-        <p className="app-ballot__note">{t(view.rest ? "sheet.rest" : "sheet.none")}</p>
+        <p className="app-ballot__note">{t(view.rest ? (last ? "sheet.restLast" : "sheet.rest") : "sheet.none")}</p>
       </section>
     );
   }
@@ -80,15 +86,15 @@ export function SheetPanel(props: {
       <h3 className="app-sheet__subhead" id="app-h-sheet-yours">
         {t("sheet.yours")}
       </h3>
-      {/* whether this round's ideas are sent, said when it changes */}
-      <p className="app-ballot__left" role="status" data-testid="sheet-sent">
+      {/* whether this round's ideas are sent: plain text, the wall's live region announces it (one voice) */}
+      <p className="app-ballot__left" data-testid="sheet-sent">
         {sent === "sending"
           ? t("sheet.sending")
           : sent === "sent"
             ? t("sheet.sent", { count: mine })
             : sent === "sentNone"
               ? t("sheet.sentNone")
-              : t("sheet.unsent")}
+              : t(autoSends ? "sheet.unsentTimed" : "sheet.unsent")}
       </p>
       <div className="app-surface__problem" role="alert">
         {problem !== null && (
@@ -118,6 +124,7 @@ export function SheetPanel(props: {
                 value={drafts[at] ?? ""}
                 onChange={(event) => onDraft(at, event.target.value)}
                 onKeyDown={shortcut}
+                onBlur={onLeave}
               />
             )}
           </Field>

@@ -186,8 +186,26 @@ export function stepContext(
     keepsSteps: keepsSteps(agenda.steps),
     // „Ordnen“ hands every note to the AI and moves any of them: not while some notes are hidden from somebody (a
     // step that sorts, gone back to from a later round of hidden writing)
-    can: typeof seen === "string" ? can : { ...can, arrange: false },
+    can: {
+      ...can,
+      ...(typeof seen === "string" ? {} : { arrange: false }),
+      // writing rounds gone back to after their ideas were shown to everybody: the rounds are over, the ideas lie
+      // on the surface (`sheetsShown`)
+      ...(can.sheet && sheetsShown(agenda, flow) ? { sheet: false } : {}),
+    },
   };
+}
+
+/** Whether the ideas of the step the wall is in, a step of writing rounds („Brainwriting 6-3-5“), are shown to
+ *  everybody already: the wall has reached the step that reveals them and gone back. The rounds are over then: no
+ *  sheet is written on or passed on any more (domain/sheets.ts, `decideSheetWrite`, `decideRoundNext`,
+ *  `sheetAutoAt`), since what would be written there would stand before everybody at once. */
+export function sheetsShown(
+  agenda: Pick<ResolvedAgenda, "steps">,
+  flow: Pick<Flow, "step"> & Partial<Pick<Flow, "reach">>,
+): boolean {
+  if (agenda.steps[flow.step]?.sheets !== true) return false;
+  return levelsAt(agenda, Math.max(flow.step, flow.reach ?? flow.step))[flow.step] === "all";
 }
 
 /** The level of a note written in each step, once the wall has reached `reach` (stage M5): from the step it counts
@@ -296,14 +314,14 @@ export function stepReveals(agenda: Pick<ResolvedAgenda, "steps">, flow: Pick<Fl
  *  (domain/sheets.ts, `sheetAutoAt`). */
 export function autoAt(
   agenda: Pick<ResolvedAgenda, "steps">,
-  flow: Pick<Flow, "step" | "clock" | "manual"> & Partial<Pick<Flow, "sheets">>,
+  flow: Pick<Flow, "step" | "clock" | "manual"> & Partial<Pick<Flow, "sheets" | "reach">>,
 ): number | null {
   const step = agenda.steps[flow.step];
   if (step === undefined || step.advance !== "auto" || flow.step + 1 >= agenda.steps.length) return null;
   if ((flow.manual ?? []).includes(flow.step)) return null;
   if (step.sheets === true) {
     const round = sheetRoundOf(flow.sheets, flow.step);
-    if (round === null || round.round + 1 >= roundsOf(round)) return null;
+    if (round === null || round.round + 1 >= roundsOf(round) || sheetsShown(agenda, flow)) return null;
   }
   if (flow.clock.leftMs !== null || flow.clock.endsAt === null) return null;
   return flow.clock.endsAt;
@@ -314,7 +332,7 @@ export function autoAt(
 export function nextAlarm(
   retentionAt: number,
   agenda: Pick<ResolvedAgenda, "steps">,
-  flow: Pick<Flow, "step" | "clock" | "manual"> & Partial<Pick<Flow, "sheets">>,
+  flow: Pick<Flow, "step" | "clock" | "manual"> & Partial<Pick<Flow, "sheets" | "reach">>,
 ): number {
   const at = autoAt(agenda, flow);
   return at === null ? retentionAt : Math.min(retentionAt, at);

@@ -179,3 +179,23 @@ test("three people write in three rounds, one with the keyboard alone on a phone
   expect(file.indexOf("## Blätter")).toBeLessThan(file.indexOf("## Ergebnis der Wahl"));
   for (const name of ["Anna", "Ben", "Cem"]) expect(file).not.toContain(`Wer: ${name}`);
 });
+
+test("an idea typed and left with the keyboard is on the sheet without „Fertig“: a reload finds it", async ({
+  page,
+}) => {
+  const wall = await makeWall(page, SHEET_QUESTION, { agenda: { items: [{ methodId: "brainwriting", minutes: 3 }] } });
+  await know(page, [{ id: wall.wallId, question: SHEET_QUESTION, as: "Anna", adminToken: wall.adminToken }]);
+  await page.goto(`/w/${wall.wallId}`);
+  await page.locator(".app-state__sentence").waitFor();
+  await page.getByRole("button", { name: "Weiter: Schreibrunden", exact: true }).click();
+  await expect(page.locator("#app-h-sheet")).toHaveText(/^Blatt \d$/);
+  await expect(page.getByTestId("sheet-sent")).toHaveText(
+    "Noch nicht gesendet. Kurz bevor die Zeit um ist, sendet die App, was in den Feldern steht.",
+  );
+  await tabTo(page, /^Idee 1/);
+  await page.keyboard.type("Nur getippt");
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("sheet-sent")).toHaveText("Gesendet: 1 Idee. Ändern geht, bis die Runde endet.");
+  await page.reload();
+  await expect(page.getByLabel(/^Idee 1/)).toHaveValue("Nur getippt");
+});

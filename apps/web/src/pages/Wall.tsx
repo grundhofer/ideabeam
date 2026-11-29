@@ -115,7 +115,8 @@ import { WallList } from "../components/WallList";
 import { useLang } from "../i18n";
 import { exportWall, findWall } from "../lib/api";
 import { arrangeable, previewOf, undoAsks } from "../lib/arrange";
-import { clockLine, useClockTurns } from "../lib/clock";
+import { clockLine, useClockTurns, workerTime } from "../lib/clock";
+import { sheetIdeas, sheetSendIn, sheetUnsent } from "../lib/sheet-send";
 import { parseEstimate } from "../lib/estimate";
 import { saveText } from "../lib/download";
 import { laterDay, clock as timeOfDay, unit } from "../lib/format";
@@ -599,8 +600,9 @@ function OnWall({ wallId }: { wallId: string }) {
   const turnLeft = turnView?.left ?? 0;
   const turnTotal = (turnView?.shown ?? 0) + turnLeft;
   // Writing rounds on sheets („Brainwriting 6-3-5“): the sheet in front of this person and the counts, as the wall
-  // told them; the three fields of the round's ideas, which stay in this browser until „Fertig für diese Runde“, and
-  // begin again with every new sheet from what the wall stored of them.
+  // told them; the three fields of the round's ideas, which stay in this browser until they are sent („Fertig für
+  // diese Runde“, leaving a field, or by itself shortly before the time is up: lib/sheet-send.ts), and begin again
+  // with every new sheet from what the wall stored of them.
   const sheetView = step.can.sheet ? state.sheet : null;
   const sheeting = sheetView !== null;
   const lastRound = sheetView !== null && sheetView.round + 1 >= sheetView.rounds;
@@ -611,12 +613,13 @@ function OnWall({ wallId }: { wallId: string }) {
   const [sheetDraft, setSheetDraft] = useState({ key: "", texts: [] as string[], sentNone: false });
   const sheetDrafts =
     sheetDraft.key === sheetKey ? sheetDraft.texts : Array.from({ length: 3 }, (_, at) => sheetMine[at] ?? "");
-  // the ideas this browser sent and the wall has not answered yet
-  const [sheetPending, setSheetPending] = useState<string | null>(null);
+  // the ideas this browser sent and the wall has not answered yet, as the texts it sent
+  const [sheetPending, setSheetPending] = useState<{ key: string; texts: string } | null>(null);
+  const pendingHere = sheetPending !== null && sheetPending.key === sheetKey && sheetKey !== "";
   const [mineWas, setMineWas] = useState(sheetMine);
   if (mineWas !== sheetMine) {
     setMineWas(sheetMine);
-    if (sheetPending === sheetKey && sheetKey !== "") {
+    if (pendingHere) {
       setSheetPending(null);
       setSaid(sheetMine.length === 0 ? t("sheet.saidSentNone") : t("sheet.saidSent", { count: sheetMine.length }));
     }
@@ -632,29 +635,49 @@ function OnWall({ wallId }: { wallId: string }) {
           sheetDraft.sentNone &&
           sheetTidy.every((text) => text === "")
         ? "sentNone"
-        : sheetPending === sheetKey && sheetKey !== "" && rejected?.command !== "sheet.write"
+        : pendingHere && rejected?.command !== "sheet.write"
           ? "sending"
           : "unsent";
   /** „Fertig für diese Runde“: the round's ideas as they stand in the fields, the empty ones left out, each with the
-   *  id it has on the wall, a new one for a new idea. */
+   *  id it has on the wall, a new one for a new idea (lib/sheet-send.ts). The same texts while they are on their way
+   *  are not sent again (a field left by pressing the key): a second send would give the new ideas other ids. */
   const submitSheet = () => {
     if (ownSheet === null) return;
-    const ideas = sheetTidy.flatMap((text, at) =>
-      text === "" ? [] : [{ noteId: ownSheet.mine[at]?.id ?? generateHexId(), text: text.slice(0, NOTE_TEXT_MAX) }],
-    );
-    // an id twice (a field emptied above a written one): the later one gets a new id
-    const seen = new Set<string>();
-    const unique = ideas.map((idea) => {
-      if (!seen.has(idea.noteId)) {
-        seen.add(idea.noteId);
-        return idea;
-      }
-      return { ...idea, noteId: generateHexId() };
-    });
+    const unique = sheetIdeas(sheetDrafts, ownSheet.mine, generateHexId, NOTE_TEXT_MAX);
+    const texts = unique.map((idea) => idea.text).join("\n");
+    if (pendingHere && sheetPending?.texts === texts && rejected?.command !== "sheet.write") return;
     setSheetDraft({ key: sheetKey, texts: sheetDrafts, sentNone: unique.length === 0 });
-    setSheetPending(sheetKey);
+    setSheetPending({ key: sheetKey, texts });
     writeSheet(unique);
   };
+  // What the wall has not stored is sent when a field is left, and by itself shortly before the round's time is up
+  // (lib/sheet-send.ts): on paper what one wrote stays on the sheet when it passes on.
+  const sheetOpen = ownSheet !== null && sheetUnsent(sheetDrafts, sheetMine);
+  const leaveSheetField = () => {
+    if (sheetOpen) submitSheet();
+  };
+  const submitLatest = useRef(submitSheet);
+  useEffect(() => {
+    submitLatest.current = submitSheet;
+  });
+  const sheetTyped = sheetDrafts.join("\n");
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const wait = sheetSendIn(state.clock, workerTime(Date.now(), skew));
+    if (wait === null) return;
+    const timer = setTimeout(() => submitLatest.current(), wait);
+    return () => clearTimeout(timer);
+  }, [sheetOpen, sheetKey, sheetTyped, state.clock, skew]);
+  // The round moved on (the moderation's „Nächste Runde“ before the time was up, or the step) while the fields held
+  // what the wall had not stored: it is not on the sheet, and the view says so in its line of problems (an alert).
+  const [openWas, setOpenWas] = useState({ key: sheetKey, open: sheetOpen, round: sheetView?.round ?? 0 });
+  const [sheetLost, setSheetLost] = useState<number | null>(null);
+  if (openWas.key !== sheetKey) {
+    setOpenWas({ key: sheetKey, open: sheetOpen, round: sheetView?.round ?? 0 });
+    if (openWas.open && openWas.key !== "") setSheetLost(openWas.round + 1);
+    else if (sheetLost !== null) setSheetLost(null);
+  } else if (openWas.open !== sheetOpen) setOpenWas({ ...openWas, open: sheetOpen });
+  const lostLine = sheetLost === null ? null : t("sheet.lost", { round: sheetLost });
   // a step that decides (stage M5): the actions of the method, in the order of the vote on them where there was one
   const deciding = step.can.decide;
   // stage M6: a step of type `decide` records actions, decisions or measurable results, by the kind of its notes
@@ -1319,9 +1342,13 @@ function OnWall({ wallId }: { wallId: string }) {
     hidden: writing ? state.hidden : null,
     you: me,
     send,
-    problem,
+    // a refusal, or what a round that moved on took with it (the step after the rounds shows the surface)
+    problem: problem ?? lostLine,
     onRefuse: refuse,
-    onDismiss: dismissRejected,
+    onDismiss: () => {
+      setSheetLost(null);
+      dismissRejected();
+    },
     say: setSaid,
     paused,
     motion,
@@ -1993,8 +2020,13 @@ function OnWall({ wallId }: { wallId: string }) {
               view={sheetView}
               drafts={sheetDrafts}
               sent={sheetSent}
-              problem={problem}
-              onDismiss={dismissRejected}
+              problem={problem ?? lostLine}
+              onDismiss={() => {
+                setSheetLost(null);
+                dismissRejected();
+              }}
+              onLeave={leaveSheetField}
+              autoSends={time?.is === "left"}
               onDraft={(at, text) => {
                 const texts = [...sheetDrafts];
                 texts[at] = text;

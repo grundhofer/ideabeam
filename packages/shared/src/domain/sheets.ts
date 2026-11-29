@@ -252,19 +252,22 @@ interface FlowOfSheets {
  *  (`NOT_ADMIN`), in the step the wall is in (`STALE` for one it has left), in a step of writing rounds the wall has
  *  entered (`PHASE`), not in the last round (`PHASE`: the next is the next step, `admin.step.go`). `round` is the round
  *  the browser knew: sent a second time, the wall is a round further, and nothing changes; made for a round the wall
- *  has not reached, `STALE`. The new round's clock starts with the step's time at `now`. */
+ *  has not reached, `STALE`. The new round's clock starts with the step's time at `now`. `shown`: the step's ideas
+ *  are shown to everybody already (the wall went back into the rounds after the step that reveals them,
+ *  domain/flow.ts, `sheetsShown`): the rounds are over, `PHASE`. */
 export function decideRoundNext(
   flow: FlowOfSheets,
   steps: ReadonlyArray<Pick<Step, "durationSec"> & Partial<Pick<Step, "sheets">>>,
   command: { step: number; round: number },
   by: { role: "admin" | "member" },
   now: number,
+  shown = false,
 ): RoundDecision {
   if (by.role !== "admin") return { kind: "refused", code: "NOT_ADMIN" };
   if (command.step !== flow.step) return { kind: "refused", code: "STALE" };
   const step = steps[flow.step];
   const round = sheetRoundOf(flow.sheets, flow.step);
-  if (step?.sheets !== true || round === null) return { kind: "refused", code: "PHASE" };
+  if (step?.sheets !== true || round === null || shown) return { kind: "refused", code: "PHASE" };
   if (command.round < round.round) return { kind: "unchanged" };
   if (command.round > round.round) return { kind: "refused", code: "STALE" };
   if (round.round + 1 >= roundsOf(round)) return { kind: "refused", code: "PHASE" };
@@ -272,15 +275,16 @@ export function decideRoundNext(
 }
 
 /** When the round of the step the wall is in moves on by itself, or null: the step is no step of writing rounds, the
- *  wall is in its last round (that one waits for „Weiter“), the clock does not run, or the moderation switched the
- *  step's moving on off. */
+ *  wall is in its last round (that one waits for „Weiter“), the clock does not run, the moderation switched the
+ *  step's moving on off, or the step's ideas are shown to everybody already (`shown`, as in `decideRoundNext`). */
 export function sheetAutoAt(
   flow: FlowOfSheets,
   steps: ReadonlyArray<Partial<Pick<Step, "sheets" | "advance">>>,
+  shown = false,
 ): number | null {
   const step = steps[flow.step];
   const round = sheetRoundOf(flow.sheets, flow.step);
-  if (step?.sheets !== true || step.advance !== "auto" || round === null) return null;
+  if (step?.sheets !== true || step.advance !== "auto" || round === null || shown) return null;
   if (round.round + 1 >= roundsOf(round) || (flow.manual ?? []).includes(flow.step)) return null;
   if (flow.clock.leftMs !== null || flow.clock.endsAt === null) return null;
   return flow.clock.endsAt;
@@ -292,8 +296,9 @@ export function decideSheetAuto(
   flow: FlowOfSheets,
   steps: ReadonlyArray<Pick<Step, "durationSec"> & Partial<Pick<Step, "sheets" | "advance">>>,
   now: number,
+  shown = false,
 ): Extract<RoundDecision, { kind: "changed" }> | null {
-  const at = sheetAutoAt(flow, steps);
+  const at = sheetAutoAt(flow, steps, shown);
   if (at === null || now < at) return null;
   const round = sheetRoundOf(flow.sheets, flow.step) as SheetRound;
   return {
@@ -324,7 +329,8 @@ export type SheetWriteDecision =
  *  writing rounds (`PHASE`), without a sheet to write on (no seat, or resting this round: `PHASE`), with an id that
  *  is another note of the wall (`CONFLICT`), past the wall's notes (`LIMIT`, `max` is how many it may hold; `count`
  *  how many it holds). `notes` are the ideas of the step's sheets; `exists` says whether an id is any note of the
- *  wall's. */
+ *  wall's. `shown`: the step's ideas are shown to everybody already (the wall went back into the rounds after the step
+ *  that reveals them, domain/flow.ts, `sheetsShown`): nothing more is written on the sheets, `PHASE`. */
 export function decideSheetWrite(
   flow: Pick<FlowOfSheets, "step" | "sheets">,
   steps: ReadonlyArray<Partial<Pick<Step, "sheets">>>,
@@ -333,10 +339,11 @@ export function decideSheetWrite(
   notes: readonly SheetNote[],
   exists: (id: string) => boolean,
   limit: { count: number; max: number },
+  shown = false,
 ): SheetWriteDecision {
   if (command.step !== flow.step) return { kind: "refused", code: "STALE" };
   const round = sheetRoundOf(flow.sheets, flow.step);
-  if (steps[flow.step]?.sheets !== true || round === null) return { kind: "refused", code: "PHASE" };
+  if (steps[flow.step]?.sheets !== true || round === null || shown) return { kind: "refused", code: "PHASE" };
   if (command.round !== round.round) return { kind: "refused", code: "STALE" };
   const at = sheetAt(round, person);
   const ideas = onSheets(notes);
@@ -367,17 +374,27 @@ export function decideSheetWrite(
 
 /** The gap between two columns of sheets, and between two ideas of a column, in world units. */
 const SHEET_GAP = 32;
+/** How many columns of sheets stand side by side before the next sheets begin a band below: four full groups. So a
+ *  wall of 200 people (MAX_PARTICIPANTS, a sheet each) stays within the surface's coordinates (COORD_LIMIT). */
+export const SHEET_COLUMNS = 24;
+
+/** The column of a sheet within its band, and its band, from its number. */
+function sheetColumn(n: number): { column: number; band: number } {
+  const at = Math.max(0, n - 1);
+  return { column: at % SHEET_COLUMNS, band: Math.floor(at / SHEET_COLUMNS) };
+}
 
 /** Where an idea is put when it is written: at the top of its sheet's column, `top` below what the wall holds. The
  *  revealing lays the column out (`layoutSheets`); nobody sees an idea before. */
 export function sheetSpot(place: SheetPlace, top: number): { x: number; y: number } {
-  return { x: (place.n - 1) * (NOTE_WIDTH + SHEET_GAP), y: top };
+  return { x: sheetColumn(place.n).column * (NOTE_WIDTH + SHEET_GAP), y: top };
 }
 
 /** Where the ideas go when they are revealed: a column for every sheet, in the order of the sheets, and in it the
  *  ideas row by row, each row in the order its ideas were written, one under the other at their own height; the
- *  columns begin at `top`. So the surface shows the sheets side by side as they were passed on. One movement, one row
- *  written (the layout row), in the transaction of the step move that reveals them. */
+ *  columns begin at `top`. So the surface shows the sheets side by side as they were passed on. Past SHEET_COLUMNS
+ *  sheets the next ones begin a band below the longest column of the band before. One movement, one row written (the
+ *  layout row), in the transaction of the step move that reveals them. */
 export function layoutSheets(
   notes: ReadonlyArray<Pick<Note, "id" | "text" | "createdAt"> & { sheet?: SheetPlace | undefined }>,
   top: number,
@@ -388,11 +405,26 @@ export function layoutSheets(
       (a, b) =>
         a.sheet.n - b.sheet.n || a.sheet.row - b.sheet.row || a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1),
     );
+  // the height of every column, band by band: a band begins below the longest column of the band before
+  const height = new Map<number, number>();
+  const bandHeight = new Map<number, number>();
+  for (const note of ideas) {
+    const { band } = sheetColumn(note.sheet.n);
+    const h = (height.get(note.sheet.n) ?? 0) + estimateNoteHeight(note.text) + SHEET_GAP;
+    height.set(note.sheet.n, h);
+    bandHeight.set(band, Math.max(bandHeight.get(band) ?? 0, h));
+  }
+  const bandTop = new Map<number, number>();
+  let y = top;
+  for (const band of [...bandHeight.keys()].sort((a, b) => a - b)) {
+    bandTop.set(band, y);
+    y += bandHeight.get(band) ?? 0;
+  }
   const below = new Map<number, number>();
   return ideas.map((note) => {
-    const y = below.get(note.sheet.n) ?? top;
-    below.set(note.sheet.n, y + estimateNoteHeight(note.text) + SHEET_GAP);
-    return { noteId: note.id, x: sheetSpot(note.sheet, top).x, y, groupId: null };
+    const at = below.get(note.sheet.n) ?? bandTop.get(sheetColumn(note.sheet.n).band) ?? top;
+    below.set(note.sheet.n, at + estimateNoteHeight(note.text) + SHEET_GAP);
+    return { noteId: note.id, x: sheetSpot(note.sheet, top).x, y: at, groupId: null };
   });
 }
 

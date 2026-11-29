@@ -211,12 +211,14 @@ export function PrivacyEn() {
           with which the application formed the groups. The application forms the groups at random from everybody
           connected when the writing rounds begin; whoever comes later gets a seat in the smallest group and a blank
           sheet. Every idea is a note like any other (above), with the number of its sheet and the round it was written
-          in. <strong>Groups and seats stay stored as long as the wall exists</strong> (section 3.3). During the rounds
-          the server sends each person only the sheet that lies in front of them now: the ideas of the rows before,
-          without names, and their own of the current round; nothing of any other sheet, to the facilitator neither, who
-          sees only how many have written in this round. In a small group it is easy to guess who had a sheet before.
-          After the rounds the next step shows every idea to everybody, without names, with the number of its sheet and
-          its round; the file of “Save as Markdown” lists the sheets so.
+          in. What stands in the three fields is sent by the application also without “Done for this round”: when you
+          leave a field and shortly before the round's time is up.{" "}
+          <strong>Groups and seats stay stored as long as the wall exists</strong> (section 3.3). During the rounds the
+          server sends each person only the sheet that lies in front of them now: the ideas of the rows before, without
+          names, and their own of the current round; nothing of any other sheet, to the facilitator neither, who sees
+          only how many have written in this round. In a small group it is easy to guess who had a sheet before. After
+          the rounds the next step shows every idea to everybody, without names, with the number of its sheet and its
+          round; the file of “Save as Markdown” lists the sheets so.
         </li>
       </ul>
       <p>

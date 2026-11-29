@@ -163,9 +163,13 @@ export type GuideKey =
   | "adminSheet"
   | "adminSheetWritten"
   | "adminSheetLast"
+  | "adminSheetLastWrite"
   | "memberSheet"
   | "memberSheetWritten"
-  | "sheetRest";
+  | "memberSheetWrittenLast"
+  | "sheetRest"
+  | "sheetRestLast"
+  | "sheetNone";
 
 /** The sentence that says what to do now. Alone, the next step is to bring the others in; with others, to write;
  *  once notes lie there, to put what belongs together into a group; once groups stand, to move the rest together
@@ -187,10 +191,15 @@ export function guide(standing: Standing): GuideKey {
   // rounds on, and after the last one reveals every sheet
   const sheet = standing.sheet ?? null;
   if (sheet !== null) {
-    if (admin && sheet.last && sheet.written) return "adminSheetLast";
-    if (sheet.is !== "write") return admin ? (sheet.last ? "adminSheetLast" : "adminSheetWritten") : "sheetRest";
-    if (sheet.written) return admin ? "adminSheetWritten" : "memberSheetWritten";
-    return admin ? "adminSheet" : "memberSheet";
+    // the last round passes nothing on: it waits for „Weiter“, which reveals every sheet
+    if (admin) {
+      if (sheet.is === "write" && !sheet.written) return sheet.last ? "adminSheetLastWrite" : "adminSheet";
+      return sheet.last ? "adminSheetLast" : "adminSheetWritten";
+    }
+    if (sheet.is === "none") return "sheetNone";
+    if (sheet.is === "rest") return sheet.last ? "sheetRestLast" : "sheetRest";
+    if (sheet.written) return sheet.last ? "memberSheetWrittenLast" : "memberSheetWritten";
+    return "memberSheet";
   }
   // a step that votes: how, and who counts. First, since the first estimate is a step that votes while the reasons
   // beside it are hidden

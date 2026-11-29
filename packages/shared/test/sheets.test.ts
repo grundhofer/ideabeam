@@ -9,6 +9,7 @@ import {
   capabilities,
   CATALOGUE,
   checkAgenda,
+  COORD_LIMIT,
   decideAgendaSet,
   decideAuto,
   decideRoundNext,
@@ -36,6 +37,8 @@ import {
   sheetCounts,
   sheetGroupCount,
   sheetViewFor,
+  sheetsShown,
+  sheetSpot,
   sightOf,
   stepContext,
   stepReveals,
@@ -554,5 +557,58 @@ describe("after the rounds", () => {
     state = applyServerEvent(state, { type: "step.changed", seq: 7, step: 2, reach: 2 });
     expect(state.sheet).toBeNull();
     expect(stepContext(AGENDA, { step: 1, reach: 1 }).can.sheet).toBe(true);
+  });
+
+  it("200 sheets stand in bands of columns, every place within the surface's coordinates", () => {
+    const writer = person(1);
+    const notes = Array.from({ length: 200 }, (_, at) => [idea(writer, at + 1, 1), idea(writer, at + 1, 2)]).flat();
+    const moves = layoutSheets(notes, 1000);
+    expect(moves).toHaveLength(400);
+    for (const move of moves) {
+      expect(Math.abs(move.x)).toBeLessThanOrEqual(COORD_LIMIT);
+      expect(Math.abs(move.y)).toBeLessThanOrEqual(COORD_LIMIT);
+    }
+    for (const note of notes) {
+      const spot = sheetSpot(note.sheet as { n: number; row: number }, 0);
+      expect(Math.abs(spot.x)).toBeLessThanOrEqual(COORD_LIMIT);
+    }
+    // sheet 25 begins the second band: in the first column, below the first band
+    const at = new Map(moves.map((move) => [move.noteId, move]));
+    const first = at.get(notes[0]?.id as string);
+    const second = at.get(notes[1]?.id as string);
+    const band = at.get(notes[48]?.id as string);
+    expect(band?.x).toBe(first?.x);
+    expect(band?.y).toBeGreaterThan(second?.y ?? 0);
+  });
+});
+
+describe("back in the rounds after their ideas were shown", () => {
+  it("the rounds are over: nothing is written, passed on or moved by the alarm, and the browser shows no sheet", () => {
+    const round = formSheets(ROUNDS, people(3), 1);
+    const back = {
+      v: 2 as const,
+      step: ROUNDS,
+      reach: ROUNDS + 1,
+      seq: 0,
+      clock: { rev: 1, endsAt: 50_000, leftMs: null },
+      sheets: [round],
+    };
+    expect(sheetsShown(AGENDA, { step: ROUNDS, reach: ROUNDS })).toBe(false);
+    expect(sheetsShown(AGENDA, back)).toBe(true);
+    expect(sheetsShown(AGENDA, { step: ROUNDS + 1, reach: ROUNDS + 1 })).toBe(false);
+    const shown = sheetsShown(AGENDA, back);
+    const ideas = [{ noteId: "f".repeat(32), text: "Too late" }];
+    const limit = { count: 0, max: 500 };
+    const never = () => false;
+    expect(
+      decideSheetWrite(back, AGENDA.steps, { step: 1, round: 0, ideas }, person(1), [], never, limit, shown),
+    ).toEqual({ kind: "refused", code: "PHASE" });
+    expect(decideRoundNext(back, AGENDA.steps, { step: 1, round: 0 }, { role: "admin" }, 0, shown)).toEqual({
+      kind: "refused",
+      code: "PHASE",
+    });
+    expect(decideSheetAuto(back, AGENDA.steps, 60_000, shown)).toBeNull();
+    expect(autoAt(AGENDA, back)).toBeNull();
+    expect(stepContext(AGENDA, back).can.sheet).toBe(false);
   });
 });

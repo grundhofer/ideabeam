@@ -265,6 +265,23 @@ describe("the writing rounds", () => {
     ).toBe("ack");
   });
 
+  it("a latecomer who adds a round arms the alarm again: the round that was the last moves on by itself", async () => {
+    // alone in the rounds: one round, the last, which waits for „Weiter“; the alarm is the wall's last day
+    const { wallId, people } = await inRounds(["Anna"]);
+    const alone = await stored(wallId);
+    expect(alone.alarm).toBe(alone.retentionAt);
+    const ben = await join(wallId, "Ben");
+    expect(ben.sync.sheet).toMatchObject({ round: 0, rounds: 2 });
+    const seated = await stored(wallId);
+    expect(seated.alarm).toBe(seated.clock.endsAt);
+    await timePasses(wallId, 6 * MIN);
+    expect(await runDurableObjectAlarm(stubOf(wallId))).toBe(true);
+    for (const socket of [people[0]?.socket as TestSocket, ben.socket]) {
+      await socket.waitFor((e) => e.type === "sheet.changed" && e.sheet.round === 1);
+    }
+    expect((await stored(wallId)).round).toBe(1);
+  });
+
   it("somebody who leaves keeps their seat: their sheet passes on blank, and they find their seat again", async () => {
     const { people, anna, wallId } = await inRounds(["Anna", "Ben", "Cem"]);
     const ben = people[1] as Person;
@@ -330,6 +347,30 @@ describe("after the rounds", () => {
     expect(file).toContain("### Sheet 1");
     expect(file).toContain("- Round 2");
     for (const person of people) expect(file).not.toContain(person.you);
+  }, 20_000);
+});
+
+describe("back in the rounds after the ideas were shown", () => {
+  it("nothing more is written or passed on, and nobody new sits down: the rounds are over", async () => {
+    const { people, anna, wallId } = await inRounds(["Anna", "Ben", "Cem"]);
+    await writeIdeas(people[1] as Person, 0, ["Shown"]);
+    expect(await ask(anna.socket, { type: "admin.step.go", from: 1, to: 2 })).toBe("ack");
+    expect(await ask(anna.socket, { type: "admin.step.go", from: 2, to: 1 })).toBe("ack");
+    const ben = people[1] as Person;
+    expect(
+      await ask(ben.socket, {
+        type: "sheet.write",
+        step: 1,
+        round: 0,
+        ideas: [{ noteId: generateHexId(), text: "Too late" }],
+      }),
+    ).toBe("PHASE");
+    expect(await ask(anna.socket, { type: "admin.round.next", step: 1, round: 0 })).toBe("PHASE");
+    const before = await stored(wallId);
+    expect(before.alarm).toBe(before.retentionAt);
+    const dora = await join(wallId, "Dora");
+    expect(dora.sync.sheet).toMatchObject({ writers: 3 });
+    expect(dora.sync.sheet?.sheet).toBeNull();
   }, 20_000);
 });
 

@@ -2287,7 +2287,7 @@ test("resting in a round: no fields and nothing to press, and the sentence says 
     agenda: SHEETS_AGENDA,
     step: 1,
     reach: 1,
-    sheet: sheetView(2, { sheet: null, rest: true }),
+    sheet: sheetView(1, { sheet: null, rest: true }),
   });
   await screen.findByRole("heading", { name: "Diese Runde ruhst du" });
   expect(screen.queryByRole("button", { name: "Fertig für diese Runde" })).toBeNull();
@@ -2295,4 +2295,92 @@ test("resting in a round: no fields and nothing to press, and the sentence says 
   expect(guides()).toContain(
     "Diese Runde ruhst du: Das Blatt vor dir hast du schon beschrieben. In der nächsten Runde geht es weiter.",
   );
+  // resting in the last round: no next round is promised
+  socket.tell({ type: "sheet.changed", seq: 1, hidden: 0, sheet: sheetView(2, { sheet: null, rest: true }) });
+  await waitFor(() =>
+    expect(guides()).toContain(
+      "Diese Runde ruhst du: Das Blatt vor dir hast du schon beschrieben. Es ist die letzte Runde; danach deckt die Moderation alle Blätter für alle auf.",
+    ),
+  );
+  expect(screen.getByText(/Es ist die letzte Runde: Danach deckt die Moderation alle Blätter auf\./)).toBeTruthy();
+});
+
+test("what the wall has not stored is sent when a field is left, and by itself shortly before the time is up", async () => {
+  found();
+  const socket = await join();
+  const serverNow = Date.now();
+  socket.tell({
+    ...(sync(ANNA_AND_BEN("member")) as Sync),
+    agenda: SHEETS_AGENDA,
+    step: 1,
+    reach: 1,
+    serverNow,
+    clock: { rev: 1, endsAt: serverNow + 5 * 60_000, leftMs: null },
+    sheet: sheetView(0),
+  });
+  const first = (await screen.findByLabelText(/^Idee 1/)) as HTMLTextAreaElement;
+  expect(screen.getByTestId("sheet-sent").textContent).toBe(
+    "Noch nicht gesendet. Kurz bevor die Zeit um ist, sendet die App, was in den Feldern steht.",
+  );
+  // leaving an empty field sends nothing
+  fireEvent.blur(first);
+  expect(socket.sent.filter((frame) => frame.type === "sheet.write")).toHaveLength(0);
+  fireEvent.change(first, { target: { value: "Ein Stammtisch" } });
+  fireEvent.blur(first);
+  const writes = () => socket.sent.filter((frame) => frame.type === "sheet.write");
+  expect(writes()).toEqual([expect.objectContaining({ ideas: [expect.objectContaining({ text: "Ein Stammtisch" })] })]);
+  // the same again while it is on its way (the key pressed right after leaving the field): not sent twice
+  fireEvent.click(screen.getByRole("button", { name: "Fertig für diese Runde" }));
+  expect(writes()).toHaveLength(1);
+  const ideas = (writes()[0] as Extract<ClientCommand, { type: "sheet.write" }>).ideas;
+  socket.tell({
+    type: "sheet.changed",
+    seq: 1,
+    hidden: 0,
+    sheet: sheetView(0, {
+      written: 1,
+      sheet: { n: 2, rows: [], mine: ideas.map((one) => ({ id: one.noteId, text: one.text })) },
+    }),
+  });
+  await waitFor(() => expect(screen.getByTestId("sheet-sent").textContent).toMatch(/^Gesendet: 1 Idee\./));
+  // the time is nearly up: a second idea typed goes out by itself, nobody pressed anything
+  socket.tell({
+    type: "clock.changed",
+    seq: 2,
+    clock: { rev: 2, endsAt: Date.now() + 300, leftMs: null },
+    serverNow: Date.now(),
+  });
+  fireEvent.change(screen.getByLabelText(/^Idee 2/), { target: { value: "Pizza mit Vortrag" } });
+  await waitFor(() => expect(writes()).toHaveLength(2));
+  expect((writes()[1] as Extract<ClientCommand, { type: "sheet.write" }>).ideas.map((one) => one.text)).toEqual([
+    "Ein Stammtisch",
+    "Pizza mit Vortrag",
+  ]);
+});
+
+test("a round that moves on before the fields were sent says that their ideas are not on the sheet", async () => {
+  found();
+  const socket = await join();
+  socket.tell({
+    ...(sync(ANNA_AND_BEN("member")) as Sync),
+    agenda: SHEETS_AGENDA,
+    step: 1,
+    reach: 1,
+    sheet: sheetView(0),
+  });
+  fireEvent.change(await screen.findByLabelText(/^Idee 1/), { target: { value: "Ungesendet" } });
+  // the moderation's „Nächste Runde“ before anything was sent
+  socket.tell({
+    type: "sheet.changed",
+    seq: 1,
+    hidden: 0,
+    sheet: sheetView(1, { sheet: { n: 3, rows: [], mine: [] } }),
+  });
+  await screen.findByRole("heading", { name: "Blatt 3" });
+  const alert = document.querySelector(".app-surface__problem[role='alert']");
+  expect(alert?.textContent).toContain(
+    "Runde 1 ist vorbei, bevor deine letzten Änderungen gesendet waren: Sie stehen nicht auf dem Blatt.",
+  );
+  fireEvent.click(within(alert as HTMLElement).getByRole("button"));
+  expect(document.querySelector(".app-surface__problem[role='alert']")?.textContent).toBe("");
 });

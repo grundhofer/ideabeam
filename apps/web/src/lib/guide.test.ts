@@ -320,6 +320,18 @@ test("in a writing round of „Brainwriting 6-3-5“: write on the sheet, sent, 
     "adminSheetWritten",
     "adminSheetLast",
   ]);
+  // the last round promises no next one: the moderation who writes yet, a member who sent, a member who rests
+  expect([
+    sheet(true, "write", false, true),
+    sheet(false, "write", true, true),
+    sheet(false, "rest", false, true),
+    sheet(false, "write", false, true),
+  ]).toEqual(["adminSheetLastWrite", "memberSheetWrittenLast", "sheetRestLast", "memberSheet"]);
+  // no seat: the panel's advice, not the resting sentence
+  expect([sheet(false, "none", false), sheet(false, "none", false, true)]).toEqual(["sheetNone", "sheetNone"]);
+  expect(say({ admin: true, notes: 0, people: 4, sheet: { is: "write", written: false, last: true } })).not.toContain(
+    "„Nächste Runde“",
+  );
   expect(say({ admin: false, notes: 0, people: 4, sheet: { is: "write", written: false, last: false } })).toContain(
     "„Fertig für diese Runde“",
   );
