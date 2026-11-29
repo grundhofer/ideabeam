@@ -204,7 +204,7 @@ describe("a call that fails", () => {
 // The hedge: a call that has not answered after the step's time is asked a second time beside itself. The clock is
 // the test's, and so is every answer: a call stays out until the test answers it.
 
-const HEDGE_AFTER = { themes: 15_000, assign: 12_000 };
+const HEDGE_AFTER = { themes: 15_000, assign: 12_000, duplicates: 15_000 };
 
 /** A clock that is the test's: a wait is over when the test says so. */
 function clock() {

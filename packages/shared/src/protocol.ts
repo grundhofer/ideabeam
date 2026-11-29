@@ -59,6 +59,9 @@ z.config({ jitless: true });
 // `note.create` and `note.update`.
 // Protocol 14: custom templates („Eigene Vorlagen“, domain/custom-template.ts): a template request and a wall's
 // template may be `id: "eigene"` with the fields' own titles and prompts.
+// „Doppelte Zettel erkennen“ (PLAN.md 7.2, no. 41, domain/merge.ts) brought the moderation's merge of notes that say
+// the same (`admin.notes.merge`, `notes.merged`), taking it back (`admin.merge.undo`, `notes.unmerged`), and the merge
+// that can be taken back in `sync` (`mergeRun`).
 
 // The version of these frames. A deploy disconnects every socket, and a tab that reconnects still runs the old
 // script: the worker names its version in every `sync`, and a browser that reads another one asks for a reload
@@ -345,6 +348,34 @@ export type ArrangeResponse = z.infer<typeof arrangeResponseSchema>;
 export const FIELDS_MIN_NOTES = 1;
 export const fieldsResponseSchema = z.extend(arrangeResponseSchema, { fieldIds: z.array(hexIdSchema) });
 export type FieldsResponse = z.infer<typeof fieldsResponseSchema>;
+
+// `POST /api/walls/:id/duplicates` („Doppelte Zettel erkennen“, PLAN.md 7.2, no. 41, domain/merge.ts): the same request
+// as `/arrange`. The Worker reads the notes that may be merged from the wall (every note seen by everybody, none that
+// carries a vote, a record or a sheet) and asks the AI which of them say essentially the same. The answer is sets of
+// two or more notes, disjoint, each with a proposed text for the note that stays; none: nothing says the same. Nothing
+// is stored until the moderation merges (`admin.notes.merge`).
+/** How many notes a wall has to offer before the AI is asked for duplicates: a few, else there is nothing to find. */
+export const DUPLICATES_MIN_NOTES = 4;
+/** How many sets one merge takes at most, and how many notes one set. */
+export const MERGE_SETS_MAX = 50;
+export const MERGE_SET_MAX = 12;
+const uniqueIds = (ids: readonly string[]) => new Set(ids).size === ids.length;
+/** A set of notes that say the same, and the text the note that stays gets. */
+export const duplicateSetSchema = z.object({
+  noteIds: z.array(hexIdSchema).check(z.minLength(2), z.maxLength(MERGE_SET_MAX), z.refine(uniqueIds)),
+  text: noteTextSchema,
+});
+export type DuplicateSet = z.infer<typeof duplicateSetSchema>;
+/** Whether no note stands in two sets. */
+export const setsDisjoint = (sets: readonly { noteIds: readonly string[] }[]) =>
+  uniqueIds(sets.flatMap((set) => set.noteIds));
+export const duplicatesResponseSchema = z.object({
+  sets: z.array(duplicateSetSchema).check(z.maxLength(MERGE_SETS_MAX), z.refine(setsDisjoint)),
+  cost: arrangeResponseSchema.shape.cost,
+  runsLeft: z.int(),
+  model: z.string(),
+});
+export type DuplicatesResponse = z.infer<typeof duplicatesResponseSchema>;
 
 /** Why the route gave no proposal.
  *  - `WALL_NOT_FOUND` (404): no such wall.
@@ -666,6 +697,17 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
   // run's `admin.arrange.apply`), so it is absolute like every command: sent a second time it finds its work done,
   // and it never takes back a run that came after the one it was made for.
   z.object({ type: z.literal("admin.arrange.undo"), opId: hexIdSchema, runId: hexIdSchema }),
+  // The moderation's: „Zusammenlegen“ („Doppelte Zettel erkennen“, PLAN.md 7.2, no. 41, domain/merge.ts). The sets it
+  // chose, each with the text the note that stays gets; which note stays is the wall's rule (the earliest). The
+  // command's `opId` names the merge from then on: `admin.merge.undo` takes it back under that name.
+  z.object({
+    type: z.literal("admin.notes.merge"),
+    opId: hexIdSchema,
+    source: arrangeSourceSchema,
+    sets: z.array(duplicateSetSchema).check(z.minLength(1), z.maxLength(MERGE_SETS_MAX), z.refine(setsDisjoint)),
+  }),
+  // The moderation's: takes the last merge back, named by its `runId` (the `opId` of its `admin.notes.merge`).
+  z.object({ type: z.literal("admin.merge.undo"), opId: hexIdSchema, runId: hexIdSchema }),
 ]);
 export type ClientCommand = z.infer<typeof clientCommandSchema>;
 
@@ -687,6 +729,10 @@ export type ContentCommand = Extract<
       | "admin.arrange.undo";
   }
 >;
+
+/** The moderation's merge of notes that say the same, and taking it back (domain/merge.ts). */
+export type MergeCommand = Extract<ClientCommand, { type: "admin.notes.merge" }>;
+export type UnmergeCommand = Extract<ClientCommand, { type: "admin.merge.undo" }>;
 
 /** The moderation's change of the template. */
 export type TemplateCommand = Extract<ClientCommand, { type: "admin.template.set" }>;
@@ -828,6 +874,9 @@ export const serverEventSchema = z.discriminatedUnion("type", [
     sheet: z.nullable(sheetViewSchema),
     /** The wall's template with the groups that stand for its fields (protocol 13), or null: none. Left out: none. */
     template: z.optional(z.nullable(wallTemplateSchema)),
+    /** The last merge of notes, while it can be taken back (`admin.merge.undo`): the `opId` of its
+     *  `admin.notes.merge` (protocol 14). null or left out: none. */
+    mergeRun: z.optional(z.nullable(hexIdSchema)),
   }),
   // The answer to a command that was taken. `seq` is the number its change got; a command that found its work
   // done changed nothing, and its answer names the number the wall stands at.
@@ -1006,6 +1055,26 @@ export const serverEventSchema = z.discriminatedUnion("type", [
     template: z.nullable(wallTemplateSchema),
     groups: z.array(groupSchema),
     removed: z.array(hexIdSchema),
+  }),
+  // Notes that said the same were merged (protocol 14, domain/merge.ts): the notes that stay with their new text, and
+  // the notes that went. `runId` names the merge for `admin.merge.undo`. It takes as many numbers as the rows it writes
+  // (`mergeNumbers`) and carries the last of them.
+  z.object({
+    type: z.literal("notes.merged"),
+    seq: z.int(),
+    runId: hexIdSchema,
+    source: arrangeSourceSchema,
+    kept: z.array(z.object({ noteId: hexIdSchema, text: noteTextSchema, updatedAt: z.int() })),
+    deleted: z.array(hexIdSchema),
+  }),
+  // The last merge was taken back: the notes that went are back (each browser gets them with its own `mine`), and the
+  // notes that stayed have their text again. A set whose note that stayed was changed or deleted since stays merged.
+  z.object({
+    type: z.literal("notes.unmerged"),
+    seq: z.int(),
+    runId: hexIdSchema,
+    notes: z.array(noteSchema),
+    kept: z.array(z.object({ noteId: hexIdSchema, text: noteTextSchema, updatedAt: z.int() })),
   }),
   // The moderation changed the wall's note categories: the whole list as it stands now. A note that carried a
   // category taken away carries none from now on; no second frame says so.

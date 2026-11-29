@@ -1252,8 +1252,8 @@ const groupsShown = () =>
   [...document.querySelectorAll(".app-group[data-group]")].map((frame) => frame.getAttribute("aria-label"));
 /** what a screen reader was told last about what happened on the wall */
 const saidLast = () => document.querySelector("main p.sb-visually-hidden[role=status]")?.textContent;
-/** the lines under the wall's action */
-const hints = () => [...document.querySelectorAll(".sb-action-hint")].map((line) => line.textContent);
+/** the lines under the wall's action, in its zone (the state's keys, „Doppelte suchen“ among them, have their own) */
+const hints = () => [...document.querySelectorAll(".sb-bottom-block .sb-action-hint")].map((line) => line.textContent);
 
 test("„Ordnen“ is the moderation's primary action once notes are revealed; where it is computed stands under it", async () => {
   arranging(answered(200, PROPOSED));

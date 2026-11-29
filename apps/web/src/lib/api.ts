@@ -1,5 +1,5 @@
-// api.ts: the four requests the app makes beside a wall's socket: make a wall, ask what a wall asks, ask for a
-// proposal of how to arrange a wall's notes, and fetch the wall as Markdown. All go to the app's own origin, to the
+// api.ts: the requests the app makes beside a wall's socket: make a wall, ask what a wall asks, ask for a
+// proposal of how to arrange a wall's notes (or which of them say the same), and fetch the wall as Markdown. All go to the app's own origin, to the
 // Worker under /api/. A failure is a value, not an exception: the view says in a sentence what is wrong and what to
 // do.
 import {
@@ -7,6 +7,7 @@ import {
   arrangeResponseSchema,
   budgetSpentSchema,
   createWallResponseSchema,
+  duplicatesResponseSchema,
   EXPORT_SESSION_SCHEME,
   fieldsResponseSchema,
   wallInfoSchema,
@@ -16,6 +17,7 @@ import {
   type ArrangeResponse,
   type Category,
   type CreateWallResponse,
+  type DuplicatesResponse,
   type FieldsResponse,
   type MethodId,
   type TemplateRequest,
@@ -186,6 +188,53 @@ export async function proposeFields(
   }
   if (response.ok) {
     const answer = fieldsResponseSchema.safeParse(body);
+    return answer.success ? { ok: true, answer: answer.data } : { ok: false, why: "UNKNOWN" };
+  }
+  const refused = arrangeErrorSchema.safeParse(body);
+  if (!refused.success) return { ok: false, why: "UNKNOWN" };
+  const { error, resetsAt, min } = refused.data;
+  return {
+    ok: false,
+    why: error,
+    ...(resetsAt === undefined ? {} : { resetsAt }),
+    ...(min === undefined ? {} : { min }),
+  };
+}
+
+/** The sets of „Doppelte suchen“, or why there are none: as `Proposed`. */
+export type DuplicatesFound =
+  { ok: true; answer: DuplicatesResponse } | { ok: false; why: ArrangeFailure; resetsAt?: number; min?: number };
+
+/** „Doppelte suchen“ (PLAN.md 7.2, no. 41): asks the Worker which of the wall's notes say the same. The same request
+ *  as „Ordnen“ (admin token in the header, the language as the body), to its own address; the Worker reads the notes
+ *  from the wall. */
+export async function proposeDuplicates(
+  wallId: string,
+  adminToken: string,
+  language: ArrangeLanguage,
+  signal?: AbortSignal,
+): Promise<DuplicatesFound> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/walls/${encodeURIComponent(wallId)}/duplicates`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ language }),
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { ok: false, why: "NETWORK" };
+  }
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { ok: false, why: "UNKNOWN" };
+  }
+  if (response.ok) {
+    const answer = duplicatesResponseSchema.safeParse(body);
     return answer.success ? { ok: true, answer: answer.data } : { ok: false, why: "UNKNOWN" };
   }
   const refused = arrangeErrorSchema.safeParse(body);
