@@ -1167,13 +1167,19 @@ Zusammenführen), kein neues Schema: die Zusammenfassung ist eine Zeile `meta 's
   Gruppe, 1.000 für die Wand). Was das bricht, ist keine Antwort und wird noch einmal gefragt (zweite Anfrage neben einer
   langsamen nach 20 Sekunden, wie bei „Ordnen“), nie gekürzt. Eine Gruppe ohne Satz bleibt ohne.
 - **Wege.** Der Worker fragt Workers AI (`POST /api/walls/:id/summary`, dieselbe Anfrage wie `/arrange`; zählt einen der
-  sechs Läufe der Wand und gegen das Neuronen-Budget, Schätzung wie „Ordnen“ für so viele Zettel); das Durable Object
+  sechs Läufe der Wand und gegen das Neuronen-Budget; die Schätzung vorab ist eine eigene, `summaryEstimate` in
+  `domain/budget.ts`: die Anfrage in Bytes und ihre längste Antwort (`max_tokens`) zu den Preisen des Modells, mal vier
+  Aufrufe, die ein Lauf höchstens macht; sie reserviert nie zu wenig, die Buchung danach gibt den Rest zurück); das Durable Object
   gibt nur heraus (`summaryInput`) und ruft nie die KI. Mit eigenem Schlüssel fragt der Browser den Anbieter
   (`summariseWithKey` in `key-run.ts`, alle Anbieter samt „Eigene Adresse“). Lokal und in Tests antwortet der
   Platzhalter (`fake.ts`: Titel, Zahl und erster Zettel je Gruppe).
 - **Vorschau** im Dialog nur bei der Moderation: jeder Text in einem Feld mit Grenze, „Übernehmen“ oder „Verwerfen“. Ein
-  leerer Text der ganzen Wand wird nicht übernommen; leere Gruppensätze und Sätze zu inzwischen gelöschten Gruppen
-  fallen weg. „Übernehmen“ ist `admin.summary.set` (eine Zeile), alle bekommen `summary.changed`; im `sync` steht
+  leerer Text der ganzen Wand wird nicht übernommen; leere Gruppensätze und Sätze zu inzwischen gelöschten, geleerten
+  oder von einer Person umbenannten (gesperrten) Gruppen fallen weg, im Browser und noch einmal in der Regel
+  (`decideSummarySet`); ein Feld der Vorlage bleibt. Escape oder ein Klick neben den Dialog verwirft die Vorschau sofort
+  nur, solange niemand ihre Texte geändert hat; danach fragt der Dialog erst („Änderungen verwerfen?“, „Weiter
+  bearbeiten“ zurück zu den Texten). Schlägt der Lauf fehl, nimmt „Schließen“ den Fokus und liest den Grund vor
+  (`aria-describedby`); die Live-Region der Wand hilft hier nicht, neben einem offenen modalen Dialog ist alles inert. „Übernehmen“ ist `admin.summary.set` (eine Zeile), alle bekommen `summary.changed`; im `sync` steht
   `summary`.
 - **Anzeige.** In der Liste oben ein Abschnitt „Zusammenfassung“ („Von der KI geschrieben, von der Moderation
   übernommen.“) und unter jeder Gruppenüberschrift ihre Sätze; auf der Fläche in der Spalte neben ihr (unter ihr auf dem
@@ -1200,7 +1206,12 @@ Zusammenführen), kein neues Schema: die Zusammenfassung ist eine Zeile `meta 's
   steht die Zusammenfassung in der Spalte neben ihr, nicht in den Rahmen. (4) Wer übernimmt, wird nicht gespeichert.
   (5) Die Moderation darf eine Zusammenfassung jederzeit entfernen, auch wenn Zettel verdeckt sind; übernommen wird nur,
   wenn alle alles sehen. (6) Keine Bremse des Tages beim Übernehmen, wie bei jedem Schritt der Moderation. (7) Der Eintrag steht in der Leiste und
-  fragt zuerst, statt im Stand mit der Zeile darunter (`docs/sebaro-luecken.md`, A27).
+  fragt zuerst, statt im Stand mit der Zeile darunter (`docs/sebaro-luecken.md`, A27). (8) Eine Gruppe ohne Titel
+  heißt im Prompt in der Sprache der Zusammenfassung „(ohne Titel)“ oder „(no title)“.
+- **Bewusste Grenze:** In einem Schritt, der reihum aufdeckt („Reihum aufdecken“, M5), sehen nicht alle alle Zettel
+  (`seen` ist dort kein „alle“): Zusammenfassen ist dort nicht möglich, weder angeboten noch vom Worker angenommen
+  (`PHASE`). Das bleibt so: eine Zusammenfassung geht an alle und spricht von allen Gruppen, also erst, wenn alle alles
+  sehen, etwa im nächsten Schritt.
 
 ### Eigene Vorlagen (7.2, Nr. 40)
 

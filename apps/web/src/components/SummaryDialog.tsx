@@ -4,6 +4,12 @@
 // in this browser: the whole wall's and each group's in a field of its own, each editable within its limit, with
 // „Verwerfen“ and „Übernehmen“ and the line where it goes; or why there is none, with „Schließen“. A dialog with
 // several fields: docs/sebaro-luecken.md, A26.
+//
+// A failure follows the waiting in the same open dialog, which the sebaro Dialog does not focus again: „Schließen“
+// takes the focus, described by the dialog's sentence, so a screen reader reads why there is no summary. The wall's
+// live region would not do: everything beside an open modal dialog is inert. Escape or a press beside the preview
+// discards it at once only while nobody changed its texts; after a change the dialog asks first (core rule: ask
+// before something is lost), and its first action goes back to the texts.
 import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -68,13 +74,23 @@ export function SummaryDialog({
   // a new preview begins without the error of the last one; its first field takes the focus
   const previewing = summarising.is === "preview";
   const [wasPreviewing, setWasPreviewing] = useState(previewing);
+  // whether the moderation changed a text of this preview, and whether the dialog asks before it is discarded
+  const [edited, setEdited] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   if (wasPreviewing !== previewing) {
     setWasPreviewing(previewing);
     setEmpty(false);
+    setEdited(false);
+    setConfirming(false);
   }
   useEffect(() => {
     if (previewing) requestAnimationFrame(() => document.getElementById(`${ID}-overall`)?.focus());
   }, [previewing]);
+  // a failure: „Schließen“ takes the focus (after the Dialog's own focus, which it gives only when it opens)
+  const failed = summarising.is === "failed";
+  useEffect(() => {
+    if (failed) requestAnimationFrame(() => document.getElementById(`${ID}-close`)?.focus());
+  }, [failed]);
 
   const where =
     keyOf === null ? (
@@ -168,8 +184,39 @@ export function SummaryDialog({
         })}
         onClose={onClose}
       >
-        <button className="sb-secondary-action" value="close">
+        {/* a button of its own, not the one „Abbrechen“ was: its sentence is read when it takes the focus */}
+        <button
+          key="close"
+          id={`${ID}-close`}
+          className="sb-secondary-action"
+          value="close"
+          aria-describedby={`${ID}-text`}
+        >
           {t("common.close")}
+        </button>
+      </Dialog>
+    );
+  }
+
+  if (confirming) {
+    return (
+      <Dialog
+        id={ID}
+        open={open}
+        title={t("aiSummary.discardTitle")}
+        text={t("aiSummary.discardText")}
+        onClose={(value) => {
+          if (value === "discard") return onClose();
+          // „Weiter bearbeiten“, Escape, a press beside it: back to the texts, as they were
+          setConfirming(false);
+          requestAnimationFrame(() => document.getElementById(`${ID}-overall`)?.focus());
+        }}
+      >
+        <button className="sb-secondary-action" value="back" data-sb-dialog-cancel>
+          {t("aiSummary.keepEditing")}
+        </button>
+        <button className="sb-secondary-action" value="discard">
+          {t("common.discard")}
         </button>
       </Dialog>
     );
@@ -204,6 +251,7 @@ export function SummaryDialog({
                 value={draft.overall}
                 onChange={(event) => {
                   setEmpty(false);
+                  setEdited(true);
                   onEdit({ ...draft, overall: event.target.value });
                 }}
               />
@@ -227,14 +275,15 @@ export function SummaryDialog({
                     rows={2}
                     maxLength={SUMMARY_GROUP_MAX}
                     value={group.text}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      setEdited(true);
                       onEdit({
                         ...draft,
                         groups: draft.groups.map((one, index) =>
                           index === at ? { ...one, text: event.target.value } : one,
                         ),
-                      })
-                    }
+                      });
+                    }}
                   />
                 )}
               </Field>
@@ -252,6 +301,8 @@ export function SummaryDialog({
           }
           return;
         }
+        // Escape or a press beside it after a change: asked first; „Verwerfen“ itself says what it does
+        if (value === "" && edited) return setConfirming(true);
         onClose();
       }}
     >

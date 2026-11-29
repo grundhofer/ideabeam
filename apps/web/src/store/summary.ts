@@ -61,8 +61,8 @@ type Summary = {
   cancel(): void;
   /** The moderation changed a text of the preview. */
   edit(draft: SummaryDraft): void;
-  /** „Übernehmen“: the preview, each text on one line, goes to the wall; the sentences about a group that is gone are
-   *  left out, and so are empty ones. False: the whole wall's text is empty, nothing was sent. */
+  /** „Übernehmen“: the preview, each text on one line, goes to the wall; the sentences about a group that is gone, holds
+   *  no note or was locked (made by hand or renamed) meanwhile are left out, and so are empty ones. False: the whole wall's text is empty, nothing was sent. */
   take(): boolean;
   /** „Verwerfen“, „Schließen“, „Abbrechen“ of the question first: nothing of it stays. */
   close(): void;
@@ -209,7 +209,9 @@ export const useSummary = create<Summary>()((set, get) => {
       const overall = summaryLine(now.draft.overall);
       if (overall === "") return false;
       const wall = useWall.getState();
-      const present = new Set(shown(wall.state).groups.map((group) => group.id));
+      // the groups a summary may speak of as they are now: not one deleted, emptied, or made by hand or renamed
+      // (locked) while the preview stood; a field of the template stays (summarySource, fieldGroupIds)
+      const present = new Set(sourceOf(wall.state).groups.map((group) => group.groupId));
       const groups = now.draft.groups
         .map((group) => ({ groupId: group.groupId, text: summaryLine(group.text) }))
         .filter((group) => group.text !== "" && present.has(group.groupId));

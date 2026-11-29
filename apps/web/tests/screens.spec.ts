@@ -2367,6 +2367,23 @@ const summaryScreens: Screen[] = [
     ),
   },
   {
+    // Escape after a text of the preview was changed: the question before the changes are lost, „Weiter bearbeiten“
+    // first. (A failed run has its look in tests/summary.spec.ts: its failing status writes to the console.)
+    name: "wand-zusammenfassung-verwerfen",
+    path: "/",
+    heading: QUESTION,
+    overlay: "app-dlg-summary",
+    prepare: onAiGroups(
+      "surface",
+      openSummary,
+      (page) => page.locator("#app-dlg-summary").getByRole("button", { name: "Zusammenfassen", exact: true }).click(),
+      (page) => page.locator("#app-dlg-summary").getByLabel("Die ganze Wand").fill("Von Hand verbessert."),
+      (page) => page.keyboard.press("Escape"),
+      (page) =>
+        expect(page.locator("#app-dlg-summary").getByRole("button", { name: "Weiter bearbeiten" })).toBeFocused(),
+    ),
+  },
+  {
     // taken over, in the list: the section at its top, each group's sentences under its heading. Also at 200 %
     name: "wand-zusammenfassung-liste",
     largeText: true,

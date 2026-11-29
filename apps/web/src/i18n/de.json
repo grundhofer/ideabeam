@@ -1265,6 +1265,9 @@
     "removeConfirm": "Entfernen",
     "saidTaken": "Die Moderation hat eine Zusammenfassung der KI übernommen.",
     "saidRemoved": "Die Zusammenfassung wurde entfernt.",
-    "saidDiscarded": "Vorschlag verworfen. Die Wand ist, wie sie war."
+    "saidDiscarded": "Vorschlag verworfen. Die Wand ist, wie sie war.",
+    "discardTitle": "Änderungen verwerfen?",
+    "discardText": "Du hast die Texte der KI geändert. Verwirfst du den Vorschlag, sind deine Änderungen weg; eine neue Zusammenfassung zählt als weiterer Lauf der Wand.",
+    "keepEditing": "Weiter bearbeiten"
   }
 }

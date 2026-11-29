@@ -1265,6 +1265,9 @@
     "removeConfirm": "Remove",
     "saidTaken": "The moderation took over a summary by the AI.",
     "saidRemoved": "The summary was removed.",
-    "saidDiscarded": "Proposal discarded. The wall is as it was."
+    "saidDiscarded": "Proposal discarded. The wall is as it was.",
+    "discardTitle": "Discard your changes?",
+    "discardText": "You changed the AI’s texts. If you discard the proposal, your changes are gone; a new summary counts as another of the wall’s runs.",
+    "keepEditing": "Keep editing"
   }
 }

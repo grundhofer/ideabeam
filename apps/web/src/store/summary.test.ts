@@ -216,6 +216,18 @@ test("„Übernehmen“ sends the texts as edited, each on one line; empty ones 
   expect(useWall.getState().state.summary?.overall).toBe("Zeit und Werkzeug.");
 });
 
+test("„Übernehmen“ leaves out the sentences of a group a person renamed while the preview stood", async () => {
+  const socket = await onWall();
+  useSummary.getState().ask(WALL, TOKEN, "de");
+  await vi.waitFor(() => expect(state().is).toBe("preview"));
+  // somebody renames „Werkzeuge“: the group is locked now, a person's, and never the AI's to speak of
+  const renamed = { ...GROUPS[1]!, title: "Unsere Werkzeuge", titleSource: "person" as const, locked: true };
+  socket.tell(sync(NOTES, [GROUPS[0]!, renamed], { seq: 11 }));
+  expect(useSummary.getState().take()).toBe(true);
+  const [command] = sent(socket) as SummarySet[];
+  expect(command?.summary?.groups).toEqual([{ groupId: id(101), text: "Ruhige Zeit ohne Meetings." }]);
+});
+
 test("an empty summary of the whole wall is not taken over", async () => {
   const socket = await onWall();
   useSummary.getState().ask(WALL, TOKEN, "de");
