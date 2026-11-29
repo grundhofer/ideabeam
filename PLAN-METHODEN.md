@@ -111,6 +111,15 @@ Ausführlich im Architekturvorschlag dieses Plans (Anhang A); hier das, was du w
 - **Ergebnis und Export:** je Methode ihre Ergebnisse: Gruppen, Rangfolgen mit Punkten, Schätzungen mit Median und
   Spanne, Zustimmungen und Einwände, Entscheidungen und Aufgaben (wer, bis wann). Keine einzelnen Stimmen, keine
   Namen.
+- **Zettel-Kategorien auf Wänden mit Methode** (PLAN.md 7.2, Nr. 38, 28.11.2026; selbst entschieden, solange du
+  nichts anderes sagst): Die Kategorien sind ein Werkzeug der Wand, nicht eines Schritts. Die Moderation setzt sie
+  auf `/neu` für jede Methode und ändert sie unter „Mehr“ in jedem Schritt. Gewählt wird die Kategorie eines Zettels
+  dort, wo der Schritt Zettel schreiben und ändern lässt (`can.write`): in Schritten des Schreibens, nicht in einem
+  Schritt, der wählt, schätzt oder reihum aufdeckt. Sie gehört zum Zettel und ist verdeckt, wo er verdeckt ist, auch
+  im Team. Eine Wahl, Rangfolge, Bewertung oder Entscheidung liest keine Kategorie; ihre Optionen bleiben Gruppen
+  und Zettel. Die festen Felder einer Methode („Annahmen prüfen“) sind Gruppen und bleiben es: Eine Kategorie ersetzt
+  kein Feld. Pro: eine Regel für alle Wände, kein Fall je Methode. Contra: Auf einer Wand mit festen Feldern sortieren
+  Feld und Kategorie zweimal; die Moderation muss dort keine Kategorien setzen.
 
 ## 5 Etappen
 

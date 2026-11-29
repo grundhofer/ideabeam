@@ -80,13 +80,13 @@ export async function ownAddress(page: Page) {
 export async function makeWall(
   page: Page,
   question = QUESTION,
-  options: { hidden?: boolean; agenda?: unknown } = {},
+  options: { hidden?: boolean; agenda?: unknown; categories?: unknown[] } = {},
 ): Promise<{ wallId: string; adminToken: string }> {
   // the request is the page's own: a page that is nowhere yet goes to the app first
   if (!page.url().startsWith("http")) await page.goto("/");
   await ownAddress(page);
   return page.evaluate(
-    async ({ question, hidden, agenda }) => {
+    async ({ question, hidden, agenda, categories }) => {
       const response = await fetch("/api/walls", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -94,12 +94,13 @@ export async function makeWall(
           question,
           ...(hidden === undefined ? {} : { hidden }),
           ...(agenda === undefined ? {} : { agenda }),
+          ...(categories === undefined ? {} : { categories }),
         }),
       });
       if (!response.ok) throw new Error(`the wall was not made: ${response.status}`);
       return (await response.json()) as { wallId: string; adminToken: string };
     },
-    { question, hidden: options.hidden, agenda: options.agenda },
+    { question, hidden: options.hidden, agenda: options.agenda, categories: options.categories },
   );
 }
 
@@ -109,8 +110,9 @@ export type Frame = { x: number; y: number; w: number; h: number };
 /** Somebody on the wall who is no browser. */
 export type Guest = {
   leave(): Promise<void>;
-  /** Writes a note at a place of the surface; resolves with the note's id once the wall has taken it. */
-  write(text: string, x?: number, y?: number): Promise<string>;
+  /** Writes a note at a place of the surface, with one of the wall's categories or none; resolves with the note's id
+   *  once the wall has taken it. */
+  write(text: string, x?: number, y?: number, category?: string): Promise<string>;
   /** Makes a group with a frame; resolves with the group's id once the wall has taken it. */
   group(title: string, frame: Frame): Promise<string>;
   /** Moves notes, each to a place and into a group or none, in one command. */
@@ -177,9 +179,9 @@ export function join(wallId: string, name: string, adminToken?: string): Promise
           ws.close();
           return left;
         },
-        write: async (text, x = 0, y = 0) => {
+        write: async (text, x = 0, y = 0, category) => {
           const noteId = hex(16);
-          await ask({ type: "note.create", noteId, text, x, y });
+          await ask({ type: "note.create", noteId, text, x, y, ...(category === undefined ? {} : { category }) });
           return noteId;
         },
         group: async (title, frame) => {

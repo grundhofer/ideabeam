@@ -5,7 +5,8 @@
 // a0796b5; stage 4b, the facilitator's own key, section 3.5: state 60284aa; stage 5, step A, “Save as Markdown” and the
 // QR code, sections 2.1, 3.1, 3.6, 4 and 7: state d3cc22a, read again against the code on 2026-11-25; stage M2 of the
 // methods, the hidden vote, sections 3.1 and 3.3; stage M3, estimates, sections 3.1 and 3.3; “Brainwriting 6-3-5”,
-// the groups, seats and sheets and the sheet and row of an idea, sections 3.1 and 3.3), and a draft
+// the groups, seats and sheets and the sheet and row of an idea, sections 3.1 and 3.3; the note categories, PLAN.md
+// 7.2, no. 38, section 3.1, and that none goes to an AI, sections 3.4 and 3.5), and a draft
 // until the operator has read it. Who is responsible for a run with a key of one's own (section 3.5, “Who is responsible”, and section 6) is the
 // operator's understanding and an open point for a legal review. The German version is the one the operator reads
 // and releases; where the two differ, it is the German one that was meant.
@@ -136,6 +137,14 @@ export function PrivacyEn() {
           belongs to, and the times it was created and its text was last changed; on a wall that reveals hidden notes in
           turn or asks for hidden notes again after revealing, also the step it was written in. Who moved a note is not
           stored.
+        </li>
+        <li>
+          <strong>Categories:</strong> when the facilitator gives the wall categories (up to six, when the wall is
+          created or later), the wall stores for each a word (at most 24 characters), as the facilitator types it, and a
+          sign from a fixed set. With a note it stores which category the person who wrote it gave it, or none. The
+          category of a note is seen by whoever sees the note: while notes are written hidden, only by the person who
+          wrote it. When the facilitator takes a category away, the notes no longer carry it. The file of “Save as
+          Markdown” names the wall’s categories and, with each note, its own.
         </li>
         <li>
           <strong>Actions:</strong> in a method that agrees on actions (such as “Review against goal and data” or
@@ -292,12 +301,12 @@ export function PrivacyEn() {
         changes for this, not persons. Purpose and legal basis are the same as for the daily budget (section 2.2).
       </p>
       <p>
-        The question, the questions of the methods, the display name, the texts of the notes and the titles of the
-        groups are free text: write nothing into them that not everyone on the wall should read, and nothing about
-        health or other matters that deserve special protection. The operator evaluates none of it; the application
-        contains no evaluation per person and, apart from the two counters (walls of a day, section 2.2; grouping in the
-        last 24 hours, section 3.4), no statistics across walls. What goes to an AI service when grouping is in section
-        3.4, with a key of the facilitator’s own in section 3.5.
+        The question, the questions of the methods, the display name, the texts of the notes, the words of the
+        categories and the titles of the groups are free text: write nothing into them that not everyone on the wall
+        should read, and nothing about health or other matters that deserve special protection. The operator evaluates
+        none of it; the application contains no evaluation per person and, apart from the two counters (walls of a day,
+        section 2.2; grouping in the last 24 hours, section 3.4), no statistics across walls. What goes to an AI service
+        when grouping is in section 3.4, with a key of the facilitator’s own in section 3.5.
       </p>
 
       <h3>3.2 Where</h3>
@@ -366,8 +375,8 @@ export function PrivacyEn() {
         can go to the service up to four times. The computing is done by a language model that Cloudflare offers in this
         service (currently “Gemma” by Google); which one is a setting of the application and can change.{" "}
         <strong>What does not go along:</strong> who wrote a note, any name, any identifier of a note or a person, where
-        a note lies, and the address of the wall: in the text for the model the notes are only numbered. A note can
-        itself say something about people, though; whatever it says goes along (section 3.1, free text).
+        a note lies, its category, and the address of the wall: in the text for the model the notes are only numbered. A
+        note can itself say something about people, though; whatever it says goes along (section 3.1, free text).
       </p>
       <p>
         <strong>Where, and what Cloudflare does with it.</strong> Where Workers AI computes cannot be bound to the EU:
@@ -454,8 +463,8 @@ export function PrivacyEn() {
       </p>
       <p>
         <strong>What does not go along:</strong> who wrote a note, any name, any identifier of a note or a person, where
-        a note lies, any group, the address or identifier of the wall, the facilitator key and any session key. Whatever
-        a note itself says goes along (section 3.1, free text).
+        a note lies, any group, any category, the address or identifier of the wall, the facilitator key and any session
+        key. Whatever a note itself says goes along (section 3.1, free text).
       </p>
       <p>
         <strong>What the server of {app} learns of it.</strong> Of the grouping itself nothing: it is not asked, and the

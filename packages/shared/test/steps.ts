@@ -16,5 +16,5 @@ export const WRITING: StepContext = stepContext(HIDDEN_AGENDA, { step: 0, reach:
 export const OPEN: StepContext = stepContext(HIDDEN_AGENDA, { step: 1, reach: 1 });
 
 /** What a `sync` says of a wall in hidden writing, and of a wall whose notes are there for everyone. */
-export const WRITING_SYNC = { agenda: HIDDEN_AGENDA, step: 0, reach: 0 };
-export const OPEN_SYNC = { agenda: OPEN_AGENDA, step: 0, reach: 0 };
+export const WRITING_SYNC = { agenda: HIDDEN_AGENDA, step: 0, reach: 0, categories: [] };
+export const OPEN_SYNC = { agenda: OPEN_AGENDA, step: 0, reach: 0, categories: [] };

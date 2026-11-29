@@ -148,8 +148,9 @@ describe("a wall that an older build made", () => {
     // the page that asks a newcomer for their name is the first to reach it
     expect((await SELF.fetch(`https://example.com/api/walls/${wallId}`)).status).toBe(200);
     expect(await tables(wallId)).toEqual(ALL_TABLES);
-    // the notes' table of now, with the step of a note (schema 5) and the sheet of an idea (schema 6)
-    expect(await schemaVersion(wallId)).toBe("6");
+    // the notes' table of now, with the step of a note (schema 5), the sheet of an idea (schema 6) and its category
+    // (schema 7)
+    expect(await schemaVersion(wallId)).toBe("7");
 
     const anna = await join(wallId, "Anna");
     expect(anna.sync).toMatchObject({ seq: 0, ...FREE, hidden: 0, notes: [], groups: [] });

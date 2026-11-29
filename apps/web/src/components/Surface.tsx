@@ -32,6 +32,11 @@
 //   moderation's preview of a proposal opens or closes, the notes glide to their places one after the other, all
 //   there within 600 ms (the owner's exception to sebaro's 200 ms, docs/sebaro-luecken.md A3); under reduced
 //   motion they jump. Nothing else on the surface glides: a note somebody else drags arrives where it was put.
+// - A note's category (PLAN.md 7.2, no. 38) stands in its near bottom corner as sign and word, in the room between its
+//   text and its edge like „Deiner“, so a note is as tall with a category as without. It is chosen in the field a
+//   note is written in, by a select under the text (components/CategoryParts.tsx). A filter („Nur zeigen“) shows the
+//   notes of one category alone: the others are not drawn and the keys pass them by, but they are still on the wall,
+//   so a new note, a frame and a move find their places as if every note were shown.
 // - While the moderation waits for a proposal or looks at one (`paused`), its own changing of the wall rests: the
 //   view still pans and zooms and the keys still go from note to note, but nothing is written, moved or deleted.
 import {
@@ -61,6 +66,8 @@ import {
   NOTE_MIN_LINES,
   NOTE_PADDING,
   NOTE_TEXT_MAX,
+  inCategory,
+  type Category,
   type ContentCommand,
   type Group,
   type Note,
@@ -104,6 +111,7 @@ import {
 import type { Rejected } from "../store/wall";
 import { Icon } from "../sebaro/react/Icon";
 import { DeleteGroupAsk, DeleteNoteAsk, MoveAsk, quoted, titleOf, toldOfMove } from "./Asks";
+import { CategoryMark, CategoryPick } from "./CategoryParts";
 import { HiddenNotes } from "./HiddenNotes";
 
 /** What the wall asks of the view that shows it, the surface or the list. */
@@ -164,6 +172,11 @@ export type WallProps = {
    *  field's prompt and how full it is. An empty field shows its prompt inside it; an empty or thin one says so in a
    *  word after its title, and both stand in what a screen reader reads of it. */
   fields?: ReadonlyMap<string, FieldMark> | undefined;
+  /** The wall's note categories (PLAN.md 7.2, no. 38): a note shows its own, and one is chosen when a note is
+   *  written. None: no choice. */
+  categories?: readonly Category[];
+  /** The category whose notes are shown alone, or null: every note. A new note gets it. */
+  filter?: string | null;
 };
 
 // The count of characters shows once the text comes near the limit: before, it would only be noise.
@@ -191,6 +204,7 @@ const ARROWS: Record<string, Direction> = {
 };
 
 const NOBODY: ReadonlySet<string> = new Set();
+const NO_CATEGORIES: readonly Category[] = [];
 const NOWHERE: Point = { x: 0, y: 0 };
 
 const rem = (units: number) => `${units / 16}rem`;
@@ -234,8 +248,15 @@ type Gesture =
     }
   | { kind: "pinch"; pointers: [number, number]; from: [Point, Point]; view: View };
 
-/** A note being written: a new one (`id` null) at its place, or one that exists. */
-type Writing = { id: string | null; x: number; y: number; text: string; from: Element | null };
+/** A note being written: a new one (`id` null) at its place, or one that exists, with its category or none. */
+type Writing = {
+  id: string | null;
+  x: number;
+  y: number;
+  text: string;
+  category: string | null;
+  from: Element | null;
+};
 /** A group's title being written: of a new group (`id` null) with the frame it will get and the notes it is drawn
  *  around, or of one that exists. */
 type Naming = { id: string | null; box: Box; title: string; around: string[]; from: Element | null };
@@ -265,12 +286,14 @@ type NoteProps = {
   writing: boolean;
   /** while an arrangement glides: how long after the first note this one sets out, in milliseconds */
   delay: number | undefined;
+  /** its category, where it carries one the wall has */
+  category: Category | undefined;
 };
 
 /** A note on the surface: a card of sebaro, as wide as every note and at least as tall as its text is reckoned
  *  (note-size.ts of the shared rules). A text that needs more room gets it: nothing is ever cut. */
 const NoteCard = memo(function NoteCard(props: NoteProps) {
-  const { note, x, y, own, where, selected, picked, lifted, writing, delay } = props;
+  const { note, x, y, own, where, selected, picked, lifted, writing, delay, category } = props;
   const place: CSSProperties = { left: rem(x), top: rem(y), minBlockSize: rem(estimateNoteHeight(note.text)) };
   return (
     <div
@@ -291,6 +314,13 @@ const NoteCard = memo(function NoteCard(props: NoteProps) {
           <>
             {" "}
             <span className="app-note__own">{own}</span>
+          </>
+        )}
+        {/* its category, in the other corner, out of the text's flow like „Deiner“ */}
+        {category !== undefined && (
+          <>
+            {" "}
+            <CategoryMark category={category} className="app-note__category" />
           </>
         )}
         {where !== undefined && <span className="sb-visually-hidden"> {where}</span>}
@@ -367,6 +397,10 @@ type FieldProps = {
   writing: Writing;
   /** the text as it stands in the field: read when the writing ends */
   onText(text: string): void;
+  /** the wall's categories: with any, a choice of one stands under the text */
+  categories: readonly Category[];
+  /** the category as it stands in the choice: read when the writing ends */
+  onCategory(category: string | null): void;
   /** the writing ends: saved or left. `byKey`: a key ended it, so the focus has to go somewhere */
   onDone(save: boolean, byKey: boolean): void;
   /** how tall the text field may be, in the world's pixels: what the surface can show at once */
@@ -377,9 +411,18 @@ type FieldProps = {
 
 /** The field a note is written in, in the note's place and as wide as a note. Enter saves, Shift and Enter is a new
  *  line, Escape leaves; a press elsewhere saves what stands there. */
-function NoteField({ writing, onText, onDone, room, onGrow }: FieldProps) {
+function NoteField({ writing, onText, categories, onCategory, onDone, room, onGrow }: FieldProps) {
   const { t } = useTranslation();
   const [text, setText] = useState(writing.text);
+  const [category, setCategory] = useState(writing.category);
+  // a press elsewhere saves what stands there, as from the text: the choice of the category and the keys of the tools
+  // belong to the writing
+  const leave = (event: { relatedTarget: EventTarget | null }) => {
+    // the window lost the focus, not the field: the writing goes on when the person comes back
+    if (!document.hasFocus()) return;
+    if (event.relatedTarget instanceof Element && event.relatedTarget.closest("[data-surface-writing]")) return;
+    onDone(true, false);
+  };
   const field = useRef<HTMLTextAreaElement>(null);
 
   useLayoutEffect(() => {
@@ -444,18 +487,38 @@ function NoteField({ writing, onText, onDone, room, onGrow }: FieldProps) {
           setText(event.target.value);
         }}
         onKeyDown={onKeyDown}
-        onBlur={(event) => {
-          // the window lost the focus, not the field: the writing goes on when the person comes back
-          if (!document.hasFocus()) return;
-          // „Sichern“ and „Abbrechen“ answer for themselves
-          if (event.relatedTarget instanceof Element && event.relatedTarget.closest("[data-surface-writing]")) return;
-          onDone(true, false);
-        }}
+        // „Sichern“, „Abbrechen“ and the choice of the category answer for themselves
+        onBlur={leave}
       />
       {text.length >= LENGTH_FROM && (
         <p className="app-note__length sb-num" id="app-note-length">
           {t("note.length", { used: text.length, max: NOTE_TEXT_MAX })}
         </p>
+      )}
+      {/* the note's category: Tab from the text, the arrow keys choose, Enter saves, Escape leaves */}
+      {categories.length > 0 && (
+        <div className="app-note__pick" data-surface-writing>
+          <CategoryPick
+            id="app-note-category"
+            categories={categories}
+            value={category}
+            onChange={(next) => {
+              onCategory(next);
+              setCategory(next);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                onDone(true, true);
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                onDone(false, true);
+              }
+            }}
+            onBlur={leave}
+          />
+        </div>
       )}
     </div>
   );
@@ -529,7 +592,7 @@ function TitleField({ naming, onTitle, onDone }: TitleProps) {
 
 export const Surface = memo(function Surface({
   ref,
-  notes,
+  notes: allNotes,
   groups,
   hidden,
   you,
@@ -544,8 +607,17 @@ export const Surface = memo(function Surface({
   ownArea = null,
   teamStep = false,
   fields,
+  categories = NO_CATEGORIES,
+  filter = null,
 }: WallProps) {
   const { t } = useTranslation();
+  // The notes drawn, and that the keys go between: under a filter those of its category alone. Where a note, a frame
+  // or a move finds its place, every note of the wall counts (`allNotes`).
+  const notes = useMemo(
+    () => (filter === null ? allNotes : allNotes.filter((note) => inCategory(note, filter))),
+    [allNotes, filter],
+  );
+  const categoryById = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories]);
   const frame = useRef<HTMLDivElement>(null);
   const ground = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
@@ -598,6 +670,8 @@ export const Surface = memo(function Surface({
   // the line that names the keys: shown when its key in the tools was pressed
   const [legend, setLegend] = useState(false);
   const draft = useRef("");
+  // the category chosen in the field of a note
+  const drafted = useRef<string | null>(null);
   // The note and the title being written and what is being moved, as the handlers see them: ending any of them
   // moves the focus, and the blur that follows asks to end it once more, from a render that still holds the old
   // state. The refs say that it is over.
@@ -656,9 +730,12 @@ export const Surface = memo(function Surface({
   const several = selected.length > 1;
   const members = useMemo(() => {
     const count = new Map<string, number>();
-    for (const note of notes) if (note.groupId !== null) count.set(note.groupId, (count.get(note.groupId) ?? 0) + 1);
+    // every note of a group, also one a filter does not show: deleting the group takes it out too
+    for (const note of allNotes) {
+      if (note.groupId !== null) count.set(note.groupId, (count.get(note.groupId) ?? 0) + 1);
+    }
     return count;
-  }, [notes]);
+  }, [allNotes]);
   // what the keys carry, while it is still on the wall
   const lifted =
     moving === null
@@ -889,7 +966,7 @@ export const Surface = memo(function Surface({
     for (const side of ["x", "y", "w", "h"] as const) if (to[side] !== group[side]) change[side] = to[side];
     if (Object.keys(change).length === 0) return;
     send({ type: "group.update", opId: generateHexId(), groupId: group.id, ...change });
-    const moves = reframed(group, to, notes, groups);
+    const moves = reframed(group, to, allNotes, groups);
     if (moves.length > 0) send({ type: "notes.move", opId: generateHexId(), moves });
   };
 
@@ -935,7 +1012,13 @@ export const Surface = memo(function Surface({
     if (target === undefined) return;
     measure();
     const chosen = notes.filter((note) => ids.includes(note.id));
-    const { moves, frame: grown } = movedTo(chosen, target, notes, groups, visible(view.current, metric.current.size));
+    const { moves, frame: grown } = movedTo(
+      chosen,
+      target,
+      allNotes,
+      groups,
+      visible(view.current, metric.current.size),
+    );
     if (moves.length === 0) return;
     if (target !== null && grown !== null) {
       send({ type: "group.update", opId: generateHexId(), groupId: target.id, w: grown.w, h: grown.h });
@@ -957,24 +1040,33 @@ export const Surface = memo(function Surface({
     if (written === null) return;
     write(null);
     const text = draft.current.trim();
+    const category = drafted.current;
     if (save && text !== "") {
       if (written.id === null) {
         // where its field stood, if the text it got still fits there; else the nearest free place
         const size = sizeOf(text);
-        const spot = freeSpot(size, notes.map(boxOf), visible(view.current, metric.current.size), {
+        const spot = freeSpot(size, allNotes.map(boxOf), visible(view.current, metric.current.size), {
           x: written.x + size.w / 2,
           y: written.y + size.h / 2,
         });
         const id = generateHexId();
-        send({ type: "note.create", opId: generateHexId(), noteId: id, text, x: spot.x, y: spot.y });
+        send({
+          type: "note.create",
+          opId: generateHexId(),
+          noteId: id,
+          text,
+          x: spot.x,
+          y: spot.y,
+          ...(category === null ? {} : { category }),
+        });
         // a note is made without a group: one that lies in a frame is told to belong to it
         const groupId = groupOf({ ...spot, ...size }, groups);
         if (groupId !== null) {
           send({ type: "notes.move", opId: generateHexId(), moves: [{ noteId: id, ...spot, groupId }] });
         }
         setCurrent({ kind: "note", id });
-      } else if (text !== written.text) {
-        send({ type: "note.update", opId: generateHexId(), noteId: written.id, text });
+      } else if (text !== written.text || category !== written.category) {
+        send({ type: "note.update", opId: generateHexId(), noteId: written.id, text, category });
       }
     }
     // A press elsewhere ended the writing: the focus is where the person put it. A key ended it: after saving the
@@ -998,7 +1090,7 @@ export const Surface = memo(function Surface({
         send({ type: "group.create", opId: generateHexId(), groupId: id, title, x, y, w, h });
         // the notes it was drawn around belong to it, and so does every note without a group that lies in it
         const frames = [...groups, { id, x, y, w, h }];
-        const moves = notes
+        const moves = allNotes
           .filter(
             (note) =>
               note.groupId !== id &&
@@ -1023,7 +1115,7 @@ export const Surface = memo(function Surface({
 
   const compose = (at?: Point) => {
     if (paused) return;
-    if (notes.length >= MAX_NOTES) {
+    if (allNotes.length >= MAX_NOTES) {
       onRefuse({ code: "LIMIT", command: "note.create" });
       return;
     }
@@ -1034,7 +1126,7 @@ export const Surface = memo(function Surface({
     const empty = sizeOf("");
     // A place that was pointed at is taken as it is, also inside a frame: the note then belongs to that group. A
     // place the surface chooses lies outside every frame, where a note has no group.
-    const taken = at === undefined ? [...notes.map(boxOf), ...groups] : notes.map(boxOf);
+    const taken = at === undefined ? [...allNotes.map(boxOf), ...groups] : allNotes.map(boxOf);
     // in a step of teams a note the surface places goes into the team's area (stage M4)
     const spot =
       at === undefined && ownArea !== null
@@ -1042,12 +1134,15 @@ export const Surface = memo(function Surface({
         : freeSpot(empty, taken, visible(next, size), toWorld(next, point));
     show(reveal(next, size, { ...spot, ...empty }));
     draft.current = "";
+    // under a filter a new note gets its category, so it stays in sight; else none
+    const category = filter !== null && categoryById.has(filter) ? filter : null;
+    drafted.current = category;
     drop();
     endNaming(true, false);
     setPicked(NOBODY);
     setCurrent(null);
     keepPage();
-    write({ id: null, ...spot, text: "", from: document.activeElement });
+    write({ id: null, ...spot, text: "", category, from: document.activeElement });
   };
 
   const edit = (note: Note) => {
@@ -1060,11 +1155,13 @@ export const Surface = memo(function Surface({
     const next = forWriting(toSurface(view.current, middleOf(box)));
     show(reveal(next, metric.current.size, box));
     draft.current = note.text;
+    const category = note.category !== undefined && categoryById.has(note.category) ? note.category : null;
+    drafted.current = category;
     drop();
     endNaming(true, false);
     setCurrent({ kind: "note", id: note.id });
     keepPage();
-    write({ id: note.id, x: note.x, y: note.y, text: note.text, from: document.activeElement });
+    write({ id: note.id, x: note.x, y: note.y, text: note.text, category, from: document.activeElement });
   };
 
   // ───────────────────────── groups ─────────────────────────
@@ -1094,7 +1191,7 @@ export const Surface = memo(function Surface({
       box = frameAround(pickedNotes.map(boxOf));
     } else {
       const next = forWriting(middle());
-      const taken = [...notes.map(boxOf), ...groups];
+      const taken = [...allNotes.map(boxOf), ...groups];
       const spot = freeSpot(NEW_GROUP, taken, visible(next, metric.current.size), toWorld(next, middle()));
       box = { ...spot, ...NEW_GROUP };
     }
@@ -1592,7 +1689,7 @@ export const Surface = memo(function Surface({
     now.el.style.top = rem(to.y);
     now.el.style.inlineSize = rem(to.w);
     now.el.style.blockSize = rem(to.h);
-    for (const move of reframed(group, to, notes, groups)) {
+    for (const move of reframed(group, to, allNotes, groups)) {
       const el = document.getElementById(noteId(move.noteId));
       if (!el) continue;
       el.style.left = rem(move.x);
@@ -1931,6 +2028,7 @@ export const Surface = memo(function Surface({
                     picked={picked.has(note.id)}
                     lifted={by !== null}
                     writing={writing !== null && writing.id === note.id}
+                    category={note.category === undefined ? undefined : categoryById.get(note.category)}
                     // the notes set out one after the other, the last one GLIDE_STAGGER_MS after the first
                     delay={glide.on ? Math.round((n / Math.max(1, notes.length - 1)) * GLIDE_STAGGER_MS) : undefined}
                   />
@@ -1945,6 +2043,8 @@ export const Surface = memo(function Surface({
                 key={writing.id ?? "new"}
                 writing={writing}
                 onText={(text) => (draft.current = text)}
+                categories={categories}
+                onCategory={(category) => (drafted.current = category)}
                 onDone={endWriting}
                 room={() => {
                   // the surface's height at this zoom, less the room around the field, the note's own edge and the
@@ -1979,7 +2079,7 @@ export const Surface = memo(function Surface({
               </div>
             )}
           </div>
-          {notes.length === 0 && groups.length === 0 && !fielded && (
+          {allNotes.length === 0 && groups.length === 0 && !fielded && (
             <p className="app-surface__empty">{t(hidden === null ? "surface.empty" : "surface.emptyHidden")}</p>
           )}
         </div>

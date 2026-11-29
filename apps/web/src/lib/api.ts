@@ -14,6 +14,7 @@ import {
   type ArrangeErrorCode,
   type ArrangeLanguage,
   type ArrangeResponse,
+  type Category,
   type CreateWallResponse,
   type FieldsResponse,
   type MethodId,
@@ -33,13 +34,15 @@ export type Made =
  *  starts with hidden writing, everyone writes for themselves until the moderation reveals; on a „Freie Wand“ every
  *  note is there for everyone at once. `unit`: what the estimates of a method that estimates count (stage M3).
  *  `language`: for a method that begins with fixed fields (stage M6), the language of their titles. `template`: the
- *  template whose fields the wall begins with (PLAN.md 7.2, no. 36). */
+ *  template whose fields the wall begins with (PLAN.md 7.2, no. 36). `categories`: the wall's note categories from its
+ *  start (PLAN.md 7.2, no. 38); none, none are sent. */
 export async function createWall(
   question: string,
   method: MethodId | AgendaItemRequest[],
   unit?: string,
   language?: "de" | "en",
   template?: TemplateRequest,
+  categories: readonly Category[] = [],
 ): Promise<Made> {
   // an agenda of several methods (stage M7): the items as the form has them
   const items: AgendaItemRequest[] = Array.isArray(method)
@@ -60,6 +63,7 @@ export async function createWall(
         question,
         agenda: { items },
         ...(template === undefined ? {} : { template }),
+        ...(categories.length > 0 ? { categories } : {}),
       }),
     });
     if (response.status === 429) {

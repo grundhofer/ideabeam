@@ -70,6 +70,7 @@ import { customName, PROVIDERS, providerOf, type KeyProviderId } from "@ideabeam
 import {
   areaBox,
   areaHead,
+  categoryCounts,
   extendClock,
   criterionName,
   generateHexId,
@@ -108,6 +109,8 @@ import {
 } from "@ideabeam/shared";
 import { ActionsPanel, type Goal } from "../components/Actions";
 import { AgendaDialog } from "../components/AgendaDialog";
+import { CategoriesDialog } from "../components/CategoriesDialog";
+import { CategoryFilter } from "../components/CategoryParts";
 import { BallotPanel, Results, type Marks } from "../components/Ballot";
 import { ConsentPanel, ConsentResults, type Consent } from "../components/Consent";
 import { ScorePanel, ScoreResults, halfScored, scored, type Scores } from "../components/Score";
@@ -503,6 +506,7 @@ function OnWall({ wallId }: { wallId: string }) {
     setAuto,
     setAgenda,
     setTemplate,
+    setCategories,
     nextTurn,
     writeSheet,
     nextRound,
@@ -533,7 +537,7 @@ function OnWall({ wallId }: { wallId: string }) {
   // an arrangement back once the wall has changed since; the dialog of the moderation's own key; and the one that
   // shows the wall's link as a QR code
   const [asking, setAsking] = useState<
-    "delete" | "erase" | "reveal" | "undo" | "key" | "qr" | "teams" | "agenda" | "template" | null
+    "delete" | "erase" | "reveal" | "undo" | "key" | "qr" | "teams" | "agenda" | "template" | "categories" | null
   >(null);
   // The wall as its surface or as its list: the browser's choice, else the list in a narrow window (lib/wall-view.ts).
   // Either one answers the wall's two actions, „Neuer Zettel“ and „Neue Gruppe“.
@@ -569,6 +573,14 @@ function OnWall({ wallId }: { wallId: string }) {
     [stored, proposed, state.template],
   );
   const { notes, groups } = preview?.content ?? stored;
+  // The note categories (PLAN.md 7.2, no. 38): how many of the notes this browser holds carry each (a note hidden from
+  // it is in no count), and the one whose notes are shown alone, on the surface and in the list: this tab's choice,
+  // which ends when its category does.
+  const categories = state.categories;
+  const categoryCount = useMemo(() => categoryCounts(notes, categories), [notes, categories]);
+  const [chosenFilter, setFilter] = useState<string | null>(null);
+  const filter =
+    chosenFilter !== null && categories.some((category) => category.id === chosenFilter) ? chosenFilter : null;
   // the moderation waits for a proposal or looks at one: its own changing of the wall rests
   const paused = arranging.is !== "idle";
   const link = wallLink(location.origin, wallId);
@@ -1431,6 +1443,8 @@ function OnWall({ wallId }: { wallId: string }) {
     teamStep,
     // the template's fields: their prompt and how full they are (PLAN.md 7.2, no. 36)
     fields: fieldMarksOf,
+    categories,
+    filter,
   };
 
   // The wall's tools stand in its head, out of the content's way: the link as a key, and in „Mehr“ what belongs to
@@ -1561,6 +1575,10 @@ function OnWall({ wallId }: { wallId: string }) {
           // the moderation's agenda: the methods not reached yet may change (stage M7)
           ...(admin && state.agenda !== null
             ? [{ id: "app-more-agenda", label: t("wall.agenda.open"), onPress: () => setAsking("agenda") }]
+            : []),
+          // the moderation's note categories, in every step (PLAN.md 7.2, no. 38)
+          ...(admin
+            ? [{ id: "app-more-categories", label: t("category.open"), onPress: () => setAsking("categories") }]
             : []),
           // everybody's: the wall's link as a code to scan, and the wall as a file, at any time (while the notes are
           // hidden, a person's own notes)
@@ -2017,6 +2035,24 @@ function OnWall({ wallId }: { wallId: string }) {
               <span>{t("group.new")}</span>
             </button>
           )}
+          {/* the note categories: every note, or one category's alone, each with how many notes it has here */}
+          {!voting && !deciding && categories.length > 0 && (
+            <CategoryFilter
+              categories={categories}
+              counts={categoryCount}
+              total={notes.length}
+              value={filter}
+              onChange={(next) => {
+                setFilter(next);
+                const chosen = categories.find((category) => category.id === next);
+                setSaid(
+                  chosen === undefined
+                    ? t("category.saidAll")
+                    : t("category.saidFilter", { word: chosen.word, count: categoryCount.get(chosen.id) ?? 0 }),
+                );
+              }}
+            />
+          )}
         </div>
       </div>
       {/* the wall's content: the notes and groups as a surface or as a list, and the people beside or under it */}
@@ -2313,6 +2349,19 @@ function OnWall({ wallId }: { wallId: string }) {
             setSaid(
               next === null ? t("template.saidNone") : t("template.saidSet", { name: templateTexts(lang, next).name }),
             );
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {admin && (
+        <CategoriesDialog
+          open={asking === "categories"}
+          categories={categories}
+          counts={categoryCount}
+          hidden={state.hidden > 0}
+          onSave={(next) => {
+            setCategories(next);
+            setSaid(t("category.saved"));
           }}
           onClose={() => setAsking(null)}
         />

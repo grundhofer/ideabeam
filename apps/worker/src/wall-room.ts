@@ -11,6 +11,7 @@ import {
   countedRounds,
   decide,
   decideAgendaSet,
+  decideCategoriesSet,
   decideAuto,
   decideAutoSwitch,
   decideBallot,
@@ -51,6 +52,7 @@ import {
   hiddenChange,
   initialFlow,
   joinNotice,
+  knownCategory,
   layoutIntoAreas,
   levelFor,
   MAX_FRAME_BYTES,
@@ -90,6 +92,8 @@ import {
   type AutoCommand,
   type Ballot,
   type BallotCommand,
+  type CategoriesCommand,
+  type Category,
   type ClientCommand,
   type ClockCommand,
   type ContentCommand,
@@ -163,13 +167,19 @@ const BUCKET_REFILL_PER_SEC = 2;
 const RESYNC_COST = 10;
 
 // Raised with every change of what a wall stores; migrate() brings a wall of an older build up to it.
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 // Schema 6 („Brainwriting 6-3-5“, PLAN.md 7.2, no. 37): a note's row holds the sheet an idea was written on and its
 // row (`sheet`, `sheet_row`, NULL for every other note). Only a wall made by this build has the two columns, as with
 // schema 5; a wall of an older build gets them, and the two of schema 5 where it lacks them, in the transaction of the
 // moderation's change of the agenda that adds the method (handleAgenda(), sheetColumns()). Nothing else alters a
 // table on a visit.
 const NOTES_SHEETS = 6;
+// Schema 7 (the note categories, PLAN.md 7.2, no. 38): a note's row holds the category its writer gave it
+// (`category`, the id of one of the wall's, or null), and the wall's categories stand in one row of meta,
+// 'categories' (`{ seq, categories }`). A wall made by an older build gets the column when the moderation first gives
+// it categories, in the transaction that writes that row (handleCategories()): no wall is altered on a visit, and a
+// wall without categories has no note that carries one (noteCategories()).
+const NOTES_CATEGORIES = 7;
 // Schema 5 (stage M5 of the methods): a note's row holds the step it was written in and the action agreed on for it
 // (`step`, `action`). Only a wall made by this build has the two columns: no wall is altered on a visit, which would
 // write rows where a look should write none, and a wall of an older build runs one of the methods before M5, whose
@@ -237,7 +247,8 @@ const NOTES_TABLE = `CREATE TABLE IF NOT EXISTS notes (
     step INTEGER NOT NULL DEFAULT 0,
     action TEXT,
     sheet INTEGER,
-    sheet_row INTEGER
+    sheet_row INTEGER,
+    category TEXT
   ) WITHOUT ROWID`;
 const CONTENT_TABLES = [
   NOTES_TABLE,
@@ -289,6 +300,8 @@ export interface WallCreation {
   agenda?: AgendaRequest;
   /** The template whose fields the wall begins with (PLAN.md 7.2, no. 36, domain/template.ts). */
   template?: TemplateRequest;
+  /** The wall's note categories from its start (domain/categories.ts). */
+  categories?: Category[];
 }
 
 /** Where the wall stands, as it reads it: its flow, its agenda, and whether the agenda is the one its old phase
@@ -321,6 +334,8 @@ interface NoteRow {
   /** schema 6 */
   sheet?: number | null;
   sheet_row?: number | null;
+  /** schema 7, or a wall that got categories since */
+  category?: string | null;
 }
 
 interface GroupRow {
@@ -421,6 +436,10 @@ export class WallRoom extends DurableObject<Env> {
       JSON.stringify(initialFlow(agenda)),
       JSON.stringify(agenda),
     );
+    // the note categories it starts with: one row, and none where it starts without
+    if (creation.categories !== undefined && creation.categories.length > 0) {
+      this.writeCategories(creation.categories, 0);
+    }
     // the fixed fields a method begins with (stage M6, „Annahmen prüfen“): groups like any other, titled in the
     // language of whoever made the wall, laid out by the shared rules; one row each, written once
     const item = creation.agenda?.items[0];
@@ -530,6 +549,8 @@ export class WallRoom extends DurableObject<Env> {
       steps: agenda.steps,
       // a section for each method of an agenda of several (stage M7)
       items: agenda.items,
+      // each note's category before its text
+      categories: this.readCategories().categories,
       notes: content.notes,
       groups: content.groups,
       // the counted votes' rankings, never a ballot
@@ -657,6 +678,9 @@ export class WallRoom extends DurableObject<Env> {
         return;
       case "admin.agenda.set":
         await this.handleAgenda(ws, participant, command);
+        return;
+      case "admin.categories.set":
+        this.handleCategories(ws, participant, command);
         return;
       case "admin.teams.set":
         this.handleTeams(ws, participant, command);
@@ -889,23 +913,29 @@ export class WallRoom extends DurableObject<Env> {
     // where what is seen differs from note to note (stage M5): whether the sender reads the note, from its step
     const mixed = typeof seen !== "string";
     const steps = this.noteSteps() ? ", step, action" : "";
+    // a note's category, where the wall's notes keep one: only one the wall knows (domain/categories.ts)
+    let categories: readonly Category[] | undefined;
+    const known = (): readonly Category[] => (categories ??= this.readCategories().categories);
+    const category = this.noteCategories() ? ", category" : "";
     const seenBy = (id: string, author: string, createdAt: number, step: number): boolean =>
       maySeeStored({ id, authorId: author, createdAt, step }, seen, participantId, (teams ??= this.readTeams()));
     return {
       positions,
       note: (id) => {
         const row = this.sql
-          .exec(`SELECT author_id, text, created_at${steps} FROM notes WHERE id = ?`, id)
+          .exec(`SELECT author_id, text, created_at${steps}${category} FROM notes WHERE id = ?`, id)
           .toArray()[0];
         if (row === undefined) return null;
         const author = String(row.author_id);
         const createdAt = Number(row.created_at);
         const more = stepAndAction(row);
+        const carried = typeof row.category === "string" ? knownCategory(known(), row.category) : undefined;
         // asked by the rules in a step of teams alone: a getter, so no other step reads the teams' row
         return {
           mine: author === participantId,
           text: String(row.text),
           ...more,
+          ...(carried === undefined ? {} : { category: carried }),
           get shared() {
             return shared(author, createdAt);
           },
@@ -960,6 +990,7 @@ export class WallRoom extends DurableObject<Env> {
       arranged: () => (arranged === undefined ? (arranged = this.readArranged()) : arranged),
       // the groups that stand for a field of the template (domain/template.ts): read only where a command asks
       fields: () => fieldGroupIds(this.readTemplate().template, this.readGroups().groups),
+      categories: known,
     };
   }
 
@@ -980,15 +1011,31 @@ export class WallRoom extends DurableObject<Env> {
       switch (event.type) {
         case "note.created": {
           const { note } = event;
-          const values = [note.id, by, note.text, note.x, note.y, note.createdAt, note.updatedAt, event.seq];
+          const columns = [NOTE_COLUMNS_PLAIN];
+          const values: Array<string | number | null> = [
+            note.id,
+            by,
+            note.text,
+            note.x,
+            note.y,
+            note.createdAt,
+            note.updatedAt,
+            event.seq,
+          ];
           // a wall of schema 5 keeps the step it was written in (0 where the note says none)
           if (this.noteSteps()) {
-            this.sql.exec(
-              `INSERT INTO notes (${NOTE_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
-              ...values,
-              note.step ?? 0,
-            );
-          } else this.sql.exec(`INSERT INTO notes (${NOTE_COLUMNS_PLAIN}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, ...values);
+            columns.push("step, action");
+            values.push(note.step ?? 0, null);
+          }
+          // its category, in the same row (the rules gave one only where the wall knows it, so its notes keep one)
+          if (note.category !== undefined) {
+            columns.push("category");
+            values.push(note.category);
+          }
+          this.sql.exec(
+            `INSERT INTO notes (${columns.join(", ")}) VALUES (${values.map(() => "?").join(", ")})`,
+            ...values,
+          );
           return;
         }
         case "note.action":
@@ -1000,13 +1047,25 @@ export class WallRoom extends DurableObject<Env> {
           );
           return;
         case "note.updated":
-          this.sql.exec(
-            "UPDATE notes SET text = ?, updated_at = ?, seq = ? WHERE id = ?",
-            event.text,
-            event.updatedAt,
-            event.seq,
-            event.noteId,
-          );
+          // its text and its category in its one row; a wall whose notes keep no category has none to change
+          if (this.noteCategories()) {
+            this.sql.exec(
+              "UPDATE notes SET text = ?, updated_at = ?, seq = ?, category = ? WHERE id = ?",
+              event.text,
+              event.updatedAt,
+              event.seq,
+              event.category ?? null,
+              event.noteId,
+            );
+          } else {
+            this.sql.exec(
+              "UPDATE notes SET text = ?, updated_at = ?, seq = ? WHERE id = ?",
+              event.text,
+              event.updatedAt,
+              event.seq,
+              event.noteId,
+            );
+          }
           return;
         case "note.deleted": {
           const positions = wall.positions();
@@ -1153,6 +1212,7 @@ export class WallRoom extends DurableObject<Env> {
       this.ballotSeq(),
       this.readTeams()?.seq ?? 0,
       this.readTemplate().seq,
+      this.readCategories().seq,
     );
   }
 
@@ -1546,6 +1606,55 @@ export class WallRoom extends DurableObject<Env> {
     const stored = JSON.parse(raw) as { seq?: unknown; template?: unknown };
     const parsed = wallTemplateSchema.safeParse(stored.template);
     return { template: parsed.success ? parsed.data : null, seq: typeof stored.seq === "number" ? stored.seq : 0 };
+  }
+
+  /** The moderation changes the wall's note categories (`admin.categories.set`): the rules decide
+   *  (domain/categories.ts, `decideCategoriesSet`), this stores the list (one row, with the number of the change) and
+   *  tells everyone (`categories.changed`). A category taken away is no longer known, and a note that names it in its
+   *  row carries none from then on: no note's row is written. A wall of an older build gets its notes' column for a
+   *  category the first time, in the same transaction. Never refused by the brake, like every move of the
+   *  moderation's. */
+  private handleCategories(ws: WebSocket, participant: Participant, command: CategoriesCommand): void {
+    const decision = decideCategoriesSet(this.readCategories().categories, command.categories, participant);
+    if (decision.kind === "refused") {
+      this.reject(ws, command.opId, decision.code);
+      return;
+    }
+    if (decision.kind === "unchanged") {
+      this.ack(ws, command.opId, this.currentSeq());
+      return;
+    }
+    const seq = this.currentSeq() + 1;
+    this.ctx.storage.transactionSync(() => {
+      if (!this.noteCategories()) this.sql.exec("ALTER TABLE notes ADD COLUMN category TEXT");
+      this.writeCategories(decision.categories, seq);
+    });
+    const frame = JSON.stringify({
+      type: "categories.changed",
+      seq,
+      categories: decision.categories,
+    } satisfies ServerEvent);
+    this.deliver(seq, () => ({ frames: [frame] }));
+    this.ack(ws, command.opId, seq);
+  }
+
+  /** The wall's note categories and the number of the change that wrote them last: none and 0 where the wall has never
+   *  had any. One row read. */
+  private readCategories(): { categories: Category[]; seq: number } {
+    const stored = this.getMeta("categories");
+    if (stored === null) return { categories: [], seq: 0 };
+    const value = JSON.parse(stored) as { seq: number; categories: Category[] };
+    return { categories: value.categories, seq: value.seq };
+  }
+
+  private writeCategories(categories: readonly Category[], seq: number): void {
+    this.setMeta("categories", JSON.stringify({ seq, categories }));
+  }
+
+  /** Whether the wall's notes keep a category (schema 7): a wall made by this build, or one of an older build that
+   *  got categories since (handleCategories()). One row read. */
+  private noteCategories(): boolean {
+    return Number(this.getMeta("schemaVersion") ?? "0") >= NOTES_CATEGORIES || this.getMeta("categories") !== null;
   }
 
   /** The moderation swaps or moves people between the teams of the step (`admin.teams.set`, stage M4): the rules
@@ -2323,6 +2432,7 @@ export class WallRoom extends DurableObject<Env> {
     const content = this.readContent();
     const teams = this.readTeams();
     const view = notesFor(content.notes, sightOf(agenda, flow), participantId, teams);
+    const categories = this.readCategories();
     // a step that votes: one's own ballot in it and how many have voted, never anybody else's ballot; and the
     // results of what is counted
     const round = roundOf(flow.votes, flow.step);
@@ -2338,7 +2448,15 @@ export class WallRoom extends DurableObject<Env> {
       you: { participantId },
       // A snapshot reads every row anyway, so it knows the number as the storage has it and takes the larger of
       // the two: sockets and storage agree, and where they ever did not, the snapshot puts it right.
-      seq: Math.max(this.carriedSeq() ?? 0, content.seq, flow.seq, this.ballotSeq(), teams?.seq ?? 0, template.seq),
+      seq: Math.max(
+        this.carriedSeq() ?? 0,
+        content.seq,
+        flow.seq,
+        this.ballotSeq(),
+        teams?.seq ?? 0,
+        template.seq,
+        categories.seq,
+      ),
       agenda,
       step: flow.step,
       reach: flow.reach,
@@ -2346,6 +2464,7 @@ export class WallRoom extends DurableObject<Env> {
       clock: flow.clock,
       notes: view.notes,
       groups: content.groups,
+      categories: categories.categories,
       arrangeRun: this.readArranged()?.runId ?? null,
       votes: flow.votes ?? [],
       ballot: round === null ? null : (this.readBallots(flow.step, participantId).get(participantId) ?? null),
@@ -2367,7 +2486,11 @@ export class WallRoom extends DurableObject<Env> {
   private readContent(): { notes: StoredNote[]; groups: Group[]; seq: number } {
     const layout = this.readPositions();
     let seq = layout.seq;
-    const columns = this.sheetColumns() ? NOTE_COLUMNS_SHEETS : this.noteSteps() ? NOTE_COLUMNS : NOTE_COLUMNS_PLAIN;
+    const columns = `${this.sheetColumns() ? NOTE_COLUMNS_SHEETS : this.noteSteps() ? NOTE_COLUMNS : NOTE_COLUMNS_PLAIN}${
+      this.noteCategories() ? ", category" : ""
+    }`;
+    // a note's category only where the wall knows it: one taken away is none (domain/categories.ts)
+    const categories = this.readCategories().categories;
     const notes = this.sql
       .exec(`SELECT ${columns} FROM notes ORDER BY created_at, id`)
       .toArray()
@@ -2383,6 +2506,7 @@ export class WallRoom extends DurableObject<Env> {
           updatedAt: Number(row.updated_at),
           ...stepAndAction(row),
           ...sheetOf(row),
+          ...categoryOf(row.category, categories),
         };
       });
     const groups = this.readGroups();
@@ -2600,6 +2724,12 @@ function sheetOf(row: { sheet?: unknown; sheet_row?: unknown }): { sheet?: Sheet
 /** The ideas on the sheets of step `step`: the notes written in it that stand on a sheet. */
 function ideasOf(notes: readonly StoredNote[], step: number): StoredNote[] {
   return notes.filter((note) => note.sheet !== undefined && (note.step ?? 0) === step);
+}
+
+/** A note's category as a frame carries it: only one the wall knows. */
+function categoryOf(stored: unknown, categories: readonly Category[]): { category?: string } {
+  const category = typeof stored === "string" ? knownCategory(categories, stored) : undefined;
+  return category === undefined ? {} : { category };
 }
 
 /** Where a note lies: where it was moved to last, or where it was made, in no group. */

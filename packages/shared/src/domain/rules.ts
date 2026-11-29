@@ -16,6 +16,7 @@ import {
 } from "../protocol.js";
 import { decideArrangeApply, decideArrangeUndo, type ArrangeRecord } from "./arrange.js";
 import { decideFieldsApply } from "./fields.js";
+import { knownCategory, type Category } from "./categories.js";
 import type { StepContext } from "./flow.js";
 import { maySeeNote } from "./visibility.js";
 
@@ -48,6 +49,10 @@ import { maySeeNote } from "./visibility.js";
 // (with its reasons, the objections still open and a date to look at it again: `why`, `open`, `due`) and a measurable
 // result (who answers for it, its target, its goal and the date to check it: `who`, `target`, `goal`, `due`); each
 // kind of note takes its own fields of the record and no other.
+//
+// A note carries one of the wall's categories or none (domain/categories.ts): its writer gives it one when writing it
+// and changes it with its text (`note.update`), in every step that takes notes. A category the wall does not know (taken
+// away meanwhile) is none: the note is still written, without it, rather than refused.
 
 /** Who sent the command. */
 export type Actor = Pick<Participant, "id" | "role">;
@@ -62,8 +67,10 @@ export interface WallReader {
   /** A note's text and whether it is the sender's, or null: the wall holds no such note. `shared`: in a step of
    *  teams, the note's writer shares a team with the sender that lets them read it (domain/teams.ts). `seen`: where
    *  what is seen differs from note to note (stage M5), whether the sender reads it. `step` and `action`: the step it
-   *  was written in, and the action agreed on (stage M5). */
-  note(id: string): (Pick<Note, "mine" | "text" | "step" | "action"> & { shared?: boolean; seen?: boolean }) | null;
+   *  was written in, and the action agreed on (stage M5). `category`: the one it carries, of the wall's. */
+  note(
+    id: string,
+  ): (Pick<Note, "mine" | "text" | "step" | "action" | "category"> & { shared?: boolean; seen?: boolean }) | null;
   /** Where a note lies and whether it is the sender's, or null: the wall holds no such note. */
   placement(id: string): (Placement & Pick<Note, "mine"> & { shared?: boolean; seen?: boolean }) | null;
   group(id: string): Group | null;
@@ -81,6 +88,8 @@ export interface WallReader {
   /** The groups that stand for a field of the wall's template (domain/template.ts, `fieldGroupIds`). Left out: the
    *  wall has none. */
   fields?(): readonly string[];
+  /** The wall's note categories (domain/categories.ts). */
+  categories(): readonly Category[];
 }
 
 export type Decision =
@@ -138,6 +147,8 @@ export function decide(wall: WallReader, command: ContentCommand, by: Actor, now
       // hidden or not: an id is 128 random bits and never told while its note is hidden, so nobody can ask for one.
       if (existing !== null) return existing.mine ? UNCHANGED : refused("CONFLICT");
       if (wall.noteCount() >= MAX_NOTES) return refused("LIMIT");
+      // the wall's categories are read only where the command names one
+      const category = command.category === undefined ? undefined : knownCategory(wall.categories(), command.category);
       return changed({
         type: "note.created",
         note: {
@@ -152,6 +163,7 @@ export function decide(wall: WallReader, command: ContentCommand, by: Actor, now
           updatedAt: now,
           // the step it is written in, where that is not the first (stage M5)
           ...(ctx.keepsSteps && ctx.at > 0 ? { step: ctx.at } : {}),
+          ...(category === undefined ? {} : { category }),
         },
       });
     }
@@ -160,8 +172,18 @@ export function decide(wall: WallReader, command: ContentCommand, by: Actor, now
       const existing = seen(wall.note(command.noteId));
       if (existing === null) return refused("NOT_FOUND");
       if (!mayEditNote(existing)) return refused("NOT_AUTHOR");
-      if (existing.text === command.text) return UNCHANGED;
-      return changed({ type: "note.updated", noteId: command.noteId, text: command.text, updatedAt: now });
+      // left out, the note keeps its category (a reader names a note's category only where the wall knows it); one the
+      // wall does not know (any more) is none
+      const category =
+        command.category === undefined ? existing.category : knownCategory(wall.categories(), command.category);
+      if (existing.text === command.text && (existing.category ?? undefined) === category) return UNCHANGED;
+      return changed({
+        type: "note.updated",
+        noteId: command.noteId,
+        text: command.text,
+        updatedAt: now,
+        ...(category === undefined ? {} : { category }),
+      });
     }
     case "note.delete": {
       // not in a step that votes: its options are frozen (domain/agenda.ts, `capabilities`)

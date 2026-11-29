@@ -75,6 +75,8 @@ const sync = (notes: Note[] = NOTES): ServerEvent => ({
   teams: null,
   manual: [],
   turns: [],
+  sheet: null,
+  categories: [],
   template: RETRO.template,
 });
 

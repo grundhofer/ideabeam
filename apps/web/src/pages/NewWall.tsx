@@ -11,6 +11,8 @@
 // methods stands „Vorlage“ (PLAN.md 7.2, no. 36, components/TemplateChoice.tsx): „Ohne Vorlage“ unless a template is
 // chosen, each with its short description and a small drawing of its fields; for a first method that brings fields of
 // its own („Annahmen prüfen“) a line says why there is none.
+// Last, and optional, the wall's note categories (components/CategoryEditor.tsx, PLAN.md 7.2, no. 38): none unless
+// the moderation adds some or takes a suggestion.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useBlocker, useNavigate } from "react-router";
@@ -32,9 +34,11 @@ import {
   type AgendaItem,
 } from "../components/AgendaBuilder";
 import { TemplateChoice } from "../components/TemplateChoice";
+import { CategoryEditor } from "../components/CategoryEditor";
 import { View } from "../components/View";
 import { useLang } from "../i18n";
 import { createWall, type Made } from "../lib/api";
+import { categoryFaults, tidyCategories, type CategoryDraft, type CategoryFault } from "../lib/categories";
 import { clock } from "../lib/format";
 import { checkText, QUESTION_MAX, tidy, type TextFault } from "../lib/input";
 import { Dialog } from "../sebaro/react/Dialog";
@@ -70,6 +74,9 @@ export default function NewWall() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Exclude<Made, { ok: true }> | null>(null);
   const [asking, setAsking] = useState(false);
+  // the wall's note categories: none unless some are added
+  const [categories, setCategories] = useState<CategoryDraft[]>([]);
+  const [categoryFault, setCategoryFault] = useState<Record<string, CategoryFault>>({});
   const done = useRef(false);
 
   const dirty = question.trim() !== "";
@@ -119,6 +126,13 @@ export default function NewWall() {
       document.getElementById(`app-agenda-${part}-${key}`)?.focus();
       return;
     }
+    const wrong = categoryFaults(categories);
+    setCategoryFault(wrong ?? {});
+    if (wrong !== null) {
+      const first = categories.findIndex((draft) => wrong[draft.id] !== undefined);
+      document.getElementById(`app-categories-new-word-${first + 1}`)?.focus();
+      return;
+    }
     setBusy(true);
     setFailure(null);
     const request: AgendaItemRequest[] = items.map((item) => ({
@@ -136,6 +150,7 @@ export default function NewWall() {
       undefined,
       undefined,
       templated && template !== null ? { id: template, language: lang } : undefined,
+      tidyCategories(categories),
     );
     setBusy(false);
     if (!made.ok) {
@@ -242,6 +257,16 @@ export default function NewWall() {
                 {t("template.ownFields", { method: methodTexts(lang, first.methodId).name })}
               </p>
             )}
+            <CategoryEditor
+              id="app-categories-new"
+              drafts={categories}
+              faults={categoryFault}
+              help={t("category.newHelp")}
+              onChange={(next) => {
+                setCategories(next);
+                setCategoryFault({});
+              }}
+            />
           </div>
           <div className="sb-form-grid__actions">
             {/* the reason of a failure: a line of its own in the actions' row, right before them */}

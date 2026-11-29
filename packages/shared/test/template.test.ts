@@ -441,6 +441,8 @@ describe("the browser's reducer", () => {
     teams: null,
     manual: [],
     turns: [],
+    sheet: null,
+    categories: [],
   };
 
   it("takes the template from a sync, none where it is left out", () => {

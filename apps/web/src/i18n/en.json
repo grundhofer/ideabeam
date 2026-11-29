@@ -1085,5 +1085,62 @@
     "runningStateKey_other": "{{provider}} puts {{count}}\u00a0notes into the fields, with your key.",
     "saidApplied_one": "Put into the fields: 1\u00a0note.",
     "saidApplied_other": "Put into the fields: {{count}}\u00a0notes."
+  },
+  "category": {
+    "label": "Category",
+    "prefix": "Category:",
+    "none": "No category",
+    "legend": "Categories",
+    "filter": "Show only",
+    "all": "All",
+    "count": "{{word}}, {{count}}\u00a0notes",
+    "countAll": "All, {{count}}\u00a0notes",
+    "saidFilter": "Showing only “{{word}}”, {{count}}\u00a0notes.",
+    "saidAll": "Showing all notes.",
+    "open": "Categories",
+    "title": "Categories",
+    "text": "Up to {{max}} categories, each a word with a sign. Whoever writes a note gives it one of them or none.",
+    "save": "Apply",
+    "saved": "The categories have changed.",
+    "newHelp": "Whoever writes gives each note one of them or none. You can change them later under “More”.",
+    "empty": "No categories yet. Choose a suggestion or add one.",
+    "word": "Word {{n}}",
+    "sign": "Sign {{n}}",
+    "remove": "Remove category {{n}}",
+    "add": "Add a category",
+    "presets": "Use a suggestion",
+    "preset": {
+      "ideas": "Idea · Problem · Question",
+      "retro": "Good · Bad · Idea",
+      "startStop": "Start · Stop · Continue"
+    },
+    "words": {
+      "idea": "Idea",
+      "problem": "Problem",
+      "question": "Question",
+      "good": "Good",
+      "bad": "Bad",
+      "start": "Start",
+      "stop": "Stop",
+      "continue": "Continue"
+    },
+    "twice": "“{{word}}” is there twice. Each category needs a word of its own.",
+    "removeTitle": "Remove categories?",
+    "removeText_one": "1\u00a0note carries {{words}} and loses the category. Its text stays.",
+    "removeText_other": "{{count}}\u00a0notes carry {{words}} and lose the category. Their text stays.",
+    "removeHidden": "The others’ hidden notes that carry them lose them too.",
+    "removeConfirm": "Remove",
+    "signs": {
+      "flash": "Flash",
+      "help": "Question mark",
+      "warning": "Warning triangle",
+      "thumbs-up": "Thumbs up",
+      "star": "Star",
+      "heart": "Heart",
+      "target": "Target",
+      "flask": "Flask",
+      "quote": "Quotation mark",
+      "pin": "Pin"
+    }
   }
 }

@@ -16,6 +16,7 @@ import type {
 } from "../protocol.js";
 import type { ResolvedAgenda } from "./agenda.js";
 import { numbersOf } from "./arrange.js";
+import { withKnownCategory, type Category } from "./categories.js";
 import { NO_CLOCK, stoppedClock } from "./clock.js";
 import { templateNumbers } from "./fields.js";
 import { NO_STEP, stepContext, type StepContext } from "./flow.js";
@@ -83,6 +84,8 @@ export interface WallState extends WallContent {
   sheet: SheetView | null;
   /** The wall's template with the groups that stand for its fields (domain/template.ts), or null: none. */
   template: WallTemplate | null;
+  /** The wall's note categories, in the moderation's order (domain/categories.ts). */
+  categories: Category[];
   // `notes` and `groups` are what the worker has told: the wall as it is stored. What a browser shows is `shown()`.
   /** The number of the last stored change this browser has heard of (protocol.ts, `seq`). */
   seq: number;
@@ -116,6 +119,7 @@ export const initialWallState: WallState = {
   turns: [],
   sheet: null,
   template: null,
+  categories: [],
   notes: [],
   groups: [],
   seq: 0,
@@ -150,6 +154,7 @@ export function applyServerEvent(state: WallState, event: ServerEvent): WallStat
         turns: event.turns,
         sheet: event.sheet,
         template: event.template ?? null,
+        categories: event.categories,
         notes: event.notes,
         groups: event.groups,
         seq: event.seq,
@@ -237,6 +242,14 @@ export function applyServerEvent(state: WallState, event: ServerEvent): WallStat
       };
     case "auto.changed":
       return { ...state, manual: event.manual, ...numbered(state, event.seq) };
+    // the moderation changed the note categories: a note that carried one taken away carries none from now on
+    case "categories.changed":
+      return {
+        ...state,
+        categories: event.categories,
+        notes: state.notes.map((note) => withKnownCategory(note, event.categories)),
+        ...numbered(state, event.seq),
+      };
     // the methods not reached yet changed (stage M7): the steps reached stand as they were
     case "agenda.changed":
       return { ...state, agenda: event.agenda, manual: event.manual, ...numbered(state, event.seq) };
@@ -366,7 +379,7 @@ export function shown(state: WallState): WallContent {
   if (me !== null) {
     for (const { command, at } of state.pending) {
       const decision = decide(
-        readerOf(content, state.arrangeRun, state.template),
+        readerOf(content, state.arrangeRun, state.template, state.categories),
         command,
         me,
         at,
@@ -388,9 +401,14 @@ export function applyChange(content: WallContent, change: Change | ContentEvent)
       return { notes: place(without(notes, change.note.id), change.note, madeBefore), groups };
     case "note.updated":
       return {
-        notes: notes.map((note) =>
-          note.id === change.noteId ? { ...note, text: change.text, updatedAt: change.updatedAt } : note,
-        ),
+        notes: notes.map((note) => {
+          if (note.id !== change.noteId) return note;
+          // the event says the note's category after the change: none where it names none
+          const next = { ...note, text: change.text, updatedAt: change.updatedAt };
+          if (change.category === undefined) delete next.category;
+          else next.category = change.category;
+          return next;
+        }),
         groups,
       };
     case "note.deleted":
@@ -458,11 +476,12 @@ function rearranged(
 
 /** The wall's content as the rules ask about it, in a browser: every note says itself whether it is this
  *  browser's person's (`mine`). `arrangeRun` is the run that can be taken back, as far as a browser knows it: which
- *  one it was (`WallState.arrangeRun`). */
+ *  one it was (`WallState.arrangeRun`). `template`: the wall's template. `categories`: the wall's note categories. */
 export function readerOf(
   content: WallContent,
   arrangeRun: string | null = null,
   template: WallTemplate | null = null,
+  categories: readonly Category[] = [],
 ): WallReader {
   // every note a browser holds is one it may read: in a step of teams, its own or its team's (`shared`)
   let byId: Map<string, Note & { shared: true }> | null = null;
@@ -478,6 +497,7 @@ export function readerOf(
     members: (groupId) => content.notes.filter((n) => n.groupId === groupId).map((n) => n.id),
     arranged: () => (arrangeRun === null ? null : { runId: arrangeRun }),
     fields: () => fieldGroupIds(template, content.groups),
+    categories: () => categories,
   };
 }
 

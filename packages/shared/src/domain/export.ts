@@ -3,6 +3,7 @@
 
 import { criterionName, methodAttribution, methodTexts, roleTexts, stepName } from "../methods/texts.js";
 import type { ArrangeLanguage, Group, Note } from "../protocol.js";
+import { knownCategory, type Category } from "./categories.js";
 import { keepsSteps } from "./agenda.js";
 import type { MethodId, Step } from "./method.js";
 import { areaAt, roleOf, teamCounts, type TeamArea, type Teams } from "./teams.js";
@@ -67,6 +68,9 @@ type VoteKind = RankingResult["kind"];
 //    „Blätter“, by its number, its ideas round by round, in the order they were written, without names; then the result
 //    of the vote. The ideas stand in their groups as well, where they were bundled, but not again as loose notes of
 //    their step. During the rounds they are hidden like every hidden note, and a line says how many.
+//  - **A note's category before its text** (domain/categories.ts): `- **Idee:** …`, the word as the moderation typed
+//    it, escaped like every text; a line under the method names the wall's categories in their order. A note whose
+//    category was taken away carries none.
 //  - **The fixed words in the language of whoever asks** (`de` or `en`, as „Ordnen“ takes it: a wall has no
 //    language of its own). They stand in the table below and nowhere else; the Worker writes the file, so they
 //    cannot come from the app's string tables.
@@ -95,6 +99,8 @@ export interface ExportInput {
   /** The wall's template (PLAN.md 7.2, no. 36): its name above the fields, the fields still empty, and an empty
    *  field's prompt. Left out: none. */
   template?: WallTemplate | null;
+  /** The wall's note categories (domain/categories.ts). Left out: none. */
+  categories?: readonly Category[];
   /** The participant the export is for. */
   viewer: string;
   /** The moment of the export, milliseconds since 1970: the date in the file and in its name. */
@@ -119,6 +125,7 @@ const COUNTED_EN: Record<VoteKind, (limit: number) => string> = {
 
 const WORDS = {
   de: {
+    categories: (list: string) => `Kategorien: ${list}.`,
     item: (n: number, name: string) => `${n}. ${name}`,
     sheets: "Blätter",
     sheet: (n: number) => `Blatt ${n}`,
@@ -197,6 +204,7 @@ const WORDS = {
             : `${points} Punkte`,
   },
   en: {
+    categories: (list: string) => `Categories: ${list}.`,
     item: (n: number, name: string) => `${n}. ${name}`,
     sheets: "Sheets",
     sheet: (n: number) => `Sheet ${n}`,
@@ -300,6 +308,26 @@ export function escapeMarkdown(text: string): string {
     .replace(INLINE, (char) => `\\${char}`);
   // where the item's text begins: a list marker, a setext underline, an ordered list's number
   return line.replace(/^([+\-=])/, "\\$1").replace(/^(\d+)([.)])/, "$1\\$2");
+}
+
+/** A note as a list item's text: its text, escaped, and before it the word of its category in bold, where it carries
+ *  one the wall knows. */
+export function noteItem(
+  note: { text: string; category?: string | undefined },
+  categories: readonly Category[] | undefined,
+): string {
+  const id = knownCategory(categories ?? [], note.category);
+  const category = id === undefined ? undefined : categories?.find((one) => one.id === id);
+  return category === undefined
+    ? escapeMarkdown(note.text)
+    : `**${escapeMarkdown(category.word)}:** ${escapeMarkdown(note.text)}`;
+}
+
+/** The line that names the wall's categories, or none: the wall has none. */
+function categoriesLine(categories: readonly Category[] | undefined, language: ArrangeLanguage): string[] {
+  if (categories === undefined || categories.length === 0) return [];
+  const list = categories.map((category) => escapeMarkdown(category.word)).join(", ");
+  return [`_${WORDS[language].categories(list)}_`, ""];
 }
 
 /** A number of an estimate as the language writes it: „2,5“ and „1.200“, „2.5“ and „1,200“; at most two places
@@ -430,6 +458,8 @@ export function wallMarkdown(input: ExportInput): string {
   const view = notesFor(input.notes, input.sight, input.viewer, input.teams);
   const groups = [...input.groups].sort((a, b) => a.ord - b.ord || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const notes = [...view.notes].sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  // a note as a list item says its text, and its category before it where it has one
+  const said = (note: { text: string; category?: string | undefined }) => noteItem(note, input.categories);
   const known = new Set(groups.map((group) => group.id));
   const steps = input.steps ?? CATALOGUE[input.methodId].steps;
   // a method of more than one round of writing, or with actions, lists its notes by the step they were written in
@@ -453,9 +483,9 @@ export function wallMarkdown(input: ExportInput): string {
     // a note whose group is gone counts as in none, as in the list; an idea of a sheet stands under its sheet
     if (note.groupId === null || !known.has(note.groupId)) {
       if (note.sheet !== undefined) continue;
-      loose.push(note.text);
-      looseBy.set(note.step ?? 0, [...(looseBy.get(note.step ?? 0) ?? []), note.text]);
-    } else inGroup.set(note.groupId, [...(inGroup.get(note.groupId) ?? []), note.text]);
+      loose.push(said(note));
+      looseBy.set(note.step ?? 0, [...(looseBy.get(note.step ?? 0) ?? []), said(note)]);
+    } else inGroup.set(note.groupId, [...(inGroup.get(note.groupId) ?? []), said(note)]);
   }
   const writing = typeof input.sight === "string" ? input.sight !== "all" : view.hidden > 0;
   const method = methodTexts(input.language, input.methodId);
@@ -481,6 +511,7 @@ export function wallMarkdown(input: ExportInput): string {
   }
   // the sheets of „Brainwriting 6-3-5“, before the result of the vote on them
   lines.push(...sheetLines(notes, input.language));
+  lines.push(...categoriesLine(input.categories, input.language));
   const results = input.results ?? [];
   const rankings = results.filter(
     (result): result is RankingResult => result.kind !== "estimate" && result.kind !== "consent",
@@ -529,7 +560,7 @@ export function wallMarkdown(input: ExportInput): string {
     if (texts.length === 0) {
       lines.push(`_${emptyFieldLine(input.template, group.id, input.language, escapeMarkdown) ?? words.emptyGroup}_`);
     }
-    for (const text of texts) lines.push(`- ${escapeMarkdown(text)}`);
+    for (const text of texts) lines.push(`- ${text}`);
     lines.push("");
   }
   if (sectioned) {
@@ -545,26 +576,26 @@ export function wallMarkdown(input: ExportInput): string {
         const byTeam = new Map<number | null, string[]>();
         for (const note of looseNotes.filter((one) => (one.step ?? 0) === step)) {
           const team = areaAt(areas, note);
-          byTeam.set(team, [...(byTeam.get(team) ?? []), note.text]);
+          byTeam.set(team, [...(byTeam.get(team) ?? []), said(note)]);
         }
         for (const [team, inTeam] of [...byTeam.entries()].sort((a, b) => (a[0] ?? 99) - (b[0] ?? 99))) {
           const role = team === null ? null : roleOf(steps[step] ?? {}, team);
           const words2 = role === null ? null : roleTexts(input.language, input.methodId, role);
           const heading = team === null || words2 === null ? name : words.team(name, team + 1, words2.name);
           lines.push(`## ${escapeMarkdown(heading)}`, "");
-          for (const text of inTeam) lines.push(`- ${escapeMarkdown(text)}`);
+          for (const text of inTeam) lines.push(`- ${text}`);
           lines.push("");
         }
         continue;
       }
       lines.push(`## ${escapeMarkdown(name)}`, "");
-      for (const text of texts) lines.push(`- ${escapeMarkdown(text)}`);
+      for (const text of texts) lines.push(`- ${text}`);
       lines.push("");
     }
     if (decided.length > 0) {
       lines.push(`## ${words.decisions}`, "");
       for (const note of decided) {
-        lines.push(`- ${escapeMarkdown(note.text)}`, `  - ${words.decidedBy}`);
+        lines.push(`- ${said(note)}`, `  - ${words.decidedBy}`);
         if (note.action?.why) lines.push(`  - ${words.why}: ${escapeMarkdown(note.action.why)}`);
         if (note.action?.open) lines.push(`  - ${words.open}: ${escapeMarkdown(note.action.open)}`);
         if (note.action?.due) lines.push(`  - ${words.review}: ${escapeMarkdown(note.action.due)}`);
@@ -593,7 +624,7 @@ export function wallMarkdown(input: ExportInput): string {
             ...(note.action?.who ? [`${words.owner}: ${escapeMarkdown(note.action.who)}`] : []),
             ...(note.action?.due ? [`${words.review}: ${escapeMarkdown(note.action.due)}`] : []),
           ];
-          lines.push(`  - [ ] ${escapeMarkdown(note.text)}${parts.length > 0 ? ` — ${parts.join(", ")}` : ""}`);
+          lines.push(`  - [ ] ${said(note)}${parts.length > 0 ? ` — ${parts.join(", ")}` : ""}`);
         }
       }
       lines.push("");
@@ -605,7 +636,7 @@ export function wallMarkdown(input: ExportInput): string {
           ...(note.action?.who ? [`${words.who}: ${escapeMarkdown(note.action.who)}`] : []),
           ...(note.action?.due ? [`${words.due}: ${escapeMarkdown(note.action.due)}`] : []),
         ];
-        lines.push(`- [ ] ${escapeMarkdown(note.text)}${parts.length > 0 ? ` — ${parts.join(", ")}` : ""}`);
+        lines.push(`- [ ] ${said(note)}${parts.length > 0 ? ` — ${parts.join(", ")}` : ""}`);
       }
       lines.push("");
     }
@@ -616,7 +647,7 @@ export function wallMarkdown(input: ExportInput): string {
       `## ${groups.length > 0 ? words.ungrouped : writing ? (input.sight === "team" ? words.ownTeam : words.own) : reasons ? words.reasons : words.notes}`,
       "",
     );
-    for (const text of loose) lines.push(`- ${escapeMarkdown(text)}`);
+    for (const text of loose) lines.push(`- ${text}`);
     lines.push("");
   }
   return lines.join("\n").trimEnd() + "\n";
@@ -636,6 +667,8 @@ function agendaMarkdown(
   const view = notesFor(input.notes, input.sight, input.viewer, input.teams);
   const groups = [...input.groups].sort((a, b) => a.ord - b.ord || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const notes = [...view.notes].sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  // a note as a list item says its text, and its category before it where it has one
+  const said = (note: { text: string; category?: string | undefined }) => noteItem(note, input.categories);
   const known = new Set(groups.map((group) => group.id));
   const itemOf = (step: number) => steps[step]?.item ?? 0;
   const methodAt = (step: number) => items[itemOf(step)]?.methodId ?? input.methodId;
@@ -650,6 +683,7 @@ function agendaMarkdown(
     "",
     `_${words.stand(exportDate(input.at, language))}_`,
     "",
+    ...categoriesLine(input.categories, language),
   ];
   if (writing && view.hidden > 0) {
     const said =
@@ -722,11 +756,11 @@ function agendaMarkdown(
       if ((groupItem.get(group.id) ?? lastWithNotes) !== at) continue;
       const title = group.title.trim() === "" ? words.untitled : escapeMarkdown(group.title);
       body.push(`## ${title}`, "");
-      const texts = notes.filter((note) => note.groupId === group.id).map((note) => note.text);
+      const texts = notes.filter((note) => note.groupId === group.id).map((note) => said(note));
       if (texts.length === 0) {
         body.push(`_${emptyFieldLine(input.template, group.id, language, escapeMarkdown) ?? words.emptyGroup}_`);
       }
-      for (const text of texts) body.push(`- ${escapeMarkdown(text)}`);
+      for (const text of texts) body.push(`- ${text}`);
       body.push("");
     }
     const ofKind = (kind: Step["noteKind"]) =>
@@ -745,16 +779,16 @@ function agendaMarkdown(
         (note.groupId === null || !known.has(note.groupId)),
     );
     const bySteps = new Map<number, string[]>();
-    for (const note of loose) bySteps.set(note.step ?? 0, [...(bySteps.get(note.step ?? 0) ?? []), note.text]);
+    for (const note of loose) bySteps.set(note.step ?? 0, [...(bySteps.get(note.step ?? 0) ?? []), said(note)]);
     for (const [step, texts] of [...bySteps.entries()].sort((a, b) => a[0] - b[0])) {
       body.push(`## ${escapeMarkdown(stepName(language, methodAt(step), steps[step]?.key ?? ""))}`, "");
-      for (const text of texts) body.push(`- ${escapeMarkdown(text)}`);
+      for (const text of texts) body.push(`- ${text}`);
       body.push("");
     }
     if (decided.length > 0) {
       body.push(`## ${words.decisions}`, "");
       for (const note of decided) {
-        body.push(`- ${escapeMarkdown(note.text)}`, `  - ${words.decidedBy}`);
+        body.push(`- ${said(note)}`, `  - ${words.decidedBy}`);
         if (note.action?.why) body.push(`  - ${words.why}: ${escapeMarkdown(note.action.why)}`);
         if (note.action?.open) body.push(`  - ${words.open}: ${escapeMarkdown(note.action.open)}`);
         if (note.action?.due) body.push(`  - ${words.review}: ${escapeMarkdown(note.action.due)}`);
@@ -775,7 +809,7 @@ function agendaMarkdown(
           ...(note.action?.who ? [`${words.owner}: ${escapeMarkdown(note.action.who)}`] : []),
           ...(note.action?.due ? [`${words.review}: ${escapeMarkdown(note.action.due)}`] : []),
         ];
-        body.push(`- [ ] ${escapeMarkdown(note.text)}${parts.length > 0 ? ` — ${parts.join(", ")}` : ""}`);
+        body.push(`- [ ] ${said(note)}${parts.length > 0 ? ` — ${parts.join(", ")}` : ""}`);
       }
       body.push("");
     }
@@ -786,7 +820,7 @@ function agendaMarkdown(
           ...(note.action?.who ? [`${words.who}: ${escapeMarkdown(note.action.who)}`] : []),
           ...(note.action?.due ? [`${words.due}: ${escapeMarkdown(note.action.due)}`] : []),
         ];
-        body.push(`- [ ] ${escapeMarkdown(note.text)}${parts.length > 0 ? ` — ${parts.join(", ")}` : ""}`);
+        body.push(`- [ ] ${said(note)}${parts.length > 0 ? ` — ${parts.join(", ")}` : ""}`);
       }
       body.push("");
     }
