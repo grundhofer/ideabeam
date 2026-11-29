@@ -11,11 +11,13 @@ import {
   EXPORT_SESSION_SCHEME,
   PROTOCOL_VERSION,
   sessionKeySchema,
+  takesTemplate,
   type BudgetSpent,
   type CreateWallResponse,
   type ExportError,
 } from "@ideabeam/shared";
 import { proposeFor, refusal } from "./arrange.js";
+import { proposeFieldsFor, refused } from "./fields.js";
 import { generateSecret } from "./ids.js";
 import { dailyWalls, WALL_BUDGET_KEY } from "./rate-limiter.js";
 import { limiterStub, newWall, wallStub } from "./wall-stub.js";
@@ -85,6 +87,11 @@ app.post("/api/walls", smallBody, createLimit(), async (c) => {
   if (!parsed.success) {
     return c.json({ error: "INVALID_REQUEST" }, 400);
   }
+  // a template, but not for a method that brings fields of its own (PLAN.md 7.2, no. 36, domain/fields.ts)
+  const firstMethod = parsed.data.agenda?.items[0]?.methodId;
+  if (parsed.data.template !== undefined && firstMethod !== undefined && !takesTemplate(firstMethod)) {
+    return c.json({ error: "INVALID_REQUEST" }, 400);
+  }
   // The day's walls (PLAN.md 3.6): every wall is an object that writes rows, and the allowance for rows is the
   // account's. A wall that is made takes one of the day's; when they are spent, none is made until 00:00 UTC, and
   // the answer says so and when. Asked last, so a request that makes no wall takes none.
@@ -97,8 +104,15 @@ app.post("/api/walls", smallBody, createLimit(), async (c) => {
   }
   const { wallId, stub } = newWall(c.env);
   const adminToken = generateSecret();
-  const { question, hidden, agenda } = parsed.data;
-  await stub.initialize({ wallId, question, adminToken, hidden, ...(agenda === undefined ? {} : { agenda }) });
+  const { question, hidden, agenda, template } = parsed.data;
+  await stub.initialize({
+    wallId,
+    question,
+    adminToken,
+    hidden,
+    ...(agenda === undefined ? {} : { agenda }),
+    ...(template === undefined ? {} : { template }),
+  });
   return c.json({ wallId, adminToken } satisfies CreateWallResponse);
 });
 
@@ -148,6 +162,28 @@ app.post("/api/walls/:id/arrange", smallBody, async (c) => {
   const parsed = arrangeRequestSchema.safeParse(body);
   if (!parsed.success) return answer(refusal({ error: "INVALID_REQUEST" }));
   return answer(await proposeFor(c.env, wallId, stub, token.data, parsed.data.language));
+});
+
+// „In Felder ordnen“ (PLAN.md 7.2, no. 36, src/fields.ts): the same request as „Ordnen“, and the same run with the
+// template's fields as its themes. It counts against the wall's runs and the AI's budget like „Ordnen“.
+app.post("/api/walls/:id/fields", smallBody, async (c) => {
+  const answer = (outcome: Awaited<ReturnType<typeof proposeFieldsFor>>) => {
+    const resetsAt = "resetsAt" in outcome.body ? outcome.body.resetsAt : undefined;
+    const wait = resetsAt === undefined ? null : Math.max(1, Math.ceil((resetsAt - Date.now()) / 1000));
+    return Response.json(outcome.body, {
+      status: outcome.status,
+      headers: wait === null ? {} : { "retry-after": String(wait) },
+    });
+  };
+  const wallId = c.req.param("id");
+  const stub = wallStub(c.env, wallId);
+  if (stub === null) return answer(refused({ error: "WALL_NOT_FOUND" }));
+  const token = adminTokenSchema.safeParse(/^Bearer (.+)$/.exec(c.req.header("authorization") ?? "")?.[1]);
+  if (!token.success) return answer(refused({ error: "NOT_ADMIN" }));
+  const body: unknown = await c.req.json().catch(() => null);
+  const parsed = arrangeRequestSchema.safeParse(body);
+  if (!parsed.success) return answer(refused({ error: "INVALID_REQUEST" }));
+  return answer(await proposeFieldsFor(c.env, wallId, stub, token.data, parsed.data.language));
 });
 
 // The wall as Markdown (PLAN.md 3.2), through the same filter as the person's snapshot: the wall's object decides

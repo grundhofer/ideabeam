@@ -45,6 +45,9 @@ export type RejectKey =
   | "arrangeTimeout"
   | "arrangeUnknown"
   | "arrangeNothingLeft"
+  | "fieldsNone"
+  | "fieldsNonePlaced"
+  | "invalidTemplate"
   | "keyRefused"
   | "keyRefusedBrowser"
   | "keyNoCredit"
@@ -63,7 +66,7 @@ export function rejectKey(rejected: Rejected): RejectKey {
   if (rejected.command === "arrange.key") return ownKeyKey(rejected);
   const { code, command } = rejected;
   // an arrangement the wall did not take, or did not take back
-  const applying = command === "admin.arrange.apply";
+  const applying = command === "admin.arrange.apply" || command === "admin.fields.apply";
   const undoing = command === "admin.arrange.undo";
   switch (code) {
     case "NOT_AUTHOR":
@@ -85,6 +88,8 @@ export function rejectKey(rejected: Rejected): RejectKey {
     case "INVALID":
       // teams that are not the same people (the moderation's view was behind)
       if (command === "admin.agenda.set") return "invalidAgenda";
+      // a template for a method with fields of its own (the wall does not offer it)
+      if (command === "admin.template.set") return "invalidTemplate";
       return command === "admin.teams.set" ? "invalidTeams" : "invalid";
     case "PHASE":
       // The step does not take it: a group or an arrangement while the notes are hidden (the wall offers neither
@@ -157,6 +162,11 @@ function arrangeKey(code: Extract<Rejected, { command: "arrange" }>["code"], tim
       return "arrangeTimeout";
     case "NOTHING_LEFT":
       return "arrangeNothingLeft";
+    // „In Felder ordnen“ (PLAN.md 7.2, no. 36): the wall has no fields any more, or the AI put no note into one
+    case "NO_FIELDS":
+      return "fieldsNone";
+    case "NONE_PLACED":
+      return "fieldsNonePlaced";
     case "WALL_NOT_FOUND":
     case "INVALID_REQUEST":
     case "UNKNOWN":

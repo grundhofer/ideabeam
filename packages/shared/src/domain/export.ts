@@ -8,6 +8,8 @@ import type { MethodId, Step } from "./method.js";
 import { areaAt, roleOf, teamCounts, type TeamArea, type Teams } from "./teams.js";
 import { notesFor, type Seen, type StoredNote } from "./visibility.js";
 import { CATALOGUE } from "../methods/catalogue.js";
+import { emptyFieldLine, templateLines } from "./template-export.js";
+import type { WallTemplate } from "./template.js";
 import type { ConsentResult, EstimateResult, EstimateSummary, RankingResult, VoteResult } from "./vote.js";
 
 type VoteKind = RankingResult["kind"];
@@ -90,6 +92,9 @@ export interface ExportInput {
   /** The wall's teams (stage M4): who sees what in a step of teams, and how many teams each step had. Left out:
    *  none. */
   teams?: Teams | null;
+  /** The wall's template (PLAN.md 7.2, no. 36): its name above the fields, the fields still empty, and an empty
+   *  field's prompt. Left out: none. */
+  template?: WallTemplate | null;
   /** The participant the export is for. */
   viewer: string;
   /** The moment of the export, milliseconds since 1970: the date in the file and in its name. */
@@ -465,6 +470,8 @@ export function wallMarkdown(input: ExportInput): string {
   ];
   const attribution = methodAttribution(input.language, input.methodId);
   if (attribution !== null) lines.push(`_${escapeMarkdown(`${attribution.credit} ${attribution.licence}`)}_`, "");
+  if (input.template)
+    lines.push(...templateLines(input.template, groups, notes, input.language, writing, escapeMarkdown));
   const counts = teamCounts(input.teams);
   if (counts.length > 0) {
     const parts = counts.map(({ step, teams }) =>
@@ -519,7 +526,9 @@ export function wallMarkdown(input: ExportInput): string {
     const title = group.title.trim() === "" ? words.untitled : escapeMarkdown(group.title);
     lines.push(`## ${title}`, "");
     const texts = inGroup.get(group.id) ?? [];
-    if (texts.length === 0) lines.push(`_${words.emptyGroup}_`);
+    if (texts.length === 0) {
+      lines.push(`_${emptyFieldLine(input.template, group.id, input.language, escapeMarkdown) ?? words.emptyGroup}_`);
+    }
     for (const text of texts) lines.push(`- ${escapeMarkdown(text)}`);
     lines.push("");
   }
@@ -652,6 +661,7 @@ function agendaMarkdown(
     lines.push(`_${said}_`, "");
   }
   if (notes.length === 0 && groups.length === 0) lines.push(`_${writing ? words.noneOwn : words.none}_`, "");
+  if (input.template) lines.push(...templateLines(input.template, groups, notes, language, writing, escapeMarkdown));
   // a group belongs to the method of its earliest note; one without notes to the last method with notes
   const groupItem = new Map<string, number>();
   for (const note of notes) {
@@ -713,7 +723,9 @@ function agendaMarkdown(
       const title = group.title.trim() === "" ? words.untitled : escapeMarkdown(group.title);
       body.push(`## ${title}`, "");
       const texts = notes.filter((note) => note.groupId === group.id).map((note) => note.text);
-      if (texts.length === 0) body.push(`_${words.emptyGroup}_`);
+      if (texts.length === 0) {
+        body.push(`_${emptyFieldLine(input.template, group.id, language, escapeMarkdown) ?? words.emptyGroup}_`);
+      }
       for (const text of texts) body.push(`- ${escapeMarkdown(text)}`);
       body.push("");
     }

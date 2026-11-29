@@ -21,8 +21,16 @@ import {
   decideSheetWrite,
   decideStep,
   decideTeamsSet,
+  decideTemplateSet,
   decideTurn,
   enterTeams,
+  fieldGroupIds,
+  fieldPrompt,
+  takesTemplate,
+  TEMPLATES,
+  templateFields,
+  templateNumbers,
+  wallTemplateSchema,
   estimateNoteHeight,
   fieldBoxes,
   fieldName,
@@ -111,6 +119,8 @@ import {
   type StoredNote,
   type Teams,
   type TeamsCommand,
+  type TemplateCommand,
+  type TemplateRequest,
   type TitleSource,
   type TurnCommand,
   type TurnRound,
@@ -119,6 +129,7 @@ import {
   type VoteRound,
   type WallInfo,
   type WallReader,
+  type WallTemplate,
 } from "@ideabeam/shared";
 import { generateSecret, safeEqual } from "./ids.js";
 
@@ -276,6 +287,8 @@ export interface WallCreation {
   hidden: boolean;
   /** The method the wall runs (domain/agenda.ts). */
   agenda?: AgendaRequest;
+  /** The template whose fields the wall begins with (PLAN.md 7.2, no. 36, domain/template.ts). */
+  template?: TemplateRequest;
 }
 
 /** Where the wall stands, as it reads it: its flow, its agenda, and whether the agenda is the one its old phase
@@ -340,6 +353,18 @@ export type ArrangeNotes =
   | { kind: "refused"; code: "NOT_ADMIN" | "PHASE" }
   /** The wall's question and the notes that lie in no locked group: id and text, in the order they were made. */
   | { kind: "notes"; question: string; notes: Array<{ id: string; text: string }> };
+
+/** What the Worker gets when it asks for the notes to put into the template's fields (`fieldsInput`): as for
+ *  „Ordnen“, and the fields with the title their group has now and the prompt of the template; or `NO_FIELDS`. */
+export type FieldsNotes =
+  | { kind: "missing" }
+  | { kind: "refused"; code: "NOT_ADMIN" | "PHASE" | "NO_FIELDS" }
+  | {
+      kind: "notes";
+      question: string;
+      notes: Array<{ id: string; text: string }>;
+      fields: Array<{ groupId: string; title: string; prompt: string }>;
+    };
 
 /** What `exportFor` answers: no such wall, nobody on it under this session key, or the file. */
 export type WallExport =
@@ -417,6 +442,14 @@ export class WallRoom extends DurableObject<Env> {
         );
       });
     }
+    // the template's fields (PLAN.md 7.2, no. 36): groups like the method's, one row each, and the template's row
+    // that says which group is which field; not for a method that brings fields of its own
+    if (creation.template !== undefined && takesTemplate(agenda.items[0]?.methodId ?? "free")) {
+      const ids = TEMPLATES[creation.template.id].fields.map(() => generateSecret());
+      const { template, groups } = templateFields(creation.template, ids, 0, 1);
+      for (const group of groups) this.writeGroup(group, 0);
+      this.setMeta("template", JSON.stringify({ seq: 0, template }));
+    }
     await this.ctx.storage.setAlarm(retentionAt);
   }
 
@@ -459,6 +492,23 @@ export class WallRoom extends DurableObject<Env> {
     return { kind: "notes", question: promptOf(agenda, flow.step, this.getMeta("question") ?? ""), notes };
   }
 
+  /** The notes the AI may put into the template's fields, and the fields, for the Worker's route (src/fields.ts):
+   *  the notes as for „Ordnen“ (a field is a locked group, so a note in a field is not among them), each field with
+   *  its group's title as it stands and the template's prompt. Reads, and writes nothing. */
+  async fieldsInput(adminToken: string): Promise<FieldsNotes> {
+    const input = await this.arrangeInput(adminToken);
+    if (input.kind !== "notes") return input;
+    const template = this.readTemplate().template;
+    const groups = new Map(this.readGroups().groups.map((group) => [group.id, group]));
+    const fields = (template?.fields ?? []).flatMap((field) => {
+      const group = groups.get(field.groupId);
+      if (group === undefined || template === null) return [];
+      return [{ groupId: field.groupId, title: group.title, prompt: fieldPrompt(template, field.key) }];
+    });
+    if (fields.length === 0) return { kind: "refused", code: "NO_FIELDS" };
+    return { ...input, fields };
+  }
+
   /** The wall as Markdown for the person behind a session key (PLAN.md 3.2, `GET /api/walls/:id/export`): through
    *  the same filter as their snapshot (`wallMarkdown` asks `notesFor`), so while the notes are hidden it holds their
    *  own and nobody else's. Only for somebody on the wall: the session key the browser joined with names them, and
@@ -486,6 +536,8 @@ export class WallRoom extends DurableObject<Env> {
       results: this.readResults(flow.votes),
       // who sees what in a step of teams, and how many teams there were: never who was in them
       teams: this.readTeams(),
+      // the template: its name, the fields still empty, an empty field's prompt
+      template: this.readTemplate().template,
       viewer: String(row.id),
       at,
       language,
@@ -590,8 +642,12 @@ export class WallRoom extends DurableObject<Env> {
       case "group.update":
       case "group.delete":
       case "admin.arrange.apply":
+      case "admin.fields.apply":
       case "admin.arrange.undo":
         this.handleContent(ws, participant, command);
+        return;
+      case "admin.template.set":
+        this.handleTemplate(ws, participant, command);
         return;
       case "admin.step.go":
         await this.handleStep(ws, participant, command);
@@ -902,6 +958,8 @@ export class WallRoom extends DurableObject<Env> {
           .filter(([, position]) => position[2] === groupId)
           .map(([noteId]) => noteId),
       arranged: () => (arranged === undefined ? (arranged = this.readArranged()) : arranged),
+      // the groups that stand for a field of the template (domain/template.ts): read only where a command asks
+      fields: () => fieldGroupIds(this.readTemplate().template, this.readGroups().groups),
     };
   }
 
@@ -1089,7 +1147,13 @@ export class WallRoom extends DurableObject<Env> {
          )`,
       )
       .one();
-    return Math.max(Number(row.seq ?? 0), this.readFlow().flow.seq, this.ballotSeq(), this.readTeams()?.seq ?? 0);
+    return Math.max(
+      Number(row.seq ?? 0),
+      this.readFlow().flow.seq,
+      this.ballotSeq(),
+      this.readTeams()?.seq ?? 0,
+      this.readTemplate().seq,
+    );
   }
 
   // ───────────────────────── the step, the clock, the brake ─────────────────────────
@@ -1409,6 +1473,79 @@ export class WallRoom extends DurableObject<Env> {
     } satisfies ServerEvent);
     this.deliver(seq, () => ({ frames: [frame] }));
     this.ack(ws, command.opId, seq);
+  }
+
+  /** The moderation changes the template (`admin.template.set`, PLAN.md 7.2, no. 36): the rules decide
+   *  (domain/fields.ts, `decideTemplateSet`), this stores it and tells everyone (`template.changed`). Rows: the
+   *  template's row, one for every field made, one for every old field that goes (`templateNumbers`); the template's
+   *  row carries the last number. Held by the brake like every change of the content: it writes groups. */
+  private handleTemplate(ws: WebSocket, participant: Participant, command: TemplateCommand): void {
+    const now = Date.now();
+    const { agenda } = this.readFlow();
+    const content = this.readContent();
+    const counts = new Map<string, number>();
+    for (const note of content.notes) {
+      if (note.groupId !== null) counts.set(note.groupId, (counts.get(note.groupId) ?? 0) + 1);
+    }
+    const request = command.template;
+    const decision = decideTemplateSet({
+      current: this.readTemplate().template,
+      request,
+      by: participant,
+      groups: content.groups,
+      members: (groupId) => counts.get(groupId) ?? 0,
+      // below what stays on the wall, its notes too (hidden ones among them: their place tells nothing)
+      top: (kept) =>
+        fieldsTop(
+          kept,
+          content.notes.map((note) => ({ y: note.y + estimateNoteHeight(note.text) })),
+          0,
+        ),
+      ids: request === null ? [] : TEMPLATES[request.id].fields.map(() => generateSecret()),
+      seenByAll: this.stepNow().seen === "all",
+      ownFields: !takesTemplate(agenda.items[0]?.methodId ?? "free"),
+    });
+    if (decision.kind === "refused") {
+      this.reject(ws, command.opId, decision.code);
+      return;
+    }
+    const before = this.currentSeq();
+    if (decision.kind === "unchanged") {
+      this.ack(ws, command.opId, before);
+      return;
+    }
+    const brake = wallBrake(this.readDayMark(), before, now, this.dailyRows);
+    if (!brake.allowed) {
+      this.send(ws, { type: "reject", opId: command.opId, code: "DAY_SPENT", resetsAt: brake.resetsAt });
+      return;
+    }
+    const event = {
+      type: "template.changed",
+      seq: before + templateNumbers({ groups: decision.made, removed: decision.removed }),
+      template: decision.template,
+      groups: decision.made,
+      removed: decision.removed,
+    } satisfies ServerEvent;
+    this.ctx.storage.transactionSync(() => {
+      if (brake.fresh) this.setMeta("day", JSON.stringify(brake.mark));
+      // an old field that goes holds no note: no place on the wall names it
+      for (const groupId of decision.removed) this.sql.exec("DELETE FROM groups WHERE id = ?", groupId);
+      decision.made.forEach((group, n) => this.writeGroup(group, before + n + 1));
+      this.setMeta("template", JSON.stringify({ seq: event.seq, template: decision.template }));
+    });
+    const frame = JSON.stringify(event);
+    this.deliver(event.seq, () => ({ frames: [frame] }));
+    this.ack(ws, command.opId, event.seq);
+  }
+
+  /** The wall's template and the number of the change that wrote it last; none on a wall that never had one, and
+   *  none where the row cannot be read (a wall of an older build has no row). */
+  private readTemplate(): { template: WallTemplate | null; seq: number } {
+    const raw = this.getMeta("template");
+    if (raw === null) return { template: null, seq: 0 };
+    const stored = JSON.parse(raw) as { seq?: unknown; template?: unknown };
+    const parsed = wallTemplateSchema.safeParse(stored.template);
+    return { template: parsed.success ? parsed.data : null, seq: typeof stored.seq === "number" ? stored.seq : 0 };
   }
 
   /** The moderation swaps or moves people between the teams of the step (`admin.teams.set`, stage M4): the rules
@@ -2191,6 +2328,7 @@ export class WallRoom extends DurableObject<Env> {
     const round = roundOf(flow.votes, flow.step);
     // a step of writing rounds: the sheet in front of this person, and the counts, nothing of any other sheet
     const sheets = agenda.steps[flow.step]?.sheets === true ? sheetRoundOf(flow.sheets, flow.step) : null;
+    const template = this.readTemplate();
     return {
       type: "sync",
       protocolVersion: PROTOCOL_VERSION,
@@ -2200,7 +2338,7 @@ export class WallRoom extends DurableObject<Env> {
       you: { participantId },
       // A snapshot reads every row anyway, so it knows the number as the storage has it and takes the larger of
       // the two: sockets and storage agree, and where they ever did not, the snapshot puts it right.
-      seq: Math.max(this.carriedSeq() ?? 0, content.seq, flow.seq, this.ballotSeq(), teams?.seq ?? 0),
+      seq: Math.max(this.carriedSeq() ?? 0, content.seq, flow.seq, this.ballotSeq(), teams?.seq ?? 0, template.seq),
       agenda,
       step: flow.step,
       reach: flow.reach,
@@ -2219,6 +2357,8 @@ export class WallRoom extends DurableObject<Env> {
       // the steps that reveal by turn: how many are shown and left, never the order
       turns: (flow.turns ?? []).map((round) => turnViewOf(round, (id) => content.notes.some((note) => note.id === id))),
       sheet: sheets === null ? null : sheetViewFor(sheets, ideasOf(content.notes, flow.step), participantId),
+      // the template with the groups that stand for its fields (protocol 13)
+      template: template.template,
     };
   }
 

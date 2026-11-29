@@ -7,11 +7,21 @@
 // the focus there. While the wall is made the action shows its own progress; a failure stands as a sentence right
 // before it and the field keeps its value: also when the day's walls are taken, where the sentence names the time
 // it goes on. Leaving with a question typed asks first. A method that estimates („Schätzen – Diskutieren – Schätzen“,
-// stage M3) asks for the unit of its number under the choice, as an optional field: „Tage“, „€“, „%“.
+// stage M3) asks for the unit of its number under the choice, as an optional field: „Tage“, „€“, „%“. Under the
+// methods stands „Vorlage“ (PLAN.md 7.2, no. 36, components/TemplateChoice.tsx): „Ohne Vorlage“ unless a template is
+// chosen, each with its short description and a small drawing of its fields; for a first method that brings fields of
+// its own („Annahmen prüfen“) a line says why there is none.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useBlocker, useNavigate } from "react-router";
-import { CATALOGUE, UNIT_MAX, type AgendaItemRequest } from "@ideabeam/shared";
+import {
+  CATALOGUE,
+  methodTexts,
+  takesTemplate,
+  UNIT_MAX,
+  type AgendaItemRequest,
+  type TemplateId,
+} from "@ideabeam/shared";
 import {
   AgendaBuilder,
   agendaFaults,
@@ -21,6 +31,7 @@ import {
   writesOnSheets,
   type AgendaItem,
 } from "../components/AgendaBuilder";
+import { TemplateChoice } from "../components/TemplateChoice";
 import { View } from "../components/View";
 import { useLang } from "../i18n";
 import { createWall, type Made } from "../lib/api";
@@ -53,6 +64,9 @@ export default function NewWall() {
   const estimates = single && estimatesOf(first.methodId);
   const [fault, setFault] = useState<TextFault>();
   const [unitFault, setUnitFault] = useState<TextFault>();
+  // the template whose fields the wall begins with; null: „Ohne Vorlage“
+  const [template, setTemplate] = useState<TemplateId | null>(null);
+  const templated = takesTemplate(first.methodId);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Exclude<Made, { ok: true }> | null>(null);
   const [asking, setAsking] = useState(false);
@@ -116,7 +130,13 @@ export default function NewWall() {
       ...(CATALOGUE[item.methodId].fields === undefined ? {} : { language: lang }),
       ...(!single && tidy(item.prompt) !== "" ? { prompt: tidy(item.prompt) } : {}),
     }));
-    const made = await createWall(tidy(question), request);
+    const made = await createWall(
+      tidy(question),
+      request,
+      undefined,
+      undefined,
+      templated && template !== null ? { id: template, language: lang } : undefined,
+    );
     setBusy(false);
     if (!made.ok) {
       setFailure(made);
@@ -213,6 +233,15 @@ export default function NewWall() {
               }}
               afterChoice={estimates ? unitField : writesOnSheets(first.methodId) ? minutesField : undefined}
             />
+          </div>
+          <div className="sb-form-grid__wide">
+            {templated ? (
+              <TemplateChoice id="app-template" lang={lang} value={template} onChange={setTemplate} />
+            ) : (
+              <p className="sb-field__help" data-testid="template-own">
+                {t("template.ownFields", { method: methodTexts(lang, first.methodId).name })}
+              </p>
+            )}
           </div>
           <div className="sb-form-grid__actions">
             {/* the reason of a failure: a line of its own in the actions' row, right before them */}

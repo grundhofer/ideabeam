@@ -550,6 +550,16 @@ nicht deployt.
   prüfen“ als spätere Methode im Browser (der Worker-Test macht die Felder); der Dialog „Ablauf“, während ein anderer
   Tab der Moderation die Agenda ändert („Übernehmen“ schreibt darüber); Firefox und Safari.
 
+### Vorlagen und feste Felder (28.11.2026)
+
+Die „Vorlagen mit Lücken-Hinweis“ (PLAN.md 7.2, Nr. 36, Stand in PLAN.md Abschnitt 6) bauen auf den festen Feldern
+von M6 auf: Felder sind Gruppen, gesperrt, betitelt in der Sprache der Moderation, unter allem angelegt, was auf der
+Wand liegt (`fieldsTop`). Eine Vorlage ist keine Methode und ändert keinen Schritt: Eine freie Wand und die Wand jeder
+Methode können eine haben, eine Methode mit eigenen Feldern (`Method.fields`, „Annahmen prüfen“) nicht
+(`takesTemplate`). Die Felder einer Vorlage hält die Wand in einer eigenen Zeile fest (`meta 'template'`), anders als
+die von „Annahmen prüfen“, die danach gewöhnliche Gruppen sind: nur so kennt die Wand ihre Lücken und kann die KI Zettel
+in sie legen. Ihr Raster hat eigene Spalten je Vorlage (`templateBoxes`), die Größe eines Felds ist die von M6.
+
 ### Brainwriting 6-3-5
 
 Deine Entscheidung vom 28.11.2026 (PLAN.md 7.2, Nr. 37): „mach 1-3 sofort in voller ausbaustufe“. Bis dahin stand die
@@ -614,7 +624,7 @@ abgenommen, nicht deployt.
   sieht, dass jemand fehlt. (3) Die Runden gehen nicht von selbst weiter, wenn alle fertig sind, nur mit der Zeit oder
   „Nächste Runde“. (4) Die Moderation sitzt mit in einer Gruppe, wenn sie beim Beginn der Runden da ist, wie bei M4.
   (5) Die Fläche zeigt die Blätter nach dem Aufdecken als Spalten ohne Überschrift; nur die Liste hat „Blatt n“
-  (`docs/sebaro-luecken.md`, C36). (6) Eine Idee bekommt beim Schreiben einen Platz am Kopf ihrer Spalte; den
+  (`docs/sebaro-luecken.md`, C38). (6) Eine Idee bekommt beim Schreiben einen Platz am Kopf ihrer Spalte; den
   endgültigen gibt das Aufdecken. Mehr als 24 Blätter stehen in Bändern von 24 Spalten untereinander, damit auch 200
   Blätter in den Koordinaten der Fläche bleiben (`SHEET_COLUMNS`). (7) Was in den Feldern steht, sendet der Browser
   auch ohne „Fertig“: beim Verlassen eines Felds und kurz vor Ablauf der Zeit (5 Sekunden vorher, `lib/sheet-send.ts`),

@@ -3,6 +3,7 @@
 
 import type { ArrangeLanguage, Proposal } from "@ideabeam/shared";
 import { buildProposal, readAssignment, readThemes } from "./answers.js";
+import { fieldsProposal, fieldThemes, membersOf } from "./fields.js";
 import {
   assignRequest,
   batchesOf,
@@ -84,6 +85,9 @@ export type ArrangeRun =
       /** How many batches stayed without an answer; their notes are in the proposal's `loose`. */
       unanswered: number;
       usage: RunUsage;
+      /** A run into fields (`ArrangeInput.fields`): for each group of the proposal the field it is, its place in the
+       *  list of fields. */
+      fields?: number[];
     }
   /** No proposal. `step` says where the run ended. What it used until then is still used. */
   | { ok: false; step: "themes" | "assign"; usage: RunUsage };
@@ -95,6 +99,10 @@ export interface ArrangeInput {
   notes: readonly ArrangeNote[];
   /** The language the themes' titles are written in. */
   language: ArrangeLanguage;
+  /** „In Felder ordnen“ (fields.ts): the fields of the wall's template, each with its title and its prompt. With
+   *  them the run names no themes: the fields are the themes, „None of these“ after them, and a note given that one
+   *  stays in `loose`. */
+  fields?: readonly Theme[];
 }
 
 /** Arranges the notes: asks the model for themes and for each note's theme, checks every answer, and returns the
@@ -186,11 +194,16 @@ export async function arrange(input: ArrangeInput, ask: Ask, timing?: ArrangeTim
   }
 
   const [, most] = themeCounts(notes.length);
-  const themes = await asked(themesRequest(question, notes, language), "themes", (content) => {
-    const named = readThemes(content, most);
-    // a theme alone sorts nothing: fewer than two is no answer
-    return named.length >= 2 ? named : null;
-  });
+  const { fields } = input;
+  // into fields: no call names themes, the fields are the themes (fields.ts)
+  const themes =
+    fields !== undefined
+      ? fieldThemes(fields)
+      : await asked(themesRequest(question, notes, language), "themes", (content) => {
+          const named = readThemes(content, most);
+          // a theme alone sorts nothing: fewer than two is no answer
+          return named.length >= 2 ? named : null;
+        });
   if (themes === null) return { ok: false, step: "themes", usage };
 
   const batches = batchesOf(notes);
@@ -201,6 +214,15 @@ export async function arrange(input: ArrangeInput, ask: Ask, timing?: ArrangeTim
   );
   const unanswered = answers.filter((answer) => answer === null).length;
   if (unanswered === batches.length) return { ok: false, step: "assign", usage };
+  if (fields !== undefined) {
+    const members = membersOf(
+      notes,
+      themes.length,
+      answers.flatMap((answer) => answer ?? []),
+    );
+    const placed = fieldsProposal(notes, fields, members);
+    return { ok: true, proposal: placed.proposal, themes, unanswered, usage, fields: placed.fields };
+  }
   const proposal = buildProposal(
     notes,
     themes,

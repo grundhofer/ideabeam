@@ -80,6 +80,7 @@ import {
   reframed,
   shifted,
 } from "../lib/surface/groups";
+import { fieldState, fillWord, type FieldMark } from "../lib/fields";
 import { boxOf, freeSpot, nearestInDirection, sizeOf, STEP, stepped, type Direction } from "../lib/surface/notes";
 import {
   fit,
@@ -159,6 +160,10 @@ export type WallProps = {
   ownArea?: Box | null;
   /** A step of teams: „Alles zeigen“ looks at the areas' band from its top (`lookAtTeams`). */
   teamStep?: boolean;
+  /** The groups that stand for a field of the wall's template (PLAN.md 7.2, no. 36, lib/fields.ts), by their id: the
+   *  field's prompt and how full it is. An empty field shows its prompt inside it; an empty or thin one says so in a
+   *  word after its title, and both stand in what a screen reader reads of it. */
+  fields?: ReadonlyMap<string, FieldMark> | undefined;
 };
 
 // The count of characters shows once the text comes near the limit: before, it would only be noise.
@@ -298,6 +303,10 @@ const NoteCard = memo(function NoteCard(props: NoteProps) {
 type FrameProps = {
   id: string;
   box: Box;
+  /** a field of the template (PLAN.md 7.2, no. 36): how full it is, as a word after the title („Leer“, „Wenig“) */
+  fill?: string | undefined;
+  /** an empty field: what belongs there, inside the frame under its head */
+  prompt?: string | undefined;
   /** the title as the wall shows it: its own, or „Ohne Titel“ */
   title: string;
   untitled: boolean;
@@ -310,24 +319,47 @@ type FrameProps = {
 
 /** A group on the surface: a frame without fill with its title at its top (sebaro „Collaboration“). The frame
  *  takes no pointer, so the ground under it still pans; its head is what a pointer takes hold of. */
-const GroupFrame = memo(function GroupFrame({ id, box, title, untitled, label, lifted, naming }: FrameProps) {
+const GroupFrame = memo(function GroupFrame({
+  id,
+  box,
+  title,
+  untitled,
+  label,
+  lifted,
+  naming,
+  fill,
+  prompt,
+}: FrameProps) {
+  const style = { left: rem(box.x), top: rem(box.y), inlineSize: rem(box.w), blockSize: rem(box.h) };
   return (
-    <div
-      className="app-group"
-      id={frameId(id)}
-      role="option"
-      aria-selected="false"
-      aria-label={label}
-      data-group={id}
-      data-lifted={lifted ? "" : undefined}
-      style={{ left: rem(box.x), top: rem(box.y), inlineSize: rem(box.w), blockSize: rem(box.h) }}
-    >
-      <p className="app-group__head" data-group-head data-writing={naming ? "" : undefined}>
-        <span className="app-group__title" data-untitled={untitled ? "" : undefined} data-sb-truncate>
-          {title}
-        </span>
-      </p>
-    </div>
+    <>
+      <div
+        className="app-group"
+        id={frameId(id)}
+        role="option"
+        aria-selected="false"
+        aria-label={label}
+        data-group={id}
+        data-field={fill !== undefined || prompt !== undefined ? "" : undefined}
+        data-lifted={lifted ? "" : undefined}
+        style={style}
+      >
+        <p className="app-group__head" data-group-head data-writing={naming ? "" : undefined}>
+          <span className="app-group__title" data-untitled={untitled ? "" : undefined} data-sb-truncate>
+            {title}
+          </span>
+        </p>
+      </div>
+      {/* a field of the template (PLAN.md 7.2, no. 36): how full it is at the end of its head, and while it is empty
+          its prompt under the head. Beside the frame, not in it, for the eye alone: the frame's label says both, and
+          an option's name has to hold the text it shows */}
+      {(fill !== undefined || prompt !== undefined) && (
+        <div className="app-group__field" aria-hidden="true" data-field-of={id} style={style}>
+          <p className="app-group__fill">{fill}</p>
+          {prompt !== undefined && <p className="app-group__prompt">{prompt}</p>}
+        </div>
+      )}
+    </>
   );
 });
 
@@ -511,6 +543,7 @@ export const Surface = memo(function Surface({
   areas = null,
   ownArea = null,
   teamStep = false,
+  fields,
 }: WallProps) {
   const { t } = useTranslation();
   const frame = useRef<HTMLDivElement>(null);
@@ -1852,6 +1885,8 @@ export const Surface = memo(function Surface({
               {groups.map((group) => {
                 const carriedNow = lifted !== null && lifted.what === "group" && lifted.id === group.id ? lifted : null;
                 const title = titleOf(t, group);
+                const field = fields?.get(group.id);
+                const count = t("wall.noteCount", { count: members.get(group.id) ?? 0 });
                 return (
                   <GroupFrame
                     key={group.id}
@@ -1859,10 +1894,13 @@ export const Surface = memo(function Surface({
                     box={carriedNow ? carriedBox(group, carriedNow) : group}
                     title={title}
                     untitled={group.title === ""}
-                    label={t("group.option", {
-                      title,
-                      notes: t("wall.noteCount", { count: members.get(group.id) ?? 0 }),
-                    })}
+                    fill={field === undefined ? undefined : fillWord(t, field)}
+                    prompt={field?.fill === "empty" && field.prompt !== "" ? field.prompt : undefined}
+                    label={
+                      field === undefined
+                        ? t("group.option", { title, notes: count })
+                        : t("field.option", { title, notes: count, state: fieldState(t, field) })
+                    }
                     lifted={carriedNow !== null}
                     naming={naming !== null && naming.id === group.id}
                   />

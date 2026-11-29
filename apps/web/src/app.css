@@ -1444,3 +1444,107 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
+/* Templates with gap hints (PLAN.md 7.2, no. 36). „Vorlage“ on `/neu` and in its dialog
+   (components/TemplateChoice.tsx): rows as those of the methods, each with a small drawing of its fields under the
+   short description: boxes with a hairline, in the columns the fields lie in on the surface, their titles in the
+   caption type (no sebaro token for the box's height: two caption lines, so a long title wraps instead of
+   clipping). On `/neu` from 1024 px the rows stand side by side like the methods' (A22) */
+.app-templates {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.app-templates > legend {
+  padding: 0;
+}
+.app-templates > .sb-field__help {
+  margin: 0 0 var(--sb-space-2);
+}
+.app-templates .sb-list {
+  margin: 0;
+}
+.app-template__preview {
+  margin: var(--sb-space-2) 0 0;
+  margin-inline-start: calc(20px + var(--sb-space-3));
+  max-inline-size: 28rem;
+}
+.app-template__boxes {
+  display: grid;
+  gap: var(--sb-space-1);
+}
+.app-template__box {
+  box-sizing: border-box;
+  min-block-size: 2.75rem;
+  padding: var(--sb-space-1);
+  border: var(--sb-border-width-hairline) solid var(--sb-color-border-strong);
+  border-radius: var(--sb-radius-control);
+  color: var(--sb-color-text-muted);
+  font: var(--sb-type-caption);
+  letter-spacing: var(--sb-type-caption-tracking);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+@media (min-width: 64rem) {
+  [data-sb-view="neu"] .app-templates {
+    --app-templates-width: min(
+      calc(100vw - 2 * var(--sb-spacing-gutter-wide)),
+      calc(var(--sb-size-container-max) - 2 * var(--sb-spacing-gutter-wide))
+    );
+    inline-size: var(--app-templates-width);
+    margin-inline: calc((100% - var(--app-templates-width)) / 2);
+  }
+  [data-sb-view="neu"] .app-templates > .sb-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    column-gap: var(--sb-space-6);
+  }
+  [data-sb-view="neu"] .app-templates .app-method::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    border-block-start: var(--sb-border-width-hairline) solid var(--sb-color-border);
+  }
+}
+/* A field on the surface (a group that stands for a field of the template): its head carries, after the title, how
+   full it is as a word („Leer“, „Wenig“), never as a colour alone; an empty field shows its prompt inside it, in the
+   muted body type, under the head. The frame stays the group's */
+.app-group__field {
+  position: absolute;
+  box-sizing: border-box;
+  margin: var(--sb-space-0);
+  pointer-events: none;
+}
+.app-group[data-field] .app-group__head {
+  /* room at the head's end for the word of how full the field is (no sebaro token: about „Leer“ at caption size) */
+  padding-inline-end: 5rem;
+}
+.app-group__fill {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  block-size: 2.5rem;
+  max-inline-size: none;
+  margin: var(--sb-space-0);
+  padding-inline: var(--sb-space-3);
+  color: var(--sb-color-text-muted);
+  font: var(--sb-type-caption);
+  letter-spacing: var(--sb-type-caption-tracking);
+}
+.app-group__prompt {
+  max-inline-size: none;
+  margin: 0;
+  padding: var(--sb-space-1) var(--sb-space-3);
+  color: var(--sb-color-text-muted);
+  font: var(--sb-type-body);
+  letter-spacing: var(--sb-type-body-tracking);
+}
+/* the same in the list: the fill after the heading's count, the prompt where the rows would stand */
+.app-list__fill {
+  margin-inline-start: var(--sb-space-2);
+  color: var(--sb-color-text-muted);
+  font: var(--sb-type-caption);
+  letter-spacing: var(--sb-type-caption-tracking);
+}

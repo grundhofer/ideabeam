@@ -1931,3 +1931,130 @@ const qrScreen: Screen = {
 };
 checkScreens([qrScreen], { only: "narrow", viewCheck: "src/sebaro/checks/sb-colour-count.js" });
 checkScreens([qrScreen], { only: "wide" });
+
+// Templates with gap hints (PLAN.md 7.2, no. 36): „Vorlage“ on `/neu` with a template chosen; a wall with the fields
+// of „Geschäftsidee auf einer Seite“, two of them holding notes and the rest empty with their prompts, the line of the
+// gaps and „In Felder ordnen“, as its surface (also at 200 %) and as its list; the proposal of „In Felder ordnen“ as a
+// preview; and the dialog „Vorlage“ under „Mehr“. The Worker behind the build asks its stand-in, which puts a note into
+// the field whose title its first word is.
+/** On an open wall made with a template, as its moderation, with notes: two in their fields (Ben put them there and
+ *  has left), one beside them for „In Felder ordnen“. As its surface, or as its list. */
+const onTemplate =
+  (view: "surface" | "list", ...steps: Step[]) =>
+  async (page: Page) => {
+    await page.goto("/");
+    await page.setExtraHTTPHeaders({
+      "cf-connecting-ip": `10.9.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250) + 1}`,
+    });
+    const wall = await page.evaluate(async (question) => {
+      const response = await fetch("/api/walls", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          question,
+          agenda: { items: [{ methodId: "free" }] },
+          template: { id: "geschaeftsidee", language: "de" },
+        }),
+      });
+      return (await response.json()) as { wallId: string; adminToken: string };
+    }, QUESTION);
+    const benOnWall = await join(wall.wallId, "Ben");
+    await benOnWall.write("Kosten für Lager und Fahrer", 4000, 4000);
+    await benOnWall.write("Kundschaft: freie Werkstätten", 4300, 4000);
+    await benOnWall.leave();
+    await know(page, [{ id: wall.wallId, question: QUESTION, as: "Anna", adminToken: wall.adminToken }]);
+    await lookAt(page, view);
+    await page.goto(`/w/${wall.wallId}`);
+    await page.locator(".app-surface__ground, .app-list").waitFor();
+    // the two notes into their fields, as the moderation's own run: then one more beside them
+    await press("In Felder ordnen")(page);
+    await expect(sentence(page)).toHaveText("Vorschlag der KI: 2 Zettel in 2 Feldern. Nur du siehst ihn.");
+    await press("Anwenden")(page);
+    await expect(page.getByTestId("gaps")).toHaveText(
+      "5 von 7 Feldern leer: Problem, Lösung, Nutzen, Kanäle, Einnahmen. Weniger als 2 Zettel in: Kundschaft, Kosten.",
+    );
+    await page.getByRole("button", { name: "Neuer Zettel", exact: true }).click();
+    await page.getByRole("textbox", { name: "Text des Zettels" }).fill("Kanäle: über Werkstattverbände");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".app-note[data-note], .app-list__row")).toHaveCount(3);
+    // the surface shows the whole wall, as when it opens: the run looked at what it placed
+    if (view === "surface") await press("Alles zeigen")(page);
+    for (const step of steps) await step(page);
+    await settle(page);
+  };
+
+checkScreens(
+  [
+    {
+      // „Vorlage“ under the methods: „Geschäftsidee auf einer Seite“ chosen, every template with its short
+      // description and the drawing of its fields
+      name: "neu-vorlage",
+      path: "/neu",
+      heading: "Neue Wand",
+      view: view("neu"),
+      overlay: null,
+      prepare: then(
+        (page) => page.fill("#app-f-question", QUESTION),
+        (page) => page.getByRole("radio", { name: "Geschäftsidee auf einer Seite" }).check(),
+        (page) => expect(page.getByRole("radio", { name: "Geschäftsidee auf einer Seite" })).toBeChecked(),
+        (page) => page.getByRole("radio", { name: "Geschäftsidee auf einer Seite" }).scrollIntoViewIfNeeded(),
+      ),
+    },
+    {
+      // the fields on the surface: two with a note and the word „Wenig“, five empty with „Leer“ and their prompt; the
+      // line of the gaps under what to do now, „In Felder ordnen“ under it. Also at 200 %
+      name: "wand-vorlage",
+      largeText: true,
+      path: "/",
+      heading: QUESTION,
+      view: view("wand"),
+      overlay: null,
+      prepare: onTemplate(
+        "surface",
+        (page) => expect(page.locator(".app-group__prompt")).toHaveCount(5),
+        (page) => expect(page.getByRole("button", { name: "In Felder ordnen", exact: true })).toBeVisible(),
+      ),
+    },
+    {
+      // the same in the list: a heading per field with its count and the word, an empty field's prompt
+      name: "wand-vorlage-liste",
+      path: "/",
+      heading: QUESTION,
+      view: '[data-sb-view="wand"][data-sb-view-type="list"]',
+      overlay: null,
+      prepare: onTemplate("list", (page) =>
+        expect(
+          page.getByText("Hierher gehört: Welches Problem hat diese Kundschaft heute?", { exact: true }),
+        ).toBeVisible(),
+      ),
+    },
+    {
+      // „In Felder ordnen“ as a preview: the note in its field, the sentence of the proposal, „Anwenden“
+      name: "wand-vorlage-vorschau",
+      path: "/",
+      heading: QUESTION,
+      view: view("wand"),
+      overlay: null,
+      prepare: onTemplate(
+        "surface",
+        press("In Felder ordnen"),
+        (page) => expect(sentence(page)).toHaveText("Vorschlag der KI: 1 Zettel in 1 Feld. Nur du siehst ihn."),
+        (page) => expect(page.locator(".sb-primary-action")).toHaveText("Anwenden"),
+        press("Alles zeigen"),
+      ),
+    },
+    {
+      // „Mehr“ → „Vorlage“: the wall's template chosen, the text about the fields of the template before
+      name: "wand-vorlage-dialog",
+      path: "/",
+      heading: QUESTION,
+      overlay: "app-dlg-template",
+      prepare: onTemplate("surface", press("Mehr"), item("Vorlage"), (page) =>
+        expect(
+          page.locator("#app-dlg-template").getByRole("radio", { name: "Geschäftsidee auf einer Seite" }),
+        ).toBeChecked(),
+      ),
+    },
+  ],
+  { viewCheck: "src/sebaro/checks/sb-colour-count.js" },
+);

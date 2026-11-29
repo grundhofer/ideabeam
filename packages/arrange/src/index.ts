@@ -3,6 +3,7 @@
 
 export * from "./answers.js";
 export * from "./fake.js";
+export * from "./fields.js";
 export * from "./layout.js";
 export * from "./model.js";
 export * from "./prompts.js";

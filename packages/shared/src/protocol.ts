@@ -11,6 +11,7 @@ import {
 import { MAX_STEPS } from "./domain/method.js";
 import { SHEET_IDEAS, SHEET_ROUNDS_MAX } from "./domain/sheets.js";
 import { teamViewSchema } from "./domain/teams.js";
+import { MAX_TEMPLATE_FIELDS, templateRequestSchema, wallTemplateSchema } from "./domain/template.js";
 import { turnViewSchema } from "./domain/turns.js";
 import { ballotSchema, voteResultSchema, voteRoundSchema } from "./domain/vote.js";
 import { hexIdSchema, wallIdSchema } from "./ids.js";
@@ -48,6 +49,10 @@ z.config({ jitless: true });
 // `agenda.changed`). „Brainwriting 6-3-5“ (PLAN.md 7.2, no. 37, domain/sheets.ts) brought sheets passed on in rounds:
 // `sheet.write`, `admin.round.next`, and to the browsers `sheet.changed` (the receiver's own sheet) and `sheet.count`
 // (numbers), the sheet in `sync` and `step.changed`, and the sheet and row of a note once it is revealed.
+// `agenda.changed`). Protocol 13 brought templates with gap hints (domain/template.ts): the wall's template in `sync`,
+// the moderation's change of it (`admin.template.set`, `template.changed`), and „In Felder ordnen“: notes the AI put
+// into the template's fields, sent as one command (`admin.fields.apply`) and told like an arrangement
+// (`arrange.applied`).
 
 // The version of these frames. A deploy disconnects every socket, and a tab that reconnects still runs the old
 // script: the worker names its version in every `sync`, and a browser that reads another one asks for a reload
@@ -324,6 +329,15 @@ export const arrangeResponseSchema = z.object({
 });
 export type ArrangeResponse = z.infer<typeof arrangeResponseSchema>;
 
+// `POST /api/walls/:id/fields` („In Felder ordnen“, PLAN.md 7.2, no. 36): the same request as `/arrange` and the same
+// run, with the template's fields as its fixed themes and no call that names themes. The proposal's groups are the
+// fields that got notes, in the template's order, each with the field's title; `fieldIds` names the field's group for
+// each of them, in the same order. A note the AI put into no field stands in `loose` and stays where it lies.
+/** How many notes have to lie outside the locked groups before the AI is asked to put them into fields. */
+export const FIELDS_MIN_NOTES = 1;
+export const fieldsResponseSchema = z.extend(arrangeResponseSchema, { fieldIds: z.array(hexIdSchema) });
+export type FieldsResponse = z.infer<typeof fieldsResponseSchema>;
+
 /** Why the route gave no proposal.
  *  - `WALL_NOT_FOUND` (404): no such wall.
  *  - `NOT_ADMIN` (401): the request carries no admin token, or not this wall's.
@@ -336,7 +350,8 @@ export type ArrangeResponse = z.infer<typeof arrangeResponseSchema>;
  *    allowance is used up: then there is no `resetsAt`, the product does not know when Cloudflare's window frees up.
  *  - `WALL_RUNS_SPENT` (429): this wall has had its runs of the last 24 hours; the next one at `resetsAt`.
  *  - `AI_FAILED` (502): the AI did not answer, or answered what is no proposal, also when asked a second time.
- *  - `AI_UNAVAILABLE` (503): this deployment has no AI to ask. */
+ *  - `AI_UNAVAILABLE` (503): this deployment has no AI to ask.
+ *  - `NO_FIELDS` (409): „In Felder ordnen“ on a wall without a template, or one whose fields are all gone. */
 export const arrangeErrorCodeSchema = z.enum([
   "WALL_NOT_FOUND",
   "NOT_ADMIN",
@@ -347,6 +362,7 @@ export const arrangeErrorCodeSchema = z.enum([
   "WALL_RUNS_SPENT",
   "AI_FAILED",
   "AI_UNAVAILABLE",
+  "NO_FIELDS",
 ]);
 export type ArrangeErrorCode = z.infer<typeof arrangeErrorCodeSchema>;
 
@@ -384,10 +400,12 @@ export type WallInfo = z.infer<typeof wallInfoSchema>;
 // `agenda`: the method the wall runs (domain/agenda.ts). Left out, `hidden` says it, as it did before there were
 // methods: hidden writing (left out, too) is „Still sammeln, bündeln, verdeckt wählen“, a wall that shows every note
 // at once („hidden: false“) is „Freie Wand“. With an agenda, `hidden` is not read.
+// `template` (PLAN.md 7.2, no. 36): the fields the wall begins with, titled in the language named (domain/template.ts).
 export const createWallRequestSchema = z.object({
   question: questionSchema,
   hidden: z._default(z.boolean(), true),
   agenda: z.optional(agendaRequestSchema),
+  template: z.optional(templateRequestSchema),
 });
 export const createWallResponseSchema = z.object({ wallId: wallIdSchema, adminToken: adminTokenSchema });
 export type CreateWallResponse = z.infer<typeof createWallResponseSchema>;
@@ -495,6 +513,15 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
     opId: hexIdSchema,
     items: z.array(agendaItemRequestSchema).check(z.minLength(1), z.maxLength(MAX_AGENDA_ITEMS)),
   }),
+  // The moderation's template (PLAN.md 7.2, no. 36, domain/template.ts): another one, or none (null). The new
+  // template's fields are made below what the wall holds; the fields of the old one that hold no note and still carry
+  // its title go with it, where every note is seen by everybody; the rest stay as groups. Absolute: the same template
+  // again, with all its fields on the wall, changes nothing.
+  z.object({
+    type: z.literal("admin.template.set"),
+    opId: hexIdSchema,
+    template: z.nullable(templateRequestSchema),
+  }),
   // The moderation's controls of the writing's clock. Each names the revision of the clock it was made for
   // (`rev`): one that arrives a second time, or after somebody else's control, is refused (`STALE`) and does not
   // act again. `start` sets the time and lets it run, also over a clock that runs already.
@@ -592,6 +619,27 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
       moves: z.array(noteMoveSchema).check(z.minLength(1), z.maxLength(MAX_MOVES)),
     })
     .check(z.refine((command) => arrangementAgrees(command.groups, command.moves))),
+  // The moderation's: „In Felder ordnen“ applied (PLAN.md 7.2, no. 36). Where notes that lie in no locked group go:
+  // each into a field of the template; and the fields' frames that grew to take them (`frames`, larger only). Told
+  // like an arrangement (`arrange.applied`, without new groups), and taken back the same way (`admin.arrange.undo`).
+  z.object({
+    type: z.literal("admin.fields.apply"),
+    opId: hexIdSchema,
+    source: arrangeSourceSchema,
+    moves: z.array(noteMoveSchema).check(
+      z.minLength(1),
+      z.maxLength(MAX_MOVES),
+      z.refine(
+        (moves) =>
+          new Set(moves.map((move) => move.noteId)).size === moves.length &&
+          moves.every((move) => move.groupId !== null),
+      ),
+    ),
+    frames: z.array(z.object({ groupId: hexIdSchema, w: groupSizeSchema, h: groupSizeSchema })).check(
+      z.maxLength(MAX_TEMPLATE_FIELDS),
+      z.refine((frames) => new Set(frames.map((frame) => frame.groupId)).size === frames.length),
+    ),
+  }),
   // The moderation's: takes the last arrangement back. It names the run it means (`runId`, the `opId` of that
   // run's `admin.arrange.apply`), so it is absolute like every command: sent a second time it finds its work done,
   // and it never takes back a run that came after the one it was made for.
@@ -613,9 +661,13 @@ export type ContentCommand = Extract<
       | "group.update"
       | "group.delete"
       | "admin.arrange.apply"
+      | "admin.fields.apply"
       | "admin.arrange.undo";
   }
 >;
+
+/** The moderation's change of the template. */
+export type TemplateCommand = Extract<ClientCommand, { type: "admin.template.set" }>;
 
 /** The moderation's command that moves the wall to another step. */
 export type StepCommand = Extract<ClientCommand, { type: "admin.step.go" }>;
@@ -748,6 +800,8 @@ export const serverEventSchema = z.discriminatedUnion("type", [
     /** In a step of writing rounds („Brainwriting 6-3-5“): the sheet in front of this person and the counts; null in
      *  every other step. */
     sheet: z.nullable(sheetViewSchema),
+    /** The wall's template with the groups that stand for its fields (protocol 13), or null: none. Left out: none. */
+    template: z.optional(z.nullable(wallTemplateSchema)),
   }),
   // The answer to a command that was taken. `seq` is the number its change got; a command that found its work
   // done changed nothing, and its answer names the number the wall stands at.
@@ -914,6 +968,16 @@ export const serverEventSchema = z.discriminatedUnion("type", [
     seq: z.int(),
     agenda: resolvedAgendaSchema,
     manual: z.array(z.int().check(z.minimum(0))),
+  }),
+  // The moderation changed the template (protocol 13): the template as it stands now (null: none), the fields' groups
+  // it made, and the old fields' groups that went with the old template. It takes as many numbers as the rows it
+  // writes (`templateNumbers`, domain/fields.ts) and carries the last of them.
+  z.object({
+    type: z.literal("template.changed"),
+    seq: z.int(),
+    template: z.nullable(wallTemplateSchema),
+    groups: z.array(groupSchema),
+    removed: z.array(hexIdSchema),
   }),
   // To every socket of the person who voted, before the `ack`: the ballot as stored, and how many have voted now.
   z.object({

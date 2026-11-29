@@ -23,6 +23,8 @@ import {
   type SheetCommand,
   type StepCommand,
   type TeamsCommand,
+  type TemplateCommand,
+  type TemplateRequest,
   type TurnCommand,
   type WallState,
 } from "@ideabeam/shared";
@@ -51,7 +53,8 @@ type FlowCommand =
   | TurnCommand
   | AgendaCommand
   | SheetCommand
-  | RoundCommand;
+  | RoundCommand
+  | TemplateCommand;
 
 /** A change of this browser that the wall did not take, and so is taken back: the reason, and the kind of command
  *  it was (null: neither a change of the wall's content nor a step of its flow). Beside the wall's own reasons:
@@ -71,7 +74,8 @@ export type Rejected =
       resetsAt?: number;
     }
   | {
-      code: ArrangeFailure | "TIMEOUT" | "NOTHING_LEFT";
+      /** `NONE_PLACED`: „In Felder ordnen“ gave a proposal that puts no note into a field */
+      code: ArrangeFailure | "TIMEOUT" | "NOTHING_LEFT" | "NONE_PLACED";
       command: "arrange";
       /** with `WALL_RUNS_SPENT`, and with `AI_BUDGET_SPENT` where the product's own count refused: the moment the
        *  run fits again, within 24 hours. Left out where Cloudflare itself refused: the app does not know when that
@@ -168,6 +172,9 @@ type Live = {
   /** The moderation's „Nächste Runde“: made for the round this browser knows. Nothing shows before the wall has said
    *  so, to everyone at once. */
   nextRound(): void;
+  /** The moderation's template (PLAN.md 7.2, no. 36): another one, or none. Nothing shows before the wall has said
+   *  so, to everyone at once. */
+  setTemplate(template: TemplateRequest | null): void;
   /** The reason of the last reject has been read. */
   dismissRejected(): void;
 };
@@ -337,8 +344,19 @@ export const useWall = create<Live>()((set, get) => {
           return {
             state,
             ...(serverNow !== undefined ? { skew: Date.now() - serverNow, now: serverNow } : {}),
-            // an arrangement arrived: the run, and where the wall stands right after it
-            ...(event.type === "arrange.applied" ? { arranged: { runId: event.runId, seq: state.seq } } : {}),
+            // an arrangement arrived: the run, and where the wall stands right after it; one that made no group put
+            // notes into the template's fields („In Felder ordnen“), and how many is said
+            ...(event.type === "arrange.applied"
+              ? {
+                  arranged: {
+                    runId: event.runId,
+                    seq: state.seq,
+                    ...(event.groups.every((group) => live.state.groups.some((known) => known.id === group.id))
+                      ? { placed: event.moves.length }
+                      : {}),
+                  },
+                }
+              : {}),
           };
         });
         resync();
@@ -443,6 +461,9 @@ export const useWall = create<Live>()((set, get) => {
     nextRound() {
       const { step, sheet } = get().state;
       ask({ type: "admin.round.next", opId: generateHexId(), step, round: sheet?.round ?? 0 });
+    },
+    setTemplate(template) {
+      ask({ type: "admin.template.set", opId: generateHexId(), template });
     },
     nextTurn() {
       const { step, turns } = get().state;
