@@ -3,7 +3,14 @@
 // body. And every way a call can end without an answer goes through the client's own error classes.
 import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { ANTHROPIC, assignRequest, themesRequest, THINKING_RESERVE, type ArrangeNote } from "@ideabeam/arrange";
+import {
+  ANTHROPIC,
+  assignRequest,
+  duplicatesRequest,
+  themesRequest,
+  THINKING_RESERVE,
+  type ArrangeNote,
+} from "@ideabeam/arrange";
 import { anthropicCaller, anthropicFailure } from "./key-anthropic";
 import { runWithKey } from "./key-run";
 
@@ -162,6 +169,16 @@ describe("the request to Anthropic, as its client sends it", () => {
       const text = JSON.stringify(sent[0]?.body);
       expect(text, model.id).toContain('"themes":{"type":"array"');
       expect(text, model.id).not.toMatch(/minItems|maxItems|temperature|"seed"|"thinking"/);
+    }
+  });
+
+  test("sends the duplicates' schema without the range of a number or the length of a sentence, for every model", async () => {
+    for (const model of ANTHROPIC.models) {
+      const { sent, fetcher } = anthropic(() => json(200, message()));
+      await anthropicCaller(KEY, model.id, fetcher)(duplicatesRequest("What slows us down?", NOTES, "en"), live());
+      const text = JSON.stringify(sent[0]?.body);
+      expect(text, model.id).toContain('"sets":{"type":"array"');
+      expect(text, model.id).not.toMatch(/minItems|maxItems|minimum|maximum|minLength|maxLength/);
     }
   });
 });

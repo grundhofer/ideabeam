@@ -49,11 +49,12 @@ describe("the request", () => {
       properties: {
         notes: {
           type: "array",
-          items: { type: "integer", minimum: 1, maximum: 5 },
+          items: { type: "integer" },
           minItems: 2,
           maxItems: MERGE_SET_MAX,
         },
-        text: { type: "string", maxLength: NOTE_TEXT_MAX },
+        // no range and no length: Anthropic and OpenAI's strict mode refuse them; the check holds both
+        text: { type: "string" },
       },
       required: ["notes", "text"],
       additionalProperties: false,

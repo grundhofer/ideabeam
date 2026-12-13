@@ -8,6 +8,7 @@ import {
   anthropicParams,
   assignRequest,
   centsPerWall,
+  duplicatesRequest,
   DEEPSEEK,
   deepseekCall,
   ENDS_A_RUN,
@@ -29,7 +30,7 @@ import {
   readChatCompletion,
   themesRequest,
   THINKING_RESERVE,
-  withoutListBounds,
+  withoutBounds,
   type ArrangeNote,
   type Theme,
 } from "../src/index.js";
@@ -180,6 +181,12 @@ describe("the request to OpenAI", () => {
     // never the name the model's limit had before
     expect(body).not.toHaveProperty("max_tokens");
   });
+  it("sends the duplicates' schema in strict mode with no bound of a number or a string, which strict mode refuses", () => {
+    const notes = Array.from({ length: 5 }, (_, n) => ({ id: n.toString(16).padStart(32, "0"), text: `Note ${n}` }));
+    const { body } = openaiCall(duplicatesRequest(QUESTION, notes, "en"), KEY, modelOf(OPENAI));
+    expect(body.response_format).toMatchObject({ type: "json_schema", json_schema: { strict: true } });
+    expect(everything(body.response_format)).not.toMatch(/minimum|maximum|multipleOf|minLength|maxLength/);
+  });
 });
 
 describe("the request to Anthropic", () => {
@@ -234,11 +241,38 @@ describe("the request to Anthropic", () => {
       properties: { minItems: { type: "string" }, list: { type: "array", minItems: 3, maxItems: 6, items: {} } },
       required: ["minItems", "list"],
     };
-    expect(withoutListBounds(schema)).toEqual({
+    expect(withoutBounds(schema)).toEqual({
       type: "object",
       properties: { minItems: { type: "string" }, list: { type: "array", items: {} } },
       required: ["minItems", "list"],
     });
+  });
+
+  it("takes the range of a number and the length of a string too, which the API refuses as well", () => {
+    const schema = {
+      type: "object",
+      properties: {
+        maxLength: { type: "integer", minimum: 1, maximum: 5, multipleOf: 1 },
+        text: { type: "string", minLength: 1, maxLength: 140 },
+        share: { type: "number", exclusiveMinimum: 0, exclusiveMaximum: 1 },
+      },
+      required: ["maxLength", "text", "share"],
+    };
+    expect(withoutBounds(schema)).toEqual({
+      type: "object",
+      properties: { maxLength: { type: "integer" }, text: { type: "string" }, share: { type: "number" } },
+      required: ["maxLength", "text", "share"],
+    });
+  });
+
+  it("sends the duplicates' schema with no bound the API refuses", () => {
+    const notes = Array.from({ length: 5 }, (_, n) => ({ id: n.toString(16).padStart(32, "0"), text: `Note ${n}` }));
+    for (const model of ANTHROPIC.models) {
+      const { schema } = anthropicParams(duplicatesRequest(QUESTION, notes, "en"), model).output_config.format;
+      expect(everything(schema), model.id).not.toMatch(
+        /minItems|maxItems|minimum|maximum|multipleOf|minLength|maxLength/,
+      );
+    }
   });
 });
 

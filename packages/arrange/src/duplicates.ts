@@ -33,7 +33,10 @@ const SYSTEM_DUPLICATES: Record<ArrangeLanguage, string> = {
 };
 const FALLBACK_LANGUAGE: Record<ArrangeLanguage, string> = { de: "German", en: "English" };
 
-/** The one call: every note, numbered from 1, and the question which of them say the same. */
+/** The one call: every note, numbered from 1, and the question which of them say the same. The schema bounds no
+ *  number and no length: Anthropic refuses `minimum`, `maximum` and `maxLength`, OpenAI's strict mode `maxLength`
+ *  (docs/ki-anbieter-4b-us.md; summary.ts does the same), so the range of a number and the length of a sentence are
+ *  the check's (`readDuplicates`), and the prompt names the length. */
 export function duplicatesRequest(
   question: string,
   notes: readonly ArrangeNote[],
@@ -57,11 +60,11 @@ export function duplicatesRequest(
             properties: {
               notes: {
                 type: "array",
-                items: { type: "integer", minimum: 1, maximum: Math.max(1, notes.length) },
+                items: { type: "integer" },
                 minItems: 2,
                 maxItems: MERGE_SET_MAX,
               },
-              text: { type: "string", maxLength: NOTE_TEXT_MAX },
+              text: { type: "string" },
             },
             required: ["notes", "text"],
             additionalProperties: false,

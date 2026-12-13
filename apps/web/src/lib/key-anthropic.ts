@@ -7,7 +7,7 @@
 // the moderation's own, typed into its own browser and held in this tab's memory (store/key.ts).
 //
 // What the request holds and how the answer is read are the package's (provider-calls.ts): no temperature, the
-// schema without list bounds, `stop_reason` before the content. What is the client's alone stands here: one
+// schema without the bounds Anthropic refuses, `stop_reason` before the content. What is the client's alone stands here: one
 // attempt per call (the run asks a second time itself, and hedges), no logging, no tracing, and for the models that
 // have one Anthropic's own fallback when a request is declined.
 import Anthropic from "@anthropic-ai/sdk";
