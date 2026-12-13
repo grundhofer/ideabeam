@@ -906,7 +906,11 @@ function OnWall({ wallId }: { wallId: string }) {
   const [typed, setTyped] = useState<string | null>(null);
   const [reasonTyped, setReasonTyped] = useState<string | null>(null);
   const storedValue = state.ballot?.kind === "estimate" ? state.ballot.value : null;
-  const ownReason = estimating && step.can.write ? (stored.notes.find((note) => note.mine) ?? null) : null;
+  // only a note of this step: never one of an earlier step or method, which a submit would change or take away
+  const ownReason =
+    estimating && step.can.write
+      ? (stored.notes.find((note) => note.mine && (note.step ?? 0) === state.step) ?? null)
+      : null;
   // after the rounds: whether the wall still talks before it estimates again, or shows its result (lib/guide.ts)
   const estimateStage =
     voting || estimatesUpTo(state.results, state.step).length === 0

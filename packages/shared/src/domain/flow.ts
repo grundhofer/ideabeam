@@ -5,6 +5,7 @@ import type { AutoCommand, Clock, RejectCode, StepCommand } from "../protocol.js
 import {
   agendaOf,
   capabilities,
+  itemSpan,
   keepsSteps,
   noteLevel,
   startsWriting,
@@ -136,6 +137,9 @@ export interface StepContext {
   resultSteps: readonly number[];
   /** Whether a note keeps the step it is written in (`keepsSteps`, domain/agenda.ts). */
   keepsSteps: boolean;
+  /** The steps of the method the wall is in (`itemSpan`, stage M7): `from` up to, not including, `end`. A note
+   *  written in another method's step is not changed or taken away here (domain/rules.ts). */
+  method: { from: number; end: number };
   /** What may be done in the step. */
   can: Capabilities;
 }
@@ -150,6 +154,7 @@ export const NO_STEP: StepContext = {
   decisionSteps: [],
   resultSteps: [],
   keepsSteps: false,
+  method: { from: 0, end: 0 },
   can: {
     write: false,
     move: false,
@@ -184,6 +189,7 @@ export function stepContext(
     decisionSteps: ofItem(stepsOfKind(agenda.steps, "decision")),
     resultSteps: ofItem(stepsOfKind(agenda.steps, "result")),
     keepsSteps: keepsSteps(agenda.steps),
+    method: itemSpan(agenda, step.item),
     // „Ordnen“ hands every note to the AI and moves any of them: not while some notes are hidden from somebody (a
     // step that sorts, gone back to from a later round of hidden writing)
     can: {

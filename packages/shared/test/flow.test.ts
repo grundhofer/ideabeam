@@ -114,7 +114,7 @@ describe("what a step allows", () => {
     for (const step of [1, 2, 4]) {
       expect(stepContext(HIDDEN_AGENDA, at(step)), String(step)).toEqual({ ...OPEN, at: step });
     }
-    expect(stepContext(OPEN_AGENDA, at(0))).toEqual({ ...OPEN, at: 0 });
+    expect(stepContext(OPEN_AGENDA, at(0))).toEqual({ ...OPEN, at: 0, method: { from: 0, end: 1 } });
   });
 
   it("the vote: ballots, and nothing else: no note, no move, no group, no clock; the notes stay seen", () => {
@@ -238,7 +238,7 @@ describe("a wall of a build before the methods (schema 3)", () => {
     const read = readStoredFlow({ phase: "open", clock: { rev: 2, endsAt: null, leftMs: null }, seq: 9 }, null);
     expect(read.legacy).toEqual(OPEN_AGENDA);
     expect(read.flow).toMatchObject({ v: 2, step: 0, reach: 0, seq: 9 });
-    expect(stepContext(OPEN_AGENDA, read.flow)).toEqual({ ...OPEN, at: 0 });
+    expect(stepContext(OPEN_AGENDA, read.flow)).toEqual({ ...OPEN, at: 0, method: { from: 0, end: 1 } });
   });
 
   it("a wall that stores its agenda reads its flow as it is, in either shape", () => {
