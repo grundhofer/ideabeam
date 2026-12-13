@@ -368,12 +368,18 @@ export function noteLevel(
 
 /** Whether a step begins a round of writing (stage M5): its notes start hidden, or seen by the team alone, and it
  *  takes notes. A step that shows only what is counted (`aggregate`) begins none: a note written there, beside a
- *  vote, belongs to the round it stands in. */
+ *  vote, belongs to the round it stands in. Except the reasons beside an estimate (`noteKind: "reason"`): they stay
+ *  without anybody seeing them until the step that gives the feedback, also where the estimate follows a method whose
+ *  notes were shown to everybody (stage M7). */
 export function startsWriting(
   step: Pick<Step, "type" | "visibility" | "vote" | "noteKind"> & Partial<Pick<Step, "advance" | "turns" | "sheets">>,
 ): boolean {
   const can = capabilities(step);
-  return (step.visibility === "hidden" || step.visibility === "team") && (can.write || can.sheet);
+  const hides =
+    step.visibility === "hidden" ||
+    step.visibility === "team" ||
+    (step.visibility === "aggregate" && step.noteKind === "reason");
+  return hides && (can.write || can.sheet);
 }
 
 /** Whether the notes of an agenda keep the step they were written in (stage M5): where a round of writing begins

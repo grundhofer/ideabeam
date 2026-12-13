@@ -110,6 +110,28 @@ describe("an agenda of several methods", () => {
     expect(stepReveals(AGENDA, { reach: reasons + 1 }, reasons + 2)).toBe(true);
   });
 
+  it("the reasons beside an estimate stay hidden until its feedback, also after a method whose notes were shown", () => {
+    const agenda = resolveAgenda({ items: [{ methodId: "still-sammeln" }, { methodId: "schaetzen" }] });
+    const { from } = itemSpan(agenda, 1);
+    const estimate1 = from;
+    const feedback = from + 1;
+    expect(agenda.steps[estimate1]?.noteKind).toBe("reason");
+    expect(agenda.steps[feedback]?.key).toBe("feedback");
+    expect(writingFrom(agenda.steps, estimate1)).toBe(estimate1);
+    // the first method's ideas stay shown; the reasons are hidden while the estimate runs
+    const writing = levelsAt(agenda, estimate1);
+    expect(writing[0]).toBe("all");
+    expect(writing[estimate1]).toBe("hidden");
+    // the feedback step shows them, without names
+    expect(levelsAt(agenda, feedback)[estimate1]).toBe("all");
+    expect(stepReveals(agenda, { reach: estimate1 }, feedback)).toBe(true);
+    // as the only method nothing changes: hidden until the feedback, shown from there
+    const alone = resolveAgenda({ items: [{ methodId: "schaetzen" }] });
+    expect(keepsSteps(alone.steps)).toBe(false);
+    expect(levelsAt(alone, 0)[0]).toBe("hidden");
+    expect(levelsAt(alone, 1)[0]).toBe("all");
+  });
+
   it("a method's records are its own: in the second method's decision step only its notes are decisions", () => {
     const agenda = resolveAgenda({ items: [{ methodId: "nutzen-aufwand" }, { methodId: "entscheidung" }] });
     const decideFirst = agenda.steps.findIndex((step) => step.type === "decide");

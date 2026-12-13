@@ -139,6 +139,10 @@ export function decide(wall: WallReader, command: ContentCommand, by: Actor, now
   // A note the sender may not read is not on the wall for them: no answer tells them otherwise.
   const seen = <T extends Pick<Note, "mine"> & { shared?: boolean; seen?: boolean }>(note: T | null): T | null =>
     note !== null && maySeeNote(ctx.sight, note) ? note : null;
+  // a note of an earlier (or later) method of the agenda is that method's: its text is not changed nor the note
+  // taken away from another method's step (stage M7; the reason beside an estimate is the note of its own step)
+  const ofThisMethod = (note: Pick<Note, "step">): boolean =>
+    !ctx.keepsSteps || ((note.step ?? 0) >= ctx.method.from && (note.step ?? 0) < ctx.method.end);
   switch (command.type) {
     case "note.create": {
       if (!ctx.can.write) return refused("PHASE");
@@ -172,6 +176,7 @@ export function decide(wall: WallReader, command: ContentCommand, by: Actor, now
       const existing = seen(wall.note(command.noteId));
       if (existing === null) return refused("NOT_FOUND");
       if (!mayEditNote(existing)) return refused("NOT_AUTHOR");
+      if (!ofThisMethod(existing)) return refused("PHASE");
       // left out, the note keeps its category (a reader names a note's category only where the wall knows it); one the
       // wall does not know (any more) is none
       const category =
@@ -192,6 +197,7 @@ export function decide(wall: WallReader, command: ContentCommand, by: Actor, now
       // Gone already, by this command sent before or by somebody else: what the command wants is so.
       if (existing === null) return UNCHANGED;
       if (!mayDeleteNote(existing, by)) return refused("NOT_AUTHOR");
+      if (!ofThisMethod(existing)) return refused("PHASE");
       return changed({ type: "note.deleted", noteId: command.noteId });
     }
     case "note.action": {

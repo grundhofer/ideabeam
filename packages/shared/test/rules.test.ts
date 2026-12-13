@@ -11,7 +11,10 @@ import {
   mayDeleteNote,
   mayEditNote,
   noteFor,
+  itemSpan,
   readerOf,
+  resolveAgenda,
+  stepContext,
   type Actor,
   type ContentCommand,
   type Decision,
@@ -618,4 +621,39 @@ describe("what the rules ask about the wall", () => {
       expect(asked).toEqual(expected);
     });
   }
+});
+
+describe("a note of another method of the agenda (stage M7)", () => {
+  // „Still sammeln“, then „Schätzen“: the reason beside the estimate is a note of its own step
+  const agenda = resolveAgenda({ items: [{ methodId: "still-sammeln" }, { methodId: "schaetzen" }] });
+  const estimate1 = itemSpan(agenda, 1).from;
+  const ctx = stepContext(agenda, { step: estimate1, reach: estimate1 });
+  const earlier = note("1", ben); // written in the first method's step 0, which a note does not store
+  const reason = note("2", ben, { step: estimate1 });
+  const update = (letter: string): ContentCommand => ({ type: "note.update", opId: OP, noteId: id(letter), text: "x" });
+  const remove = (letter: string): ContentCommand => ({ type: "note.delete", opId: OP, noteId: id(letter) });
+
+  it("is not changed nor taken away from the estimate's step, not even by its author", () => {
+    expect(ctx.can.write).toBe(true);
+    expect(ask(wall([earlier, reason]), update("1"), ben, ctx)).toEqual(REFUSED("PHASE"));
+    expect(ask(wall([earlier, reason]), remove("1"), ben, ctx)).toEqual(REFUSED("PHASE"));
+    expect(ask(wall([earlier, reason]), remove("1"), anna, ctx)).toEqual(REFUSED("PHASE"));
+  });
+
+  it("the note of the step itself is still changed and taken away", () => {
+    expect(ask(wall([earlier, reason]), update("2"), ben, ctx)).toMatchObject({
+      kind: "changed",
+      change: { type: "note.updated", noteId: id("2"), text: "x" },
+    });
+    expect(ask(wall([earlier, reason]), remove("2"), ben, ctx)).toEqual({
+      kind: "changed",
+      change: { type: "note.deleted", noteId: id("2") },
+    });
+  });
+
+  it("within one method a note written in an earlier step stays the author's to change", () => {
+    const revealed = stepContext(agenda, { step: 1, reach: 1 });
+    expect(ask(wall([earlier]), update("1"), ben, revealed)).toMatchObject({ kind: "changed" });
+    expect(ask(wall([earlier]), remove("1"), ben, revealed)).toMatchObject({ kind: "changed" });
+  });
 });

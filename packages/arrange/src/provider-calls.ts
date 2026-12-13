@@ -269,18 +269,27 @@ export interface AnthropicParams {
   fallbacks?: "default";
 }
 
-/** A schema without the bounds on the length of its lists: Anthropic refuses `minItems` above 1 and every
- *  `maxItems` with a 400. Only the two keys of a list's own schema go; a property that happened to be called so
- *  would stay. */
-export function withoutListBounds(schema: unknown): unknown {
-  if (Array.isArray(schema)) return schema.map(withoutListBounds);
+/** The bounds Anthropic refuses with a 400, by the type of the schema they stand in: `minItems` above 1 and every
+ *  `maxItems` of a list, and the numerical and string constraints (docs/ki-anbieter-4b-us.md). */
+const REFUSED_BOUNDS: Record<string, readonly string[]> = {
+  array: ["minItems", "maxItems"],
+  integer: ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"],
+  number: ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"],
+  string: ["minLength", "maxLength"],
+};
+
+/** A schema without the bounds Anthropic refuses (`REFUSED_BOUNDS`): the lengths of lists, the range of numbers and
+ *  the length of strings. What they said is the check's of each answer. Only the keys of a schema of that type go; a
+ *  property that happened to be called so would stay. */
+export function withoutBounds(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(withoutBounds);
   const node = record(schema);
   if (node === null) return schema;
-  const isList = node.type === "array";
+  const refused = typeof node.type === "string" ? (REFUSED_BOUNDS[node.type] ?? []) : [];
   return Object.fromEntries(
     Object.entries(node)
-      .filter(([key]) => !(isList && (key === "minItems" || key === "maxItems")))
-      .map(([key, value]) => [key, withoutListBounds(value)]),
+      .filter(([key]) => !refused.includes(key))
+      .map(([key, value]) => [key, withoutBounds(value)]),
   );
 }
 
@@ -295,7 +304,7 @@ export function anthropicParams(request: ModelRequest, model: ProviderModel<Excl
     messages: [{ role: "user", content: request.user }],
     output_config: {
       effort: model.effort,
-      format: { type: "json_schema", schema: withoutListBounds(request.schema) as Record<string, unknown> },
+      format: { type: "json_schema", schema: withoutBounds(request.schema) as Record<string, unknown> },
     },
     ...(model.fallbacks ? { betas: [ANTHROPIC_FALLBACK_BETA], fallbacks: "default" as const } : {}),
   };
