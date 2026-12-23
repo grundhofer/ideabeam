@@ -38,12 +38,12 @@
   "release": {
     "tag": "v5.0.0",
     "asset": "sebaro-webapp.tar.gz",
-    "sha256": "2082ff1fe75e3c7cfe0a4b252d01a0ddb058bd9f640c1b80c9adfa39ee56cc94",
+    "sha256": "ecb41a608ceb8e6a4b2cd4fade5b248c63e467db053aa89c659edde22e0c21dc",
     "updater": "update-copy.mjs 2.1.0",
-    "from": "a local folder"
+    "from": "https://github.com/grundhofer/sebaro-foundry/releases"
   },
   "sebaroDesign": {
-    "commit": "2db0400c039412e7a2fb70afab1f845ee72bc599",
+    "commit": "29d379eb0cf9389ad751d3cdad48147c2c7883d1",
     "uncommittedChanges": false,
     "fromCommit": true
   },
