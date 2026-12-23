@@ -1,8 +1,8 @@
 {
   "name": "IdeaBeam",
   "short_name": "IdeaBeam",
-  "theme_color": "#F4F5F8",
-  "background_color": "#F4F5F8",
+  "theme_color": "#EAEEFB",
+  "background_color": "#EAEEFB",
   "icons": [
     {
       "src": "icon-192.png",
