@@ -5,7 +5,7 @@
 //
 // Two heads. Every page that is no wall has the site's head (SiteHeader.tsx) and its content in one column of
 // reading width in the middle, like RetroBeam's pages. A wall has a head of its own: the sign and the name as the
-// way to the start, the wall's name as the title, and „Mehr“ with „Hell oder Dunkel“, „Farbton“ and the language.
+// way to the start, the wall's name as the title, and „Mehr“ with „Hell oder Dunkel“ and the language.
 // There is no navigation at the edge: the product has two places beside its start, and the site's head names them.
 //
 // The frame is FokusBeam's, built there on 2026-11-22 after the owner's word on that product's first interface
@@ -101,7 +101,13 @@ export function View(props: Props) {
   return (
     <div
       ref={root}
-      className={wall ? "sb-view sb-view--wide app-page app-page--wall" : "sb-view app-page"}
+      className={
+        wall
+          ? "sb-view sb-view--wide app-page app-page--wall"
+          : zone
+            ? "sb-view sb-view--wide app-page"
+            : "sb-view app-page"
+      }
       data-sb-view={name}
       data-sb-view-type={type}
       data-sb-primary-expected={noPrimary ? "0" : undefined}
@@ -143,24 +149,28 @@ export function View(props: Props) {
         aria-labelledby={ownHeading ? undefined : heading}
         tabIndex={-1}
       >
-        {under && (
-          <p className="app-back">
-            <Link to={back}>
-              <Icon name="arrow-left--16" size={16} />
-              {t("common.back")}
-            </Link>
-          </p>
-        )}
-        {!wall && !ownHeading && (
-          <h1 className="app-title" id={heading} tabIndex={-1}>
-            {title}
-          </h1>
-        )}
-        <div className="sb-view__content">{children}</div>
-        {zone}
+        {/* what stands in the page; the zone under it spans the window */}
+        <div className="app-column">
+          {under && (
+            <p className="app-back">
+              <Link to={back}>
+                <Icon name="arrow-left--16" size={16} />
+                {t("common.back")}
+              </Link>
+            </p>
+          )}
+          {!wall && !ownHeading && (
+            <h1 className="app-title" id={heading} tabIndex={-1}>
+              {title}
+            </h1>
+          )}
+          <div className="sb-view__content">{children}</div>
+        </div>
+        {/* before the zone, so it stands above it */}
         <div className="app-toast-place">
           <Toast id="app-toast" message={toast.message} undoWord={t("common.undo")} onHide={toast.hide} />
         </div>
+        {zone}
       </main>
       {/* „Impressum“, „Datenschutz“ and „Barrierefreiheit“ always; „GitHub“ with the external-link icon once the
           product's repository is public (under the AGPL always, with the title „Quelltext“) */}

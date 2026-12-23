@@ -389,10 +389,14 @@ export function PrivacyDe() {
           Einen <strong>einzelnen Zettel</strong> löscht der Server auf den Befehl der Person, die ihn geschrieben hat,
           oder, nach dem Aufdecken, der Moderation: Er entfernt dann den Zettel und seinen Ort. Wird eine Gruppe
           gelöscht, bleiben ihre Zettel ohne Gruppe liegen. Man löscht einen Zettel auf der Fläche oder in der Liste
-          über „Löschen“, eine Gruppe dort über „Gruppe löschen“; eine Gruppe kann jede Person auf der Wand löschen.
-          Beim Zusammenlegen doppelter Zettel löscht der Server auf den Befehl der Moderation die übrigen Zettel jedes
-          gewählten Doppels; was er sich für „Rückgängig“ davon merkt und wie lange, steht in Abschnitt 3.4 („Doppelte
-          suchen“).
+          über „Löschen“, eine Gruppe dort über „Gruppe löschen“; eine Gruppe kann jede Person auf der Wand löschen. Für
+          „Rückgängig“ bewahrt der Server einen einzeln gelöschten Zettel (Text, Ort, Gruppe, Kategorie, Zeitpunkte und
+          die Kennung der Person, die ihn geschrieben hat) oder eine gelöschte Gruppe (Überschrift und Rahmen) bis zu
+          fünf Minuten auf, für niemanden sichtbar, höchstens die letzten zehn je Person, und löscht die Kopie dann.
+          Zurückholen kann sie nur, wer gelöscht hat. „Meine Angaben löschen“ entfernt sofort die Kopien von allem, was
+          diese Person gelöscht oder geschrieben hat. Beim Zusammenlegen doppelter Zettel löscht der Server auf den
+          Befehl der Moderation die übrigen Zettel jedes gewählten Doppels; was er sich für „Rückgängig“ davon merkt und
+          wie lange, steht in Abschnitt 3.4 („Doppelte suchen“).
         </li>
         <li>
           Für alle Löschwege gilt: Cloudflare hält für SQLite-gestützte Durable Objects plattformseitig eine
@@ -709,8 +713,9 @@ export function PrivacyDe() {
           Breite des Fensters.
         </li>
         <li>
-          <code>sb-lang</code>, <code>sb-theme</code>, <code>sb-tone</code>, <code>sb-motion</code>: die Sprache und
-          Ihre Wahl für Hell oder Dunkel, den Farbton und reduzierte Bewegung.
+          <code>sb-lang</code>, <code>sb-theme</code>, <code>sb-motion</code>, <code>sb-light</code>,{" "}
+          <code>sb-left-hand</code>: die Sprache und Ihre Wahl für Hell oder Dunkel, reduzierte Bewegung, Licht und
+          Seite des Hauptknopfs.
         </li>
         <li>
           <code>sb-started</code> (sessionStorage, endet mit dem Tab): dass der Startbildschirm in diesem Tab schon

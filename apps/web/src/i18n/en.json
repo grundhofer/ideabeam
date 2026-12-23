@@ -16,7 +16,6 @@
     "undo": "Undo",
     "missing": "{{label}} is missing.",
     "tooLong": "{{label}} is too long. At most {{max}}\u00a0characters.",
-    "retry": "Try again",
     "discard": "Discard",
     "optional": "(optional)",
     "yourName": "Your name",
@@ -33,11 +32,6 @@
     "systemIsOn": "Light or dark follows the system.",
     "lightIsOn": "Light is on.",
     "darkIsOn": "Dark is on.",
-    "tone": "Tone",
-    "cool": "Cool",
-    "warm": "Warm",
-    "coolIsOn": "Cool tone is on.",
-    "warmIsOn": "Warm tone is on.",
     "language": "Language"
   },
   "commands": {
@@ -45,7 +39,6 @@
     "search": "Search a command or setting",
     "places": "Places",
     "look": "Look",
-    "warm": "Warm tone",
     "move": "move",
     "run": "run",
     "close": "close",
@@ -190,15 +183,16 @@
     "made": "Created on {{date}}",
     "more": "More for “{{question}}”",
     "remove": "Remove from the list",
-    "removeTitle": "Remove wall from the list?",
-    "removeText": "“{{question}}” is removed from the list on this device. The wall itself stays as it is; this device then no longer knows who you were there.",
-    "removeTextAdmin": "“{{question}}” is removed from the list on this device. The wall itself stays as it is; this device then no longer knows who you were there, and no longer facilitates the wall.",
-    "removeConfirm": "Remove"
+    "removed": "Wall removed from the list.",
+    "removedSome": "{{count}} walls removed from the list.",
+    "removedAdmin": "Wall removed from the list. This device no longer moderates it."
   },
   "new": {
+    "retry": "Create the wall again",
     "title": "New wall",
     "submit": "Create wall",
     "question": "Question",
+    "waiting": "Enter a question first",
     "questionHelp": "For example “What slows us down?”. It is the title of the wall.",
     "method": "Method",
     "minutes_one": "≈ 1\u00a0min",
@@ -230,7 +224,7 @@
     "minutesOption_other": "{{count}} minutes",
     "attribution": "Attribution",
     "source": "Source: liberatingstructures.com",
-    "licence": "Licence CC BY-SA 4.0"
+    "licence": "License CC BY-SA 4.0"
   },
   "agenda": {
     "heading": "Agenda",
@@ -256,12 +250,15 @@
     "saidAdded": "Method {{n}} is added. Choose it below."
   },
   "join": {
+    "retry": "Join again",
     "title": "Join",
     "joining": "Joining …",
     "taken": "Someone on the wall already has this name. Pick another, for example with the start of your last name.",
-    "full": "The wall is full. Try again later."
+    "full": "The wall is full. Try again later.",
+    "waiting": "Enter a name first"
   },
   "wall": {
+    "retry": "Load the wall again",
     "title": "Wall",
     "opening": "Opening the wall …",
     "unknownTitle": "Unknown wall",
@@ -330,21 +327,40 @@
       "counted_one": "Counted: 1\u00a0ballot.",
       "counted_other": "Counted: {{count}}\u00a0ballots.",
       "submit": "Cast vote",
+      "submitted": "Vote cast",
       "count": "Count votes",
       "hint": "Nobody sees your points, not even the moderation: everyone sees only the result once the votes are counted.",
       "said": "Counted. Place 1: {{name}}.",
       "saidNone": "Counted. Nobody voted.",
       "saidConsent": "Counted. Agree: {{agree}}, can live with it: {{live}}, objection: {{object}}."
     },
+    "missing": {
+      "dots": "Give points first",
+      "approval": "Choose something first",
+      "rank": "Choose something first",
+      "score": "Enter values first",
+      "consent": "Choose an answer first",
+      "consentReason": "Give the reason first",
+      "estimate": "Enter a number first"
+    },
+    "early": {
+      "countTitle": "Count anyway?",
+      "countText_one": "1 person has not voted yet. After counting, that is no longer possible.",
+      "countText_other": "{{count}} people have not voted yet. After counting, that is no longer possible.",
+      "roundTitle": "Next round anyway?",
+      "roundText_one": "1 person is still writing. What has not been sent yet does not get onto the sheet.",
+      "roundText_other": "{{count}} people are still writing. What has not been sent yet does not get onto the sheet.",
+      "wait": "Keep waiting"
+    },
     "step": {
-      "positionNext": "Step {{n}} of {{of}}: {{name}} · then {{next}}",
-      "positionLast": "Step {{n}} of {{of}}: {{name}} · the last step",
+      "of": "Step {{n}} of {{of}}",
+      "done": "done:",
+      "item": "Method {{n}} of {{of}} · {{name}}",
       "said": "Step {{n}} of {{of}}: {{name}}.",
       "forward": "Next: {{name}}",
       "back": "Back: {{name}}",
       "method": "{{name}}: {{short}}",
-      "itemNext": "Method {{item}} of {{items}} · {{method}} · step {{n}} of {{of}}: {{name}} · then {{next}}",
-      "itemLast": "Method {{item}} of {{items}} · {{method}} · step {{n}} of {{of}}: {{name}} · the last step",
+      "methodNumber": "method {{n}}",
       "nextMethod": "method {{n}}: {{name}}",
       "saidItem": "Method {{item}} of {{items}}: {{method}}. {{short}} Step {{n}} of {{of}}: {{name}}.",
       "prompt": "This method asks: {{prompt}}"
@@ -575,8 +591,6 @@
     "placeholder": "Your idea",
     "length": "{{used}} of {{max}} characters",
     "own": "Yours",
-    "deleteTitle": "Delete note?",
-    "deleteText": "“{{text}}” is deleted for everyone. This cannot be undone.",
     "move": "Move to …",
     "inGroup": "in “{{group}}”",
     "more": "More for “{{text}}”"
@@ -592,6 +606,13 @@
     "out_one": "The note is now without a group.",
     "out_other": "{{count}} notes are now without a group."
   },
+  "undo": {
+    "notes_one": "Note deleted.",
+    "notes_other": "{{count}} notes deleted.",
+    "groups_one": "Group deleted.",
+    "groups_other": "{{count}} groups deleted.",
+    "mixed": "{{count}} entries deleted."
+  },
   "group": {
     "new": "New group",
     "untitled": "Untitled",
@@ -603,7 +624,6 @@
     "deleteTitle": "Delete group?",
     "deleteText_one": "“{{title}}” is deleted for everyone. The note in it stays on the wall, without a group. This cannot be undone.",
     "deleteText_other": "“{{title}}” is deleted for everyone. The {{count}} notes in it stay on the wall, without a group. This cannot be undone.",
-    "deleteTextEmpty": "“{{title}}” is deleted for everyone. There are no notes in it. This cannot be undone.",
     "option": "Group “{{title}}”, {{notes}}",
     "made": "Group made.",
     "madeAround_one": "Group made around 1 note.",
@@ -801,6 +821,8 @@
     "staleStep": "The wall was in another step at the same moment: your move was not taken. The top of the wall says where it is now.",
     "daySpent": "The wall has stored as much today as a wall may in one day: your change was not taken. It goes on at {{time}}.",
     "notAdmin": "Only the facilitator can do that.",
+    "undoGone": "That was too long ago: the wall keeps what was deleted for five minutes.",
+    "undoPhase": "The wall takes no notes in this step, so this cannot be brought back here.",
     "rateLimit": "Those were too many changes at once: the last one was not taken. Wait a moment and make it again.",
     "lost": "Too many changes piled up without a connection: the oldest one was taken back.",
     "phaseArrange": "Grouping comes once the notes are revealed.",
@@ -902,6 +924,10 @@
     "title": "Settings",
     "motion": "Always reduce motion",
     "motionHelp": "New things then appear without motion, they only fade in. Applies even when the device allows motion.",
+    "light": "Light on the main button",
+    "lightHelp": "The glow shows where to go on. Everything works without it.",
+    "hand": "Main button on the left",
+    "handHelp": "For the left hand: the main button stands on the left.",
     "about": "About",
     "version": "Version",
     "sender": "A tool by",
@@ -910,11 +936,11 @@
     "storageValue": "Walls you have been on, your name, your facilitator rights and whether you chose the surface or the list: in the browser's storage on this device. What is on a wall: on the server of {{app}} in the EU, until 30 days after the last join"
   },
   "licences": {
-    "title": "Licences",
+    "title": "Licenses",
     "text": "{{app}} contains this free software and these fonts.",
-    "texts": "All licence texts as a text file",
+    "texts": "All license texts as a text file",
     "methods": "Methods",
-    "methodsText": "These methods come from Liberating Structures and are under CC BY-SA 4.0; our texts on them are under the same licence."
+    "methodsText": "These methods come from Liberating Structures and are under CC BY-SA 4.0; our texts on them are under the same license."
   },
   "legal": {
     "imprint": "Imprint",
@@ -936,7 +962,7 @@
   "error": {
     "title": "Error",
     "text": "This view could not be shown. Load the page again.",
-    "retry": "Try again"
+    "retry": "Load the page again"
   },
   "rank": {
     "heading_one": "Your ranking: 1 place",
@@ -1171,9 +1197,9 @@
   },
   "customTemplate": {
     "name": "Own fields",
-    "short": "2 to 8 fields you name yourself, each with a hint of what belongs in it if you like.",
+    "short": "2 to 8\u00a0fields you name yourself, each with a hint of what belongs in it if you like.",
     "legend": "Your fields",
-    "help": "{{min}} to {{max}} fields. Each needs a title; the hint is optional and shows in an empty field. The wall stores titles and hints, and “Sort into fields” sends them to the AI.",
+    "help": "{{min}} to {{max}}\u00a0fields. Each needs a title; the hint is optional and shows in an empty field. The wall stores titles and hints, and “Sort into fields” sends them to the AI.",
     "fromLabel": "Start from a template",
     "fromNone": "Choose a template",
     "fromApply": "Copy into the fields",
@@ -1185,7 +1211,7 @@
     "down": "Move down: field {{n}}",
     "remove": "Remove: field {{n}}",
     "add": "Add a field",
-    "full": "At most {{max}} fields: remove one to add another.",
+    "full": "At most {{max}}\u00a0fields: remove one to add another.",
     "emptyState": "Empty.",
     "untitled": "Field {{n}}",
     "saidMoved": "The field is now field {{n}} of {{of}}.",
@@ -1260,9 +1286,7 @@
     "groups": "Summary per group",
     "groupLabel": "AI summary:",
     "remove": "Remove summary",
-    "removeTitle": "Remove the summary?",
-    "removeText": "The summary disappears for everyone on the wall and from the Markdown file. This cannot be undone; the AI writes a new one only in a new run.",
-    "removeConfirm": "Remove",
+    "removed": "Summary removed.",
     "saidTaken": "The moderation took over a summary by the AI.",
     "saidRemoved": "The summary was removed.",
     "saidDiscarded": "Proposal discarded. The wall is as it was.",

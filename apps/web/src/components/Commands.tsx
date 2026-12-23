@@ -17,8 +17,8 @@ type Props = {
 export function Commands({ places }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { theme, tone, language } = useChoices();
-  const { reduceMotion, setReduceMotion } = useAppearance();
+  const { theme, language } = useChoices();
+  const { reduceMotion, setReduceMotion, light, setLight, leftHand, setLeftHand } = useAppearance();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -34,7 +34,6 @@ export function Commands({ places }: Props) {
   }, []);
 
   const go = (to: string) => () => void navigate(to);
-  const [, warm] = tone;
   const groups: PaletteGroup[] = [
     {
       label: t("commands.places"),
@@ -55,17 +54,13 @@ export function Commands({ places }: Props) {
           run: choose,
         })),
         {
-          id: "app-cmd-warm",
-          label: t("commands.warm"),
-          checked: warm.checked,
-          run: () => (warm.checked ? tone[0] : warm).choose(),
-        },
-        {
           id: "app-cmd-motion",
           label: t("settings.motion"),
           checked: reduceMotion,
           run: () => setReduceMotion(!reduceMotion),
         },
+        { id: "app-cmd-light-key", label: t("settings.light"), checked: light, run: () => setLight(!light) },
+        { id: "app-cmd-left-hand", label: t("settings.hand"), checked: leftHand, run: () => setLeftHand(!leftHand) },
       ],
     },
     {

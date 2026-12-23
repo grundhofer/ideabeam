@@ -131,7 +131,7 @@ export function sidewaysScroll() {
 type ViewCount = {
   view: string; pass: boolean; line: string; primary: number; expected: number; framePrimary: number | null;
   outlinedAreas: Array<{ area: string; outlined: number }>; headerThemeButtons: number;
-  viewType: string | null; viewTypeErrors: string[]; unknown: string[]; textOnColour: number; areaErrors: string[];
+  viewType: string | null; viewTypeErrors: string[]; unknown: string[]; textOnColour: number; spurErrors: string[];
 };
 
 /** The copy's check of a view (`script`: checks/sb-colour-count.js of the sebaro copy) on every [data-sb-view] of the
@@ -150,7 +150,7 @@ export async function viewFaults(page: Page, script: string) {
     v.viewTypeErrors.length > 0 && `view type ${v.viewType}: ${v.viewTypeErrors.join(", ")}`,
     v.unknown.length > 0 && `colours without a role: ${v.unknown.join(", ")}`,
     v.textOnColour > 0 && `${v.textOnColour} texts on a coloured fill`,
-    v.areaErrors.length > 0 && `product area: ${v.areaErrors.join(", ")}`,
+    v.spurErrors.length > 0 && `Spur: ${v.spurErrors.join(", ")}`,
   ].filter(Boolean).join("; ")] as const).filter(([, faults]) => faults !== "").map(([view, faults]) => `${view}: ${faults}`);
 }
 

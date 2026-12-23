@@ -108,3 +108,16 @@ test("what another tab stores is followed, so this tab's next write does not los
   expect(stored.state.walls.map((wall) => wall.id)).toEqual([A, B]);
   expect(stored.state.adminTokens).toEqual({ [B]: TOKEN });
 });
+
+test("„Rückgängig“ brings a removed wall back where it stood, with its token", () => {
+  const { remember, keepToken, forget, bringBack } = useWalls.getState();
+  remember({ id: A, question: "Erste", as: "Anna" });
+  keepToken(A, TOKEN);
+  remember({ id: B, question: "Zweite", as: "Anna" });
+  const before = useWalls.getState();
+  const wall = before.walls.find((one) => one.id === A)!;
+  forget(A);
+  bringBack(wall, TOKEN);
+  expect(useWalls.getState().walls).toEqual(before.walls);
+  expect(useWalls.getState().adminTokens).toEqual({ [A]: TOKEN });
+});

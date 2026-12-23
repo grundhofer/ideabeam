@@ -4,10 +4,11 @@
 // surface (components/Surface.tsx) or as a list (components/WallList.tsx), and the people on it (docs/ANSICHTEN.md). The wall's tools are in its head: the link to copy and, in „Mehr“, the moderation's. The address is the capability: whoever has it may join. Who moderates holds a second one, the
 // admin token: in the browser that made the wall, or from a moderation link opened here (lib/links.ts).
 //
-// A wall runs a method (PLAN-METHODEN.md): the steps of its agenda, which its state names at the top („Schritt 1 von
-// 4: Ideen schreiben“), with what to do now, the next step, and the method with its short description. The
-// moderation moves on with „Weiter: <next step>“, its primary action where the step has no other, and goes back with
-// „Zurück“ under „Mehr“; going back never hides. „Still sammeln“ starts with hidden writing: everyone sees their own
+// A wall runs a method (PLAN-METHODEN.md): the steps of its agenda, which stand at the top as the wall's navigation
+// (components/WallSteps.tsx), under them what to do now, and the method with its short description. The moderation
+// moves on with „Weiter: <next step>“, its primary action where the step has no other, and goes back with „Zurück“
+// beside the steps; going back never hides. „Weiter“ is the moderation's alone: everybody else has the action of
+// their own at the window's bottom. „Still sammeln“ starts with hidden writing: everyone sees their own
 // notes and how many the others have written, the state says so, and the moderation reveals, for good („Weiter:
 // Aufdecken“, which asks first). In a writing step the moderation can set a clock; everybody reads the time left at
 // the wall's top and in the tab's title (lib/clock.ts). A „Freie Wand“ has one step, and every note is there for
@@ -20,9 +21,9 @@
 // since, after a question once something has.
 //
 // A step that votes (stage M2, „Wählen“ in „Still sammeln“) shows a ballot in the place of the surface
-// (components/Ballot.tsx): the options with − and +, the points left, and „Abgeben“ as the primary action; the
+// (components/Ballot.tsx): the options with − and +, the points left, and „Abgeben“ as the primary action, which names what is missing until there is something to hand in; the
 // moderation's primary action is „Auszählen“, with „Abgeben“ beside it. The state says the person's own standing and
-// how many have voted („Abgegeben. 5 von 8 haben abgegeben.“), never what. Once counted, everybody sees the result
+// how many have voted („Abgegeben. 5 von 8 haben abgegeben.“, with the view's one track), never what. Once counted, everybody sees the result
 // as a ranked list at once; the moderation goes on with „Weiter“, and in the steps after it the result stands beside
 // the surface.
 //
@@ -69,13 +70,14 @@
 // else (and on a phone) under „Mehr“. The dialog first says where the texts go, then shows the AI's texts as a preview
 // (components/SummaryDialog.tsx, store/summary.ts), and „Übernehmen“ shows them to everybody: at the top of the list
 // with each group's sentences under its heading, and in the column beside the surface (components/SummaryParts.tsx).
-// A quiet line says when the groups have changed since. „Mehr“ → „Zusammenfassung entfernen“ takes it away, after a
-// question.
+// A quiet line says when the groups have changed since. „Mehr“ → „Zusammenfassung entfernen“ takes it away at once,
+// with „Rückgängig“.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { customName, PROVIDERS, providerOf, type KeyProviderId } from "@ideabeam/arrange";
 import {
+  ARRANGE_MIN_NOTES,
   areaBox,
   areaHead,
   categoryCounts,
@@ -128,12 +130,13 @@ import { ScorePanel, ScoreResults, halfScored, scored, type Scores } from "../co
 import { EstimatePanel, EstimateResults, summarySentence } from "../components/Estimate";
 import { ClockControls } from "../components/ClockControls";
 import { CopyKey } from "../components/CopyKey";
+import { useDoneLight } from "../components/doneLight";
 import { DuplicatesPanel } from "../components/Duplicates";
 import { OwnKeyAsk, providerFacts } from "../components/OwnKeyAsk";
 import { QrCode } from "../components/QrCode";
 import { RankPanel } from "../components/Rank";
 import { SheetPanel, type SheetSent } from "../components/Sheet";
-import { Segmented } from "../components/Segmented";
+import { Spur } from "../components/Spur";
 import { Surface, type WallHandle } from "../components/Surface";
 import { TeamsDialog } from "../components/Teams";
 import { SummaryDialog } from "../components/SummaryDialog";
@@ -141,6 +144,8 @@ import { SummarySection, type SummaryView } from "../components/SummaryParts";
 import { TemplateDialog } from "../components/TemplateDialog";
 import { View } from "../components/View";
 import { WallList } from "../components/WallList";
+import { WallSteps } from "../components/WallSteps";
+import { WallZone } from "../components/WallZone";
 import { useLang } from "../i18n";
 import { exportWall, findWall } from "../lib/api";
 import { arrangeable, previewOf, undoAsks } from "../lib/arrange";
@@ -158,11 +163,13 @@ import { usePaced } from "../lib/paced";
 import { looseSpot } from "../lib/surface/groups";
 import { sizeOf } from "../lib/surface/notes";
 import { rejectKey } from "../lib/rejected";
+import { forgetDeleted } from "../lib/undo";
 import { firstView, storeView, type WallView } from "../lib/wall-view";
 import { ActionZone } from "../sebaro/react/ActionZone";
 import { Dialog } from "../sebaro/react/Dialog";
 import { Field } from "../sebaro/react/Field";
 import { Icon } from "../sebaro/react/Icon";
+import { Segmented } from "../sebaro/react/Segmented";
 import { Status } from "../sebaro/react/Status";
 import { useArrange } from "../store/arrange";
 import { useDuplicates } from "../store/duplicates";
@@ -276,7 +283,7 @@ function WallAt({ wallId }: { wallId: string }) {
         zone={
           <ActionZone>
             <button className="sb-primary-action" type="button" onClick={again}>
-              <span className="sb-primary-action__label">{t("common.retry")}</span>
+              <span className="sb-primary-action__label">{t("wall.retry")}</span>
             </button>
           </ActionZone>
         }
@@ -363,6 +370,8 @@ function Door(props: { wall: WallInfo; refusal: Refusal | null; busy: boolean; o
     if (refusal === "NAME_TAKEN") document.getElementById(FIELD)?.focus();
   }, [refusal]);
 
+  // the action waits for a name, and says so; pressed, it leads to the field
+  const nameless = !busy && tidy(as) === "";
   const label = t("common.yourName");
   const error =
     fault === "missing"
@@ -392,6 +401,7 @@ function Door(props: { wall: WallInfo; refusal: Refusal | null; busy: boolean; o
               />
             )}
           </Field>
+          <p className="sb-action-hint sb-form-grid__wide">{t("common.toServer")}</p>
           <div className="sb-form-grid__actions">
             {/* the reason of a refusal that is no field's: a line of its own in the action's row, right before it */}
             <p className="sb-form-grid__message" role="alert">
@@ -407,14 +417,22 @@ function Door(props: { wall: WallInfo; refusal: Refusal | null; busy: boolean; o
               type="submit"
               aria-busy={busy || undefined}
               data-sb-progress={busy ? "indeterminate" : undefined}
+              data-sb-waiting={nameless ? "" : undefined}
             >
               <span className="sb-primary-action__label">
-                {t(busy ? "join.joining" : refusal === "WALL_FULL" ? "common.retry" : "join.title")}
+                {t(
+                  busy
+                    ? "join.joining"
+                    : nameless
+                      ? "join.waiting"
+                      : refusal === "WALL_FULL"
+                        ? "join.retry"
+                        : "join.title",
+                )}
               </span>
               <i className="sb-primary-action__bar" aria-hidden="true" />
             </button>
           </div>
-          <p className="sb-action-hint sb-form-grid__wide">{t("common.toServer")}</p>
         </form>
       </div>
     </View>
@@ -458,6 +476,18 @@ function Person({ person, you }: { person: Participant; you: boolean }) {
     </li>
   );
 }
+
+/** What „Abgeben“ waits for, and the control that is asked for: the key leads there */
+type VoteMissing = "dots" | "approval" | "rank" | "score" | "consent" | "consentReason" | "estimate";
+const MISSING_AT: Record<VoteMissing, string> = {
+  dots: ".app-ballot__stepper > button:last-of-type",
+  approval: ".app-ballot__stepper > button:last-of-type",
+  rank: ".app-ballot__list button",
+  score: ".app-score__fields select",
+  consent: ".app-consent__form input",
+  consentReason: ".app-consent__form textarea",
+  estimate: ".app-estimate__form input",
+};
 
 // below this width the people stand under the surface, behind their heading; from it on, beside the surface
 const NARROW = "(max-width: 63.99rem)";
@@ -537,6 +567,8 @@ function OnWall({ wallId }: { wallId: string }) {
     writeSheet,
     nextRound,
   } = useWall.getState();
+  // off the wall, its „Rückgängig“ has nothing to act on
+  useEffect(() => forgetDeleted, []);
   const adminToken = useWalls((walls) => walls.adminTokens[wallId]);
   // the session key this browser joined the wall with: it says who asks for the wall as a file
   const sessionKey = useWalls((walls) => walls.walls.find((wall) => wall.id === wallId)?.sessionKey);
@@ -577,7 +609,7 @@ function OnWall({ wallId }: { wallId: string }) {
     | "agenda"
     | "template"
     | "categories"
-    | "summaryRemove"
+    | "early"
     | null
   >(null);
   // The wall as its surface or as its list: the browser's choice, else the list in a narrow window (lib/wall-view.ts).
@@ -1516,8 +1548,13 @@ function OnWall({ wallId }: { wallId: string }) {
     if ((summaryWas === null) !== (state.summary === null) || summaryWas?.overall !== state.summary?.overall) {
       setSaid(state.summary === null ? t("aiSummary.saidRemoved") : t("aiSummary.saidTaken"));
     }
-    if (state.summary === null && asking === "summaryRemove") setAsking(null);
   }
+  const removeSummary = () => {
+    const removed = state.summary;
+    if (removed === null) return;
+    setSummary(null);
+    useToast.getState().show(t("aiSummary.removed"), () => setSummary(removed));
+  };
   // the provider a run that is out asks: the moderation's own, or none: the Worker asks
   const asked =
     arranging.is === "running" && arranging.provider !== null
@@ -1685,6 +1722,82 @@ function OnWall({ wallId }: { wallId: string }) {
         ? t(applying ? "arrange.applying" : "arrange.apply")
         : t(finding.is === "running" ? "duplicates.running" : waiting ? "arrange.running" : "arrange.start");
   const pressFirst = dupPreview !== null ? pressMerge : previewing ? apply : startArranging;
+  // „Ordnen“ rests once the AI has arranged, or while too few notes lie free for it: the light goes calm
+  const restingFirst = !firstBusy && !proposing && (state.arrangeRun !== null || free < ARRANGE_MIN_NOTES);
+  // What this person's „Abgeben“ still waits for, or null: the key names it, and leads there. The moderation's stands
+  // beside „Auszählen“ and says it in the line of problems.
+  const voteMissing = ((): VoteMissing | null => {
+    if (!voting || counted) return null;
+    if (estimating) {
+      return parseEstimate(typed ?? (storedValue === null ? "" : String(storedValue)), lang).ok ? null : "estimate";
+    }
+    if (scoring) {
+      const width = Math.max(1, criteria.length);
+      const some = round.options.some((option) => scored(scores[option.id], width));
+      return some && !round.options.some((option) => halfScored(scores[option.id])) ? null : "score";
+    }
+    if (consenting) {
+      if (consent.answer === "") return "consent";
+      return consent.answer === "object" && consent.reason.trim() === "" ? "consentReason" : null;
+    }
+    if (ranking) return rankOrder.length === 0 ? "rank" : null;
+    if (ballotKind === null || ballotOf(ballotKind, marks) !== null) return null;
+    return ballotKind === "approval" ? "approval" : "dots";
+  })();
+  const leadToMissing = () => {
+    // the sentence that says what is missing, and the focus where it is entered
+    submit();
+    if (voteMissing !== null) document.querySelector<HTMLElement>(MISSING_AT[voteMissing])?.focus();
+  };
+  // the ballot stands on the wall as the panel shows it: nothing is left to press
+  const drafting = [draft, rankDraft, scoreDraft, consentDraft, typed, reasonTyped].some((one) => one !== null);
+  const voteSent = voting && !counted && state.ballot !== null && !drafting;
+  const sheetDone = sheeting && (sheetSent === "sent" || sheetSent === "sentNone");
+  const justDone = useDoneLight(voteSent || sheetDone, voteSent || sheetDone);
+  // How many others the moderation would cut off: who is here and has not handed in. Counted only: who they are stays
+  // secret. Once the time is up nobody is waited for.
+  const votesOpen = voting && !counted ? Math.max(0, here - 1 - (state.voted - (state.ballot === null ? 0 : 1))) : 0;
+  const sheetsOpen =
+    sheetView === null || time?.is === "over"
+      ? 0
+      : Math.max(
+          0,
+          sheetView.writers -
+            sheetView.written -
+            (ownSheet !== null && ownSheet.mine.length === 0 && !sheetDone ? 1 : 0),
+        );
+  // the „x von y“ of the state sentence, where the step has one
+  const spur =
+    trouble !== null
+      ? null
+      : voting && !counted
+        ? { done: state.voted, of: Math.max(state.voted, Number(present)) }
+        : sheetView !== null
+          ? { done: sheetView.written, of: Math.max(sheetView.written, sheetView.writers) }
+          : turning && turnTotal > 0
+            ? { done: turnShown, of: turnTotal }
+            : null;
+  /** „Weiter: <next step>“, the moderation's primary action; `calm`: others are still at it */
+  const nextKey = (calm = false) =>
+    nextStep !== null && (
+      <button className="sb-primary-action" type="button" data-sb-light={calm ? "calm" : undefined} onClick={goNext}>
+        <Icon name={nextReveals ? "eye" : "arrow-right"} />
+        <span className="sb-primary-action__label">{t("wall.step.forward", { name: goName(nextStep) })}</span>
+      </button>
+    );
+  /** „Als Markdown sichern“ where nothing else is left to do; calm while the moderation still goes on */
+  const saveKey = () => (
+    <button
+      className="sb-primary-action"
+      type="button"
+      aria-busy={saving === "busy" || undefined}
+      data-sb-light={nextStep !== null ? "calm" : undefined}
+      onClick={saveMarkdown}
+    >
+      <Icon name="download" />
+      <span className="sb-primary-action__label">{saving === "busy" ? t("wall.exporting") : t("wall.export")}</span>
+    </button>
+  );
   return (
     <View
       name="wand"
@@ -1709,16 +1822,6 @@ function OnWall({ wallId }: { wallId: string }) {
       tools={<CopyKey quiet word={t("wall.copyLink")} text={link} />}
       more={{
         first: [
-          // the moderation's way back to the step before: nothing that was shown is hidden again
-          ...(admin && backStep !== null
-            ? [
-                {
-                  id: "app-more-back",
-                  label: t("wall.step.back", { name: goName(backStep) }),
-                  onPress: () => goStep(backStep),
-                },
-              ]
-            : []),
           // the moderation's map of the teams, to fill the breakout rooms and to swap people
           ...(admin && teamStep
             ? [{ id: "app-more-teams", label: t("wall.teams.open"), onPress: () => setAsking("teams") }]
@@ -1775,14 +1878,14 @@ function OnWall({ wallId }: { wallId: string }) {
           ...(undoable && undoAsksFirst
             ? [{ id: "app-more-undo", label: t("arrange.undoName"), danger: true, onPress: () => setAsking("undo") }]
             : []),
-          // the summary the moderation took over: taking it away loses its texts, and asks first
+          // the summary the moderation took over: it goes at once, „Rückgängig“ gives everybody its texts back
           ...(admin && state.summary !== null
             ? [
                 {
                   id: "app-more-summary-remove",
                   label: t("aiSummary.remove"),
                   danger: true,
-                  onPress: () => setAsking("summaryRemove"),
+                  onPress: removeSummary,
                 },
               ]
             : []),
@@ -1796,10 +1899,13 @@ function OnWall({ wallId }: { wallId: string }) {
         voting ? (
           // a step that votes: „Abgeben“, and the moderation's „Auszählen“; once counted, „Weiter“ for the
           // moderation and keeping the result for everybody
-          <ActionZone
+          <WallZone
             hint={
               counted
-                ? t("wall.exportHint")
+                ? // the line belongs to „Als Markdown sichern“; „Weiter“ needs none
+                  admin && nextStep !== null
+                  ? null
+                  : t("wall.exportHint")
                 : t(
                     estimating
                       ? "estimate.hint"
@@ -1813,76 +1919,85 @@ function OnWall({ wallId }: { wallId: string }) {
                   )
             }
           >
-            {!counted ? (
-              admin ? (
-                <div className="app-zone-actions">
-                  <button className="sb-secondary-action" type="button" onClick={submit}>
-                    {t("wall.vote.submit")}
-                  </button>
-                  <button className="sb-primary-action" type="button" onClick={countVotes}>
-                    <span className="sb-primary-action__label">{t("wall.vote.count")}</span>
-                  </button>
-                </div>
+            {counted ? (
+              admin && nextStep !== null ? (
+                nextKey()
               ) : (
-                <button className="sb-primary-action" type="button" onClick={submit}>
-                  <span className="sb-primary-action__label">{t("wall.vote.submit")}</span>
-                </button>
+                saveKey()
               )
-            ) : admin && nextStep !== null ? (
-              <button className="sb-primary-action" type="button" onClick={goNext}>
-                <Icon name="arrow-right" />
-                <span className="sb-primary-action__label">{t("wall.step.forward", { name: goName(nextStep) })}</span>
-              </button>
+            ) : admin ? (
+              <>
+                <button className="sb-secondary-action" type="button" onClick={submit}>
+                  {voteSent && <Icon name="check" />}
+                  {t(voteSent ? "wall.vote.submitted" : "wall.vote.submit")}
+                </button>
+                <button
+                  className="sb-primary-action"
+                  type="button"
+                  data-sb-light={votesOpen > 0 ? "calm" : undefined}
+                  onClick={() => (votesOpen > 0 ? setAsking("early") : countVotes())}
+                >
+                  <span className="sb-primary-action__label">{t("wall.vote.count")}</span>
+                </button>
+              </>
             ) : (
               <button
                 className="sb-primary-action"
                 type="button"
-                aria-busy={saving === "busy" || undefined}
-                onClick={saveMarkdown}
+                data-sb-waiting={voteMissing !== null ? "" : undefined}
+                data-sb-light={voteSent ? (justDone ? "done" : "calm") : undefined}
+                onClick={voteMissing !== null ? leadToMissing : submit}
               >
-                <Icon name="download" />
+                {voteSent && <Icon name="check" />}
                 <span className="sb-primary-action__label">
-                  {saving === "busy" ? t("wall.exporting") : t("wall.export")}
+                  {voteMissing !== null
+                    ? t(`wall.missing.${voteMissing}`)
+                    : t(voteSent ? "wall.vote.submitted" : "wall.vote.submit")}
                 </span>
               </button>
             )}
-          </ActionZone>
+          </WallZone>
         ) : sheeting ? (
           // a writing round: „Fertig für diese Runde“ for everybody with a sheet; the moderation's „Nächste Runde“, in
           // the last round „Weiter“ into the step that reveals every sheet
-          <ActionZone hint={t("sheet.hint")}>
+          <WallZone hint={t("sheet.hint")}>
             {admin ? (
-              <div className="app-zone-actions">
+              <>
                 {ownSheet !== null && (
                   <button className="sb-secondary-action" type="button" onClick={submitSheet}>
+                    {sheetDone && <Icon name="check" />}
                     {t("sheet.done")}
                   </button>
                 )}
                 {!lastRound ? (
-                  <button className="sb-primary-action" type="button" onClick={nextRound}>
+                  <button
+                    className="sb-primary-action"
+                    type="button"
+                    data-sb-light={sheetsOpen > 0 ? "calm" : undefined}
+                    onClick={() => (sheetsOpen > 0 ? setAsking("early") : nextRound())}
+                  >
                     <Icon name="arrow-right" />
                     <span className="sb-primary-action__label">{t("sheet.next")}</span>
                   </button>
                 ) : (
-                  nextStep !== null && (
-                    <button className="sb-primary-action" type="button" onClick={goNext}>
-                      <Icon name={nextReveals ? "eye" : "arrow-right"} />
-                      <span className="sb-primary-action__label">
-                        {t("wall.step.forward", { name: goName(nextStep) })}
-                      </span>
-                    </button>
-                  )
+                  nextStep !== null && nextKey(sheetsOpen > 0)
                 )}
-              </div>
+              </>
             ) : ownSheet !== null ? (
-              <button className="sb-primary-action" type="button" onClick={submitSheet}>
+              <button
+                className="sb-primary-action"
+                type="button"
+                data-sb-light={sheetDone ? (justDone ? "done" : "calm") : undefined}
+                onClick={submitSheet}
+              >
+                {sheetDone && <Icon name="check" />}
                 <span className="sb-primary-action__label">{t("sheet.done")}</span>
               </button>
             ) : null}
-          </ActionZone>
+          </WallZone>
         ) : deciding ? (
           // a step that decides: „Weiter“ for the moderation where a step follows, else keeping the result
-          <ActionZone
+          <WallZone
             hint={t(
               recordKind === "action"
                 ? "actions.hint"
@@ -1891,29 +2006,12 @@ function OnWall({ wallId }: { wallId: string }) {
                   : "records.result.hint",
             )}
           >
-            {admin && nextStep !== null ? (
-              <button className="sb-primary-action" type="button" onClick={goNext}>
-                <Icon name="arrow-right" />
-                <span className="sb-primary-action__label">{t("wall.step.forward", { name: goName(nextStep) })}</span>
-              </button>
-            ) : (
-              <button
-                className="sb-primary-action"
-                type="button"
-                aria-busy={saving === "busy" || undefined}
-                onClick={saveMarkdown}
-              >
-                <Icon name="download" />
-                <span className="sb-primary-action__label">
-                  {saving === "busy" ? t("wall.exporting") : t("wall.export")}
-                </span>
-              </button>
-            )}
-          </ActionZone>
+            {admin && nextStep !== null ? nextKey() : saveKey()}
+          </WallZone>
         ) : listening ? (
           // A step that reveals by turn: „Nächster Zettel“ for the moderation while notes are left, then „Weiter“. A
           // step in which somebody presents: „Weiter“ for the moderation. Nobody else has anything to press.
-          <ActionZone
+          <WallZone
             hint={
               turning
                 ? turnLeft > 0
@@ -1928,156 +2026,135 @@ function OnWall({ wallId }: { wallId: string }) {
                 <span className="sb-primary-action__label">{t("wall.turn.next")}</span>
               </button>
             ) : admin && nextStep !== null ? (
-              <button className="sb-primary-action" type="button" onClick={goNext}>
-                <Icon name={nextReveals ? "eye" : "arrow-right"} />
-                <span className="sb-primary-action__label">{t("wall.step.forward", { name: goName(nextStep) })}</span>
-              </button>
+              nextKey()
             ) : null}
-          </ActionZone>
+          </WallZone>
         ) : arranges ? (
-          <ActionZone>
-            <div className="app-zone-actions">
-              {/* right after an arrangement, while nothing has changed since: taking it back loses nothing. A quiet
-                  third key; on a phone its icon alone, so the three stand in one row */}
-              {undoable && !undoAsksFirst && (
-                <button
-                  key="undo"
-                  className="sb-text-action app-tool"
-                  type="button"
-                  aria-label={t("arrange.undoName")}
-                  onClick={() => {
-                    undo();
-                    // the key goes with the arrangement: the wall, which it changes, takes the focus
-                    shownAs.current?.focus();
-                  }}
-                >
-                  <Icon name="undo" />
-                  <span className="app-tool__word">{t("common.undo")}</span>
-                </button>
-              )}
-              <button key="second" className="sb-secondary-action" type="button" onClick={pressSecond}>
-                {!paused && <Icon name="plus" />}
-                {secondWord}
-              </button>
+          // where it goes, before the action that sends it. Before the moderation arranges: where it is computed
+          // (PLAN.md 4.2), with the way to the privacy notice's section on it
+          <WallZone
+            hint={
+              finding.is === "running" ? (
+                <>
+                  <p className="sb-action-hint">
+                    {asked === null ? t("duplicates.findHint") : t("duplicates.findHintKey", { provider: asked })}
+                  </p>
+                  <p className="sb-action-hint">
+                    {asked === null
+                      ? t("arrange.cancelHint", { runs: WALL_DAILY_RUNS })
+                      : t("arrange.cancelHintKey", { provider: asked })}
+                  </p>
+                </>
+              ) : waiting ? (
+                asked === null ? (
+                  t("arrange.cancelHint", { runs: WALL_DAILY_RUNS })
+                ) : (
+                  t("arrange.cancelHintKey", { provider: asked })
+                )
+              ) : dupPreview !== null ? (
+                t("duplicates.applyHint")
+              ) : previewing ? (
+                t("arrange.applyHint")
+              ) : (
+                <>
+                  <p className="sb-action-hint">
+                    {keyOf === null ? (
+                      <Trans i18nKey="arrange.where" components={{ privacy: <Link to="/datenschutz#ordnen" /> }} />
+                    ) : (
+                      // with the moderation's own key: its provider, and what that provider does with the notes
+                      <Trans
+                        i18nKey="arrange.whereKey"
+                        values={{ provider: keyOf.name, facts: keyOf.facts }}
+                        components={{ privacy: <Link to="/datenschutz#eigener-ki-schluessel" /> }}
+                      />
+                    )}
+                  </p>
+                  <p className="sb-action-hint">{t("arrange.whereNote")}</p>
+                </>
+              )
+            }
+          >
+            {/* right after an arrangement, while nothing has changed since: taking it back loses nothing. A quiet
+                third key; on a phone its icon alone, so the three stand in one row */}
+            {undoable && !undoAsksFirst && (
               <button
-                key="first"
-                className="sb-primary-action"
+                key="undo"
+                className="sb-text-action app-tool"
                 type="button"
-                aria-busy={firstBusy || undefined}
-                data-sb-progress={firstBusy ? "indeterminate" : undefined}
-                onClick={firstBusy ? undefined : pressFirst}
+                aria-label={t("arrange.undoName")}
+                onClick={() => {
+                  undo();
+                  // the key goes with the arrangement: the wall, which it changes, takes the focus
+                  shownAs.current?.focus();
+                }}
               >
-                <span className="sb-primary-action__label">{firstWord}</span>
-                <i className="sb-primary-action__bar" aria-hidden="true" />
+                <Icon name="undo" />
+                <span className="app-tool__word">{t("common.undo")}</span>
               </button>
-            </div>
-            {/* where it goes, under the action that sends it. Before the moderation arranges: where it is computed
-                (PLAN.md 4.2), with the way to the privacy notice's section on it */}
-            {finding.is === "running" ? (
-              <>
-                <p className="sb-action-hint">
-                  {asked === null ? t("duplicates.findHint") : t("duplicates.findHintKey", { provider: asked })}
-                </p>
-                <p className="sb-action-hint">
-                  {asked === null
-                    ? t("arrange.cancelHint", { runs: WALL_DAILY_RUNS })
-                    : t("arrange.cancelHintKey", { provider: asked })}
-                </p>
-              </>
-            ) : waiting ? (
-              <p className="sb-action-hint">
-                {asked === null
-                  ? t("arrange.cancelHint", { runs: WALL_DAILY_RUNS })
-                  : t("arrange.cancelHintKey", { provider: asked })}
-              </p>
-            ) : dupPreview !== null ? (
-              <p className="sb-action-hint">{t("duplicates.applyHint")}</p>
-            ) : previewing ? (
-              <p className="sb-action-hint">{t("arrange.applyHint")}</p>
-            ) : (
-              <>
-                <p className="sb-action-hint">
-                  {keyOf === null ? (
-                    <Trans i18nKey="arrange.where" components={{ privacy: <Link to="/datenschutz#ordnen" /> }} />
-                  ) : (
-                    // with the moderation's own key: its provider, and what that provider does with the notes
-                    <Trans
-                      i18nKey="arrange.whereKey"
-                      values={{ provider: keyOf.name, facts: keyOf.facts }}
-                      components={{ privacy: <Link to="/datenschutz#eigener-ki-schluessel" /> }}
-                    />
-                  )}
-                </p>
-                <p className="sb-action-hint">{t("arrange.whereNote")}</p>
-              </>
             )}
-          </ActionZone>
+            <button key="second" className="sb-secondary-action" type="button" onClick={pressSecond}>
+              {!paused && <Icon name="plus" />}
+              {secondWord}
+            </button>
+            <button
+              key="first"
+              className="sb-primary-action"
+              type="button"
+              aria-busy={firstBusy || undefined}
+              data-sb-progress={firstBusy ? "indeterminate" : undefined}
+              data-sb-light={restingFirst ? "calm" : undefined}
+              onClick={firstBusy ? undefined : pressFirst}
+            >
+              <span className="sb-primary-action__label">{firstWord}</span>
+              <i className="sb-primary-action__bar" aria-hidden="true" />
+            </button>
+          </WallZone>
         ) : (
-          <ActionZone hint={t(writing ? "common.toServerHidden" : "common.toServer")}>
+          <WallZone hint={t(writing ? "common.toServerHidden" : "common.toServer")}>
             {admin && nextStep !== null ? (
-              <div className="app-zone-actions">
+              <>
                 <button className="sb-secondary-action" type="button" onClick={compose}>
                   <Icon name="plus" />
                   {t("note.new")}
                 </button>
-                <button className="sb-primary-action" type="button" onClick={goNext}>
-                  <Icon name={nextReveals ? "eye" : "arrow-right"} />
-                  <span className="sb-primary-action__label">{t("wall.step.forward", { name: goName(nextStep) })}</span>
-                </button>
-              </div>
+                {nextKey(total === 0 || time?.is === "left")}
+              </>
             ) : (
               <button className="sb-primary-action" type="button" onClick={compose}>
                 <Icon name="plus" />
                 <span className="sb-primary-action__label">{t("note.new")}</span>
               </button>
             )}
-          </ActionZone>
+          </WallZone>
         )
       }
     >
+      {/* the wall's navigation: the steps of the method, and for the moderation the way back to the step before
+          (nothing that was shown is hidden again) */}
+      <WallSteps
+        item={items.length > 1 ? { n: itemHere + 1, of: items.length, name: method?.name ?? "" } : null}
+        words={steps.slice(span.from, span.end).map((_, at) => nameOf(span.from + at))}
+        current={state.step - span.from}
+        back={
+          admin && backStep !== null
+            ? {
+                name: goName(backStep),
+                // the method before: its number is enough to read, its name is in the key's own name
+                short:
+                  itemAt(backStep) === itemHere
+                    ? nameOf(backStep)
+                    : t("wall.step.methodNumber", { n: itemAt(backStep) + 1 }),
+                go: () => goStep(backStep),
+              }
+            : null
+        }
+      />
       {/* the state of the wall, large: how many notes in how many groups, who is here, or what is wrong with the
           connection; under it what to do now, a sentence per role (lib/guide.ts). Beside it, under it on a phone:
           for the moderation of a hidden wall the clock's controls, how the wall is looked at, and the wall's second
           action, „Neue Gruppe“ */}
       <div className="app-wall-top">
         <section className="app-state" aria-label={t("wall.state")}>
-          {/* where the wall stands in its method: step x of y, its name and the step after it. A method of one step
-              has no steps to count */}
-          {items.length > 1 ? (
-            <p className="app-state__step" data-testid="position">
-              {nextStep !== null
-                ? t("wall.step.itemNext", {
-                    item: itemHere + 1,
-                    items: items.length,
-                    method: method?.name ?? "",
-                    n: state.step - span.from + 1,
-                    of: span.end - span.from,
-                    name: nameOf(state.step),
-                    next: goName(nextStep),
-                  })
-                : t("wall.step.itemLast", {
-                    item: itemHere + 1,
-                    items: items.length,
-                    method: method?.name ?? "",
-                    n: state.step - span.from + 1,
-                    of: span.end - span.from,
-                    name: nameOf(state.step),
-                  })}
-            </p>
-          ) : (
-            steps.length > 1 && (
-              <p className="app-state__step">
-                {nextStep !== null
-                  ? t("wall.step.positionNext", {
-                      n: state.step + 1,
-                      of: steps.length,
-                      name: nameOf(state.step),
-                      next: nameOf(nextStep),
-                    })
-                  : t("wall.step.positionLast", { n: state.step + 1, of: steps.length, name: nameOf(state.step) })}
-              </p>
-            )
-          )}
           {/* the prompt of the method the wall is in, where it asks something other than the wall's question
               (stage M7) */}
           {prompt !== null && (
@@ -2094,6 +2171,8 @@ function OnWall({ wallId }: { wallId: string }) {
           <p className="app-state__sentence" role="status">
             {sentence}
           </p>
+          {/* how many have handed in, or how many notes are shown: the sentence's „x von y“ as a track */}
+          {spur !== null && <Spur done={spur.done} of={spur.of} />}
           {/* in a step of teams: which team, with whom, and the breakout room to talk in */}
           {teamLine !== null && (
             <p className="app-state__team" data-testid="team">
@@ -2266,7 +2345,7 @@ function OnWall({ wallId }: { wallId: string }) {
           {!voting && !deciding && !sheeting && dupPreview === null && (
             <Segmented
               legend={t("wall.view")}
-              quiet
+              legendHidden
               options={[
                 { value: "surface", label: t("wall.viewSurface") },
                 { value: "list", label: t("wall.viewList") },
@@ -2512,6 +2591,28 @@ function OnWall({ wallId }: { wallId: string }) {
       <p className="sb-visually-hidden" role="status">
         {said}
       </p>
+      {/* others are still at it: the moderation may count or move on all the same. How many, never who */}
+      <Dialog
+        id="app-dlg-early"
+        open={asking === "early" && (votesOpen > 0 || (sheetsOpen > 0 && !lastRound))}
+        title={t(voting ? "wall.early.countTitle" : "wall.early.roundTitle")}
+        text={
+          voting ? t("wall.early.countText", { count: votesOpen }) : t("wall.early.roundText", { count: sheetsOpen })
+        }
+        onClose={(value) => {
+          setAsking(null);
+          if (value !== "confirm") return;
+          if (voting) countVotes();
+          else nextRound();
+        }}
+      >
+        <button className="sb-secondary-action" value="cancel" data-sb-dialog-cancel>
+          {t("wall.early.wait")}
+        </button>
+        <button className="sb-secondary-action" value="confirm">
+          {t(voting ? "wall.vote.count" : "sheet.next")}
+        </button>
+      </Dialog>
       {/* revealing asks first: it cannot be taken back, and afterwards everyone sees every note */}
       <Dialog
         id="app-dlg-reveal"
@@ -2548,7 +2649,7 @@ function OnWall({ wallId }: { wallId: string }) {
         <button className="sb-secondary-action" value="cancel" data-sb-dialog-cancel>
           {t("common.cancel")}
         </button>
-        <button className="sb-danger-action sb-danger-action--outlined" value="confirm">
+        <button className="sb-danger-action" value="confirm">
           {t("arrange.undoConfirm")}
         </button>
       </Dialog>
@@ -2575,7 +2676,7 @@ function OnWall({ wallId }: { wallId: string }) {
         <button className="sb-secondary-action" value="cancel" data-sb-dialog-cancel>
           {t("common.cancel")}
         </button>
-        <button className="sb-danger-action sb-danger-action--outlined" value="confirm">
+        <button className="sb-danger-action" value="confirm">
           {t("wall.eraseConfirm")}
         </button>
       </Dialog>
@@ -2652,24 +2753,6 @@ function OnWall({ wallId }: { wallId: string }) {
           }}
         />
       )}
-      {/* taking the summary away: its texts are gone for everybody */}
-      <Dialog
-        id="app-dlg-summary-remove"
-        open={asking === "summaryRemove" && admin && state.summary !== null}
-        title={t("aiSummary.removeTitle")}
-        text={t("aiSummary.removeText")}
-        onClose={(value) => {
-          setAsking(null);
-          if (value === "confirm") setSummary(null);
-        }}
-      >
-        <button className="sb-secondary-action" value="cancel" data-sb-dialog-cancel>
-          {t("common.cancel")}
-        </button>
-        <button className="sb-danger-action sb-danger-action--outlined" value="confirm">
-          {t("aiSummary.removeConfirm")}
-        </button>
-      </Dialog>
       {admin && (
         <CategoriesDialog
           open={asking === "categories"}
@@ -2731,7 +2814,7 @@ function OnWall({ wallId }: { wallId: string }) {
         <button className="sb-secondary-action" value="cancel" data-sb-dialog-cancel>
           {t("common.cancel")}
         </button>
-        <button className="sb-danger-action sb-danger-action--outlined" value="confirm">
+        <button className="sb-danger-action" value="confirm">
           {t("wall.deleteConfirm")}
         </button>
       </Dialog>

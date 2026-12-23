@@ -11,12 +11,12 @@ type Props = {
   last?: MenuEntry[];
 };
 
-/** The „Mehr“ menu in a room's head: the room's own entries, then „Hell oder Dunkel“, „Farbton“ and the language,
- *  then what deletes. A status line says the result of a choice of appearance. */
+/** The „Mehr“ menu in a room's head: the room's own entries, then „Hell oder Dunkel“ and the language, then
+ *  what deletes. A status line says the result of a choice of appearance. */
 export function More({ first = [], last = [] }: Props) {
   const { t } = useTranslation();
-  const { theme, tone, language } = useChoices();
-  const [said, setSaid] = useState<"system" | "light" | "dark" | "cool" | "warm" | null>(null);
+  const { theme, language } = useChoices();
+  const [said, setSaid] = useState<"system" | "light" | "dark" | null>(null);
 
   // groups of choices, a line between them: one row of each group carries the check
   const entries: MenuEntry[] = [
@@ -25,19 +25,6 @@ export function More({ first = [], last = [] }: Props) {
     {
       heading: t("more.theme"),
       items: theme.map(({ value, label, checked, choose }) => ({
-        label,
-        radio: true,
-        checked,
-        onPress: () => {
-          choose();
-          setSaid(value);
-        },
-      })),
-    },
-    "separator",
-    {
-      heading: t("more.tone"),
-      items: tone.map(({ value, label, checked, choose }) => ({
         label,
         radio: true,
         checked,

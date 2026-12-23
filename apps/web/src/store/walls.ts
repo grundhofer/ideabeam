@@ -39,6 +39,9 @@ type Walls = {
   keepToken(id: string, adminToken: string): void;
   /** Drops a wall that is gone, and its token. */
   forget(id: string): void;
+  /** „Rückgängig“ of „Aus der Liste entfernen“: the wall as it stood in the list, and its token where this browser
+   *  held one. */
+  bringBack(wall: KnownWall, adminToken?: string): void;
 };
 
 const NAME = `${product}-walls`;
@@ -73,6 +76,18 @@ export const useWalls = create<Walls>()(
         const adminTokens = { ...get().adminTokens };
         delete adminTokens[id];
         set({ walls: get().walls.filter((wall) => wall.id !== id), adminTokens });
+      },
+      bringBack(wall, adminToken) {
+        // opened again meanwhile: what is known now stays
+        const { walls, adminTokens } = get();
+        const known = walls.some((other) => other.id === wall.id);
+        set({
+          walls: known ? walls : [...walls, wall].sort((a, b) => b.visited.localeCompare(a.visited)),
+          adminTokens:
+            adminToken === undefined || adminTokens[wall.id] !== undefined
+              ? adminTokens
+              : { ...adminTokens, [wall.id]: adminToken },
+        });
       },
     }),
     {

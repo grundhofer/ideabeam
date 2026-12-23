@@ -21,6 +21,7 @@ export * from "./domain/summary-export.js";
 export * from "./domain/sheets.js";
 export * from "./domain/teams.js";
 export * from "./domain/turns.js";
+export * from "./domain/undo.js";
 export * from "./domain/visibility.js";
 export * from "./domain/vote.js";
 export * from "./domain/wall.js";

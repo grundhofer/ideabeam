@@ -360,9 +360,13 @@ export function PrivacyEn() {
           The server deletes a <strong>single note</strong> at the command of the person who wrote it, or, after
           revealing, of the facilitator: it then removes the note and its place. When a group is deleted, its notes stay
           where they lie, without a group. A note is deleted on the surface or in the list with “Delete”, a group there
-          with “Delete group”; every person on the wall can delete a group. When duplicate notes are merged, the server
-          deletes the other notes of every chosen set at the facilitator’s command; what it keeps of them for “Undo”,
-          and for how long, is in section 3.4 (“Find duplicates”).
+          with “Delete group”; every person on the wall can delete a group. For “Undo”, the server keeps a single
+          deleted note (text, place, group, category, times and the identifier of the person who wrote it) or a deleted
+          group (title and frame) for up to five minutes, visible to nobody, at most the last ten per person, and then
+          erases the copy. Only the person who deleted it can bring it back. “Delete my details” removes at once the
+          copies of everything this person deleted or wrote. When duplicate notes are merged, the server deletes the
+          other notes of every chosen set at the facilitator’s command; what it keeps of them for “Undo”, and for how
+          long, is in section 3.4 (“Find duplicates”).
         </li>
         <li>
           For every way of deleting: for SQLite-backed Durable Objects Cloudflare keeps a recovery history on the side
@@ -656,8 +660,9 @@ export function PrivacyEn() {
           window decides.
         </li>
         <li>
-          <code>sb-lang</code>, <code>sb-theme</code>, <code>sb-tone</code>, <code>sb-motion</code>: the language and
-          your choice of light or dark, the tone and reduced motion.
+          <code>sb-lang</code>, <code>sb-theme</code>, <code>sb-motion</code>, <code>sb-light</code>,{" "}
+          <code>sb-left-hand</code>: the language and your choice of light or dark, reduced motion, light and side of
+          the main button.
         </li>
         <li>
           <code>sb-started</code> (sessionStorage, ends with the tab): that the start screen was already shown in this

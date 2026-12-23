@@ -15,7 +15,7 @@ test("the start says what the product is and leads to a wall; a page opens with 
   renderApp("/");
   expect(viewType()).toBe("overview");
   expect(screen.getByRole("heading", { level: 1, name: "Alle schreiben Zettel, eine KI ordnet sie." })).toBeTruthy();
-  // the action stands at both ends of the page: the primary one first, outlined at the end
+  // the action stands at both ends of the page: the primary one first, secondary at the end
   const open = screen.getAllByRole("link", { name: "Neue Wand" });
   expect(open.map((link) => link.getAttribute("href"))).toEqual(["/neu", "/neu"]);
   expect(open.map((link) => link.className)).toEqual(["sb-primary-action", "sb-secondary-action"]);
@@ -96,7 +96,17 @@ test("a view that fails says so and what to do; the shell stays", async () => {
     { element: <Shell />, children: [{ index: true, element: <Broken />, errorElement: <ErrorView /> }] },
   ]);
   expect(await screen.findByRole("heading", { level: 1, name: "Fehler" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Noch mal versuchen" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Seite noch mal laden" })).toBeTruthy();
   expect(place("/einstellungen")).toBeTruthy();
   vi.restoreAllMocks();
+});
+
+test("a tone stored by an earlier version is gone after the next start; the other choices stay", async () => {
+  localStorage.setItem("sb-tone", "warm");
+  localStorage.setItem("sb-theme", "dark");
+  vi.resetModules();
+  await import("./main");
+  expect(localStorage.getItem("sb-tone")).toBeNull();
+  expect(localStorage.getItem("sb-theme")).toBe("dark");
+  localStorage.removeItem("sb-theme");
 });

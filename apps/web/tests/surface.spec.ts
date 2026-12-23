@@ -2,7 +2,7 @@
 // every browser on the wall sees it live; by keyboard alone; a drag tells the wall once; the view pans and zooms
 // without a word to the wall; a change the wall refuses is taken back with its reason; a line that drops heals.
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { enter, ground, note, NOTES, placeOf, QUESTION, writeNote } from "./app";
+import { enter, ground, note, NOTES, placeOf, QUESTION, toast, writeNote } from "./app";
 
 test.use({ reducedMotion: "reduce", colorScheme: "light" });
 
@@ -106,13 +106,25 @@ test("two browsers see each other's notes live: a note appears, changes, moves a
   await expect(tool(ben, "Bearbeiten")).toHaveCount(0);
   await expect(tool(ben, "Löschen")).toHaveCount(0);
 
-  // Anna moderates: she takes Ben's note off the wall, after the question
+  // Anna moderates: she takes Ben's note off the wall, at once
   await note(page, "Mehr Pausen").click();
   await expect(tool(page, "Bearbeiten")).toHaveCount(0);
   await tool(page, "Löschen").click();
-  const dialog = page.locator("#app-dlg-note");
-  await expect(dialog).toContainText("„Mehr Pausen“ wird für alle gelöscht. Das lässt sich nicht rückgängig machen.");
-  await dialog.locator('button[value="confirm"]').click();
+  await expect(note(ben, "Mehr Pausen")).toHaveCount(0);
+  await expect(note(page, "Mehr Pausen")).toHaveCount(0);
+  await expect(toast(ben)).toBeHidden();
+  // „Rückgängig“: Ben's note is back for both, as his and where it was
+  const stood = await placeOf(note(ben, "Weniger Termine ohne Ergebnis"));
+  await expect(toast(page)).toContainText("Zettel gelöscht.");
+  await toast(page).getByRole("button", { name: "Rückgängig" }).click();
+  await expect(note(page, "Mehr Pausen")).toHaveCount(1);
+  await expect(note(ben, "Mehr Pausen")).toHaveCount(1);
+  await note(ben, "Mehr Pausen").click();
+  await expect(tool(ben, "Bearbeiten")).toHaveCount(1);
+  expect(await placeOf(note(ben, "Weniger Termine ohne Ergebnis"))).toEqual(stood);
+  // and off it for good
+  await note(page, "Mehr Pausen").click();
+  await tool(page, "Löschen").click();
   await expect(note(ben, "Mehr Pausen")).toHaveCount(0);
   await expect(note(page, "Mehr Pausen")).toHaveCount(0);
   await expect(sentence(ben)).toHaveText("1 Zettel. 2 Personen sind da.");
@@ -216,18 +228,19 @@ test("a note is made, edited, moved and deleted by keyboard alone", async ({ pag
   await expect.poll(() => placeOf(current(page))).toEqual({ x: before.x + 64, y: before.y + 32 });
   expect(frames.filter((frame) => frame.type === "notes.move")).toHaveLength(movesBefore + 1);
 
-  // deleted: Entf asks, the dialog opens on „Abbrechen“, Tab and Enter confirm
+  // deleted: Entf deletes at once and the focus stays; „Rückgängig“ is in reach of the keyboard
   await page.keyboard.press("Delete");
-  const dialog = page.locator("#app-dlg-note");
-  await expect(dialog.locator('button[value="cancel"]')).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
-  await expect(page.locator(".app-note")).toHaveCount(2);
+  await expect(page.locator(".app-note")).toHaveCount(1);
   await expect(ground(page)).toBeFocused();
-  await page.keyboard.press("Delete");
-  await page.keyboard.press("Tab");
-  await expect(dialog.locator('button[value="confirm"]')).toBeFocused();
+  const undo = toast(page).getByRole("button", { name: "Rückgängig" });
+  for (let i = 0; i < 60 && !(await undo.evaluate((el) => el === document.activeElement)); i++)
+    await page.keyboard.press("Tab");
+  await expect(undo).toBeFocused();
   await page.keyboard.press("Enter");
+  await expect(page.locator(".app-note")).toHaveCount(2);
+  // deleted again, and left so
+  await note(page, "Mehr Pausen").click();
+  await page.keyboard.press("Delete");
   await expect(page.locator(".app-note")).toHaveText(["Fokuszeit Deiner"]);
   await expect(ground(page)).toBeFocused();
   // the wall has it all: a reload shows the one note that is left, where it was written
@@ -365,7 +378,7 @@ test("somebody else's note: its text and its end are its author's, and the surfa
   await expect(problem).toHaveText("Den Text eines Zettels ändert nur, wer ihn geschrieben hat.");
   await ben.keyboard.press("Delete");
   await expect(problem).toHaveText("Einen Zettel löscht nur, wer ihn geschrieben hat, oder die Moderation.");
-  await expect(ben.locator("#app-dlg-note")).toBeHidden();
+  await expect(note(ben, "Weniger Termine")).toHaveCount(1);
   // the next change of his own puts the sentence away
   await writeNote(ben, "Mehr Pausen");
   await expect(problem).toBeEmpty();
@@ -436,6 +449,8 @@ test("a wall with notes opens with all of them in view; a new note lands on a fr
 test("many people on a wall: their list scrolls in its column, and the surface keeps the window's height", async ({
   page,
 }) => {
+  // the steps at the wall's top take a row: head, steps, state, surface and zone fit from this height on
+  await page.setViewportSize({ width: 1280, height: 800 });
   const names = Array.from({ length: 14 }, (_, n) => `Person ${n + 1}`);
   await enter(page, { others: names });
   const people = page.locator(".app-wall__people");
@@ -486,6 +501,8 @@ test("two fingers pan and zoom the surface; a note keeps its size in the world",
 test("the keyboard reaches the wall's actions and writes a note without the page moving under the wall's head", async ({
   page,
 }) => {
+  // the steps at the wall's top take a row: head, steps, state, surface and zone fit from this height on
+  await page.setViewportSize({ width: 1280, height: 800 });
   await enter(page);
   const scrolled = () => page.evaluate(() => window.scrollY);
   // the wall fills the window and its footer lies right under it: the page can scroll by the footer's height

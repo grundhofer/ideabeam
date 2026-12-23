@@ -41,7 +41,7 @@ export function ClockControls({ line, canExtend, onControl }: Props) {
   );
   const more = t("wall.clock.extend", { count: CLOCK_EXTEND_MINUTES });
 
-  // an area of its own for the check of a view: its one outlined action stands beside the copy key of the state
+  // an area of its own for the check of a view: its one secondary action stands beside the copy key of the state
   return (
     <div className="app-clock" role="group" aria-label={t("wall.clock.controls")} data-sb-action-area="clock">
       {line === null ? (
@@ -76,7 +76,7 @@ export function ClockControls({ line, canExtend, onControl }: Props) {
               {t("wall.clock.resume")}
             </button>
           )}
-          {/* once the time is up, more time is the one step left beside revealing: the area's outlined action */}
+          {/* once the time is up, more time is the one step left beside revealing: the area's secondary action */}
           {canExtend && (
             <button
               className={line.is === "over" ? "sb-secondary-action" : "sb-text-action"}

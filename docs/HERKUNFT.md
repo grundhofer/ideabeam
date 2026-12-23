@@ -78,9 +78,9 @@ Fassung, mit IdeaBeams Namen.
 |---|---|---|---|
 | `src/components/View.tsx` | gleichnamig | angepasst | `wall` statt `room`; ohne den Tab-Titel einer Phase, ohne den Typ `result`, ohne den Verweis auf den Quelltext in der Fußzeile (IdeaBeam hat noch keine Betreiberangaben) |
 | `src/components/SiteHeader.tsx` | gleichnamig | angepasst | die Seite „Meine Wände“ |
-| `src/components/Shell.tsx`, `More.tsx`, `Segmented.tsx`, `src/store/appearance.ts`, `index.html`, `vite.config.ts` (das Skript `theme-button.js` der Kopie) | gleichnamig | unverändert bis auf die Adresse `/waende` | – |
+| `src/components/Shell.tsx`, `More.tsx`, `Segmented.tsx` (seit 23.12.2026 das Bauteil der Kopie), `src/store/appearance.ts`, `index.html`, `vite.config.ts` (das Skript `theme-button.js` der Kopie) | gleichnamig | unverändert bis auf die Adresse `/waende` | – |
 | `src/main.tsx`, `src/pages/Settings.tsx` | gleichnamig | angepasst | IdeaBeams Routen; ohne den Klang |
-| `src/app.css` | gleichnamig | die Regeln der Seite (`app-page`, `app-main`, `app-title`, `app-back`, Kopf, Startseite, Farbton), `app-state` gekürzt | `app-wall-head`, `app-wall` statt `app-room`; ohne alles zu Zielen und Schichtplan |
+| `src/app.css` | gleichnamig | die Regeln der Seite (`app-page`, `app-main`, `app-title`, `app-back`, Kopf, Startseite), `app-state` gekürzt | `app-wall-head`, `app-wall` statt `app-room`; ohne alles zu Zielen und Schichtplan |
 | `src/pages/Start.tsx` | gleichnamig | der Aufbau der Startseite, das Öffnen einer Antwort, auf die ein Verweis zeigt | alle Texte neu, als Entwurf aus PLAN.md; das Bild zeigt eine geordnete Wand; ohne die Gruppe „Open Source“ |
 | `src/pages/Wall.tsx`, die Wand selbst (`OnWall`) | `pages/room/Shift.tsx`, `RoomTools.tsx`, `People.tsx` | Muster: der Stand groß oben, „Link kopieren“ im Kopf, die Werkzeuge der Moderation in „Mehr“ mit einem Toast für den kopierten Link, der Hinweis für eine Wand, auf die noch niemand sonst kam | der Rest der Datei ist unverändert |
 | `src/components/CopyKey.tsx` | `CopyKey` in `pages/room/RoomTools.tsx` | die leise Form für den Kopf (`quiet`) | das Bauteil bleibt IdeaBeams |

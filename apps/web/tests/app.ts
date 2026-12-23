@@ -764,3 +764,38 @@ export async function enterAgenda(page: Page) {
   await expect(page.getByTestId("position")).toContainText("Methode 2 von 3 · Nutzen und Aufwand");
   return { ...wall, guests: [ben] };
 }
+
+/** The word of the step the wall is in, in the steps at its top. */
+export const stepHere = (page: Page) => page.getByTestId("steps").locator('[aria-current="step"] .sb-progress__word');
+
+/** The steps at the wall's top say where it stands („Schritt 1 von 4“), the step's name and the one after it; null: it
+ *  is the last one of its method. */
+export async function expectStep(page: Page, stands: string, name: string, next: string | null) {
+  await expect(page.getByTestId("steps")).toContainText(stands);
+  await expect(stepHere(page)).toHaveText(name);
+  const words = page.getByTestId("steps").locator(".sb-progress__word");
+  const at = Number(/\d+/.exec(stands)?.[0]);
+  if (next === null) await expect(words).toHaveCount(at);
+  else await expect(words.nth(at)).toHaveText(next);
+}
+
+/** The one toast of the app: what was done, with „Rückgängig“ where it can be taken back. */
+export const toast = (page: Page) => page.locator("#app-toast");
+
+/** „Auszählen“ while `open` others here have not handed in: it asks first, with their number alone. */
+export async function countEarly(page: Page, open: number) {
+  await page.getByRole("button", { name: "Auszählen", exact: true }).click();
+  const ask = page.locator("#app-dlg-early");
+  await expect(ask).toContainText(
+    open === 1 ? "1 Person hat noch nicht abgegeben." : `${open} Personen haben noch nicht abgegeben.`,
+  );
+  await ask.getByRole("button", { name: "Auszählen", exact: true }).click();
+}
+
+/** Presses a key once the page stands still: Playwright scrolls it into view for the press, and the scroll that
+ *  arrives after its menu opened would close the menu again (sebaro's menu closes when the page scrolls). */
+export async function pressStill(key: Locator) {
+  await key.scrollIntoViewIfNeeded();
+  await key.evaluate(() => new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen))));
+  await key.click();
+}

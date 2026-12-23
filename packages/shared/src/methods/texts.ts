@@ -1022,7 +1022,7 @@ export const METHOD_TEXTS: Readonly<Record<MethodLanguage, CatalogueTexts>> = {
       liberatingStructures: {
         credit:
           "Includes content from www.liberatingstructures.com by Keith McCandless, Henri Lipmanowicz and Nancy White (Liberating Structures Fieldbook, 2026), licensed under CC BY-SA 4.0.",
-        licence: "Our text on this method is under the same licence.",
+        licence: "Our text on this method is under the same license.",
       },
     },
   },

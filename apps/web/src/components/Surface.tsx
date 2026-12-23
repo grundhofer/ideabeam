@@ -110,7 +110,8 @@ import {
 } from "../lib/surface/view";
 import type { Rejected } from "../store/wall";
 import { Icon } from "../sebaro/react/Icon";
-import { DeleteGroupAsk, DeleteNoteAsk, MoveAsk, quoted, titleOf, toldOfMove } from "./Asks";
+import { sayDeleted } from "../lib/undo";
+import { DeleteGroupAsk, MoveAsk, titleOf, toldOfMove } from "./Asks";
 import { CategoryMark, CategoryPick } from "./CategoryParts";
 import { HiddenNotes } from "./HiddenNotes";
 import type { SummaryView } from "./SummaryParts";
@@ -269,8 +270,7 @@ type Naming = { id: string | null; box: Box; title: string; around: string[]; fr
 type Moving =
   { what: "notes"; ids: ReadonlySet<string>; by: Point } | { what: "group"; id: string; by: Point; grow: Size };
 /** What the surface asks before it changes the wall. */
-type Asking =
-  { about: "note"; id: string; text: string } | { about: "group"; id: string } | { about: "move"; ids: string[] };
+type Asking = { about: "group"; id: string } | { about: "move"; ids: string[] };
 
 type NoteProps = {
   note: Note;
@@ -1240,17 +1240,30 @@ export const Surface = memo(function Surface({
 
   // ───────────────────────── deleting ─────────────────────────
 
-  const askDelete = (note: Note) => {
+  /** A note goes at once, „Rückgängig“ brings it back. The tool that was pressed is gone with it: the surface takes the
+   *  focus. */
+  const deleteNote = (note: Note) => {
     if (!mayDeleteNote(note, you)) {
       onRefuse({ code: "NOT_AUTHOR", command: "note.delete" });
       return;
     }
     drop();
-    setAsking({ about: "note", id: note.id, text: quoted(note.text) });
+    send({ type: "note.delete", opId: generateHexId(), noteId: note.id });
+    setCurrent(null);
+    ground.current?.focus({ preventScroll: true });
+    sayDeleted(t, { kind: "note", id: note.id });
   };
-  const askDeleteGroup = (group: Group) => {
+  /** A group with notes in it asks first: they stay, without it. An empty one goes at once. */
+  const deleteGroup = (group: Group) => {
     drop();
-    setAsking({ about: "group", id: group.id });
+    if ((members.get(group.id) ?? 0) > 0) {
+      setAsking({ about: "group", id: group.id });
+      return;
+    }
+    send({ type: "group.delete", opId: generateHexId(), groupId: group.id });
+    setCurrent(null);
+    ground.current?.focus({ preventScroll: true });
+    sayDeleted(t, { kind: "group", id: group.id });
   };
   const askMove = () => {
     if (selected.length === 0 || groups.length === 0) return;
@@ -1407,8 +1420,8 @@ export const Surface = memo(function Surface({
         return;
       case "Delete":
       case "Backspace":
-        if (currentNote) askDelete(currentNote);
-        else if (currentGroup) askDeleteGroup(currentGroup);
+        if (currentNote) deleteNote(currentNote);
+        else if (currentGroup) deleteGroup(currentGroup);
         return;
       case "+":
       case "=":
@@ -1826,7 +1839,7 @@ export const Surface = memo(function Surface({
                   </button>
                 )}
                 {mayDeleteNote(currentNote, you) && (
-                  <button className="sb-text-action app-tool" type="button" onClick={() => askDelete(currentNote)}>
+                  <button className="sb-text-action app-tool" type="button" onClick={() => deleteNote(currentNote)}>
                     <Icon name="trash" />
                     <span className="app-tool__word">{t("note.delete")}</span>
                   </button>
@@ -1840,11 +1853,7 @@ export const Surface = memo(function Surface({
                     <Icon name="edit" />
                     <span className="app-tool__word">{t("group.rename")}</span>
                   </button>
-                  <button
-                    className="sb-text-action app-tool"
-                    type="button"
-                    onClick={() => askDeleteGroup(currentGroup)}
-                  >
+                  <button className="sb-text-action app-tool" type="button" onClick={() => deleteGroup(currentGroup)}>
                     <Icon name="trash" />
                     <span className="app-tool__word">{t("group.delete")}</span>
                   </button>
@@ -2095,18 +2104,6 @@ export const Surface = memo(function Surface({
       </section>
       {/* what the surface asks: beside it, not in it. The surface cuts what lies outside its edge, and a dialog
           stands in the middle of the window */}
-      <DeleteNoteAsk
-        text={asking?.about === "note" ? asking.text : null}
-        onClose={(confirmed) => {
-          const asked = asking;
-          setAsking(null);
-          if (!confirmed || asked?.about !== "note") return;
-          send({ type: "note.delete", opId: generateHexId(), noteId: asked.id });
-          setCurrent(null);
-          // the tool that asked is gone with the note: the surface takes the focus
-          ground.current?.focus({ preventScroll: true });
-        }}
-      />
       <DeleteGroupAsk
         group={askedGroup ? { title: titleOf(t, askedGroup), notes: members.get(askedGroup.id) ?? 0 } : null}
         onClose={(confirmed) => {

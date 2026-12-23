@@ -78,7 +78,7 @@ test("ACCEPTANCE: before counting no frame of the other browser carries a foreig
   await expect(sentence(ben.page)).toHaveText("Noch nicht abgegeben. 1 von 2 haben abgegeben.");
   // sent a second time, unchanged: still one ballot, and the other browser hears nothing of it
   const heard = ben.received.length;
-  await page.getByRole("button", { name: "Abgeben", exact: true }).click();
+  await page.getByRole("button", { name: "Abgegeben", exact: true }).click();
   await expect.poll(() => parsed(anna.sent).filter((frame) => frame.type === "ballot.cast").length).toBe(2);
   await page.waitForTimeout(300);
   expect(ben.received.length).toBe(heard);

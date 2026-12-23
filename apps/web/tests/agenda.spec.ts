@@ -5,7 +5,18 @@
 // the rules: packages/shared/test/agenda.test.ts.
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Download, type Page } from "@playwright/test";
-import { AGENDA_THREE, know, makeWall, note, openMore, ownAddress, QUESTION, writeNote } from "./app";
+import {
+  AGENDA_THREE,
+  countEarly,
+  expectStep,
+  know,
+  makeWall,
+  note,
+  openMore,
+  ownAddress,
+  QUESTION,
+  writeNote,
+} from "./app";
 
 test.use({ reducedMotion: "reduce", colorScheme: "light", viewport: { width: 1440, height: 900 } });
 
@@ -108,27 +119,23 @@ test("ACCEPTANCE: an agenda of three methods, built with the keyboard alone, run
   const ben = await another(browser, page.url(), "Ben");
 
   // 1. „Still sammeln“
-  await expect(position(ben.page)).toHaveText(
-    "Methode 1 von 3 · Still sammeln, bündeln, verdeckt wählen · Schritt 1 von 5: Ideen schreiben · danach Aufdecken",
-  );
+  await expect(position(ben.page)).toHaveText("Methode 1 von 3 · Still sammeln, bündeln, verdeckt wählen");
+  await expectStep(ben.page, "Schritt 1 von 5", "Ideen schreiben", "Aufdecken");
   await writeNote(page, "Zu viele Termine");
   await writeNote(ben.page, "Der Build ist langsam");
   await forward(page, "Aufdecken", true);
   await expect(note(page, "Der Build ist langsam")).toHaveCount(1);
   await forward(page, "Bündeln");
   await forward(page, "Wählen");
-  await page.getByRole("button", { name: "Auszählen", exact: true }).click();
+  await countEarly(page, 1);
   await forward(page, "Ergebnis besprechen");
   // the method's last step names the next method
-  await expect(position(page)).toContainText(
-    "Schritt 5 von 5: Ergebnis besprechen · danach Methode 2: Nutzen und Aufwand",
-  );
+  await expectStep(page, "Schritt 5 von 5", "Ergebnis besprechen", null);
 
   // 2. „Nutzen und Aufwand“, with its own prompt; its name and short description stand when it starts
   await forward(page, "Methode 2: Nutzen und Aufwand");
-  await expect(position(ben.page)).toHaveText(
-    "Methode 2 von 3 · Nutzen und Aufwand · Schritt 1 von 4: Optionen vorstellen · danach Nutzen und Aufwand bewerten",
-  );
+  await expect(position(ben.page)).toHaveText("Methode 2 von 3 · Nutzen und Aufwand");
+  await expectStep(ben.page, "Schritt 1 von 4", "Optionen vorstellen", "Nutzen und Aufwand bewerten");
   await expect(ben.page.getByTestId("prompt")).toHaveText("Frage dieser Methode: Was packen wir zuerst an?");
   await expect(ben.page.getByTestId("method")).toHaveText(
     "Nutzen und Aufwand: Ihr sammelt Optionen und bewertet jede verdeckt nach Nutzen und Aufwand; heraus kommt eine Rangfolge mit beiden Werten.",
@@ -151,7 +158,8 @@ test("ACCEPTANCE: an agenda of three methods, built with the keyboard alone, run
 
   // 3. „Scheitern vorwegdenken“: hidden again, the first method's notes stay shown
   await forward(page, "Methode 3: Scheitern vorwegdenken");
-  await expect(position(ben.page)).toContainText("Methode 3 von 3 · Scheitern vorwegdenken · Schritt 1 von 5");
+  await expect(position(ben.page)).toHaveText("Methode 3 von 3 · Scheitern vorwegdenken");
+  await expect(ben.page.getByTestId("steps")).toContainText("Schritt 1 von 5");
   await expect(ben.page.getByTestId("prompt")).toHaveCount(0);
   await forward(page, "Gründe aufschreiben");
   await writeNote(ben.page, "Niemand fühlt sich zuständig");
@@ -162,7 +170,7 @@ test("ACCEPTANCE: an agenda of three methods, built with the keyboard alone, run
   await expect(note(page, "Niemand fühlt sich zuständig")).toHaveCount(1);
   await forward(page, "Zu Risiken bündeln");
   await forward(page, "Plan anpassen");
-  await expect(position(page)).toContainText("Schritt 5 von 5: Plan anpassen · der letzte Schritt");
+  await expectStep(page, "Schritt 5 von 5", "Plan anpassen", null);
 
   const text = await saved(ben.page);
   expect(text).toContain("## 1. Still sammeln, bündeln, verdeckt wählen");
@@ -193,12 +201,12 @@ test("ACCEPTANCE: the moderation changes the methods not reached yet under „Ab
   await dialog.getByRole("radio", { name: "Ziele mit messbaren Ergebnissen" }).check();
   await dialog.getByRole("button", { name: "Übernehmen", exact: true }).click();
   await expect(position(ben.page)).toContainText("Methode 1 von 3");
-  await expect(position(ben.page)).toContainText("Schritt 1 von 5");
+  await expect(ben.page.getByTestId("steps")).toContainText("Schritt 1 von 5");
   // into the second method: the first two are begun now
   await forward(page, "Aufdecken", true);
   await forward(page, "Bündeln");
   await forward(page, "Wählen");
-  await page.getByRole("button", { name: "Auszählen", exact: true }).click();
+  await countEarly(page, 1);
   await forward(page, "Ergebnis besprechen");
   await forward(page, "Methode 2: Nutzen und Aufwand");
   ({ row } = await openMore(page));
@@ -208,8 +216,7 @@ test("ACCEPTANCE: the moderation changes the methods not reached yet under „Ab
   await expect(dialog.getByRole("button", { name: "Entfernen: 3. Ziele mit messbaren Ergebnissen" })).toBeVisible();
   await dialog.getByRole("button", { name: "Entfernen: 3. Ziele mit messbaren Ergebnissen" }).click();
   await dialog.getByRole("button", { name: "Übernehmen", exact: true }).click();
-  await expect(position(ben.page)).toHaveText(
-    "Methode 2 von 2 · Nutzen und Aufwand · Schritt 1 von 4: Optionen vorstellen · danach Nutzen und Aufwand bewerten",
-  );
+  await expect(position(ben.page)).toHaveText("Methode 2 von 2 · Nutzen und Aufwand");
+  await expectStep(ben.page, "Schritt 1 von 4", "Optionen vorstellen", "Nutzen und Aufwand bewerten");
   await expect(position(page)).toContainText("Methode 2 von 2");
 });

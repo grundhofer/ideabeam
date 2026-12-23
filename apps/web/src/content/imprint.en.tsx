@@ -23,7 +23,7 @@ export function ImprintEn() {
         Which data is processed when this page is opened and when a wall is used is described in the{" "}
         <Link to="/datenschutz">privacy notice</Link>.
       </p>
-      <h2>Source code and licence</h2>
+      <h2>Source code and license</h2>
       <p>
         {app} is free software under the GNU Affero General Public License v3.0 or later. The source code is on{" "}
         {isPlaceholder(REPO_URL) ? <PlaceholderField value={REPO_URL} /> : <Out href={REPO_URL}>GitHub</Out>}; the

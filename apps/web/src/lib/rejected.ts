@@ -70,6 +70,8 @@ export type RejectKey =
   | "phaseMerge"
   | "staleMergeUndo"
   | "limitMergeUndo"
+  | "undoGone"
+  | "undoPhase"
   | "summaryNoGroups"
   | "summaryPhase"
   | "summaryBudget"
@@ -105,6 +107,9 @@ export function rejectKey(rejected: Rejected): RejectKey {
   // an arrangement the wall did not take, or did not take back
   const applying = command === "admin.arrange.apply" || command === "admin.fields.apply";
   const undoing = command === "admin.arrange.undo";
+  // „Rückgängig“ of a deletion: the wall no longer keeps it, or it is in a step that takes no notes by now
+  if (command === "delete.undo" && code === "NOT_FOUND") return "undoGone";
+  if (command === "delete.undo" && code === "PHASE") return "undoPhase";
   switch (code) {
     case "NOT_AUTHOR":
       // deleting is the author's or the moderation's, the text the author's alone

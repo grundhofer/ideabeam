@@ -7,7 +7,7 @@
 // packages/shared/test/m6.test.ts.
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Download, type Page } from "@playwright/test";
-import { join, know, makeWall, note, openMore, writeNote } from "./app";
+import { expectStep, join, know, makeWall, note, openMore, stepHere, writeNote, pressStill } from "./app";
 
 test.use({ reducedMotion: "reduce", colorScheme: "light", viewport: { width: 1440, height: 900 } });
 
@@ -52,7 +52,6 @@ async function another(browser: Browser, address: string, name: string): Promise
   return { name, page, frames };
 }
 
-const stepLine = (page: Page) => page.locator(".app-state__step");
 const sentence = (page: Page) => page.locator(".app-state__sentence");
 const hint = (page: Page) => page.getByTestId("hint");
 
@@ -60,7 +59,7 @@ const hint = (page: Page) => page.getByTestId("hint");
 async function forward(page: Page, name: string, reveals = false) {
   await page.getByRole("button", { name: `Weiter: ${name}`, exact: true }).click();
   if (reveals) await page.locator("#app-dlg-reveal").getByRole("button", { name: "Aufdecken", exact: true }).click();
-  await expect(stepLine(page)).toContainText(`: ${name} ·`);
+  await expect(stepHere(page)).toHaveText(name);
 }
 
 /** The wall as Markdown, saved from „Mehr“. */
@@ -115,7 +114,7 @@ test("ACCEPTANCE: „Kriterienbewertung“ with two browsers: criteria in privat
   const anna = await moderation(page, "Welchen Anbieter nehmen wir?", "kriterien");
   const ben = await another(browser, page.url(), "Ben");
   await expect(page.getByTestId("method")).toContainText("Kriterienbewertung: Ihr legt erst Kriterien fest");
-  await expect(stepLine(ben.page)).toHaveText("Schritt 1 von 6: Kriterien vorschlagen · danach Kriterien festlegen");
+  await expectStep(ben.page, "Schritt 1 von 6", "Kriterien vorschlagen", "Kriterien festlegen");
   await expect(hint(ben.page)).toContainText("über die Optionen sprecht ihr noch nicht");
   await writeNote(page, "Geringe Kosten");
   await writeNote(ben.page, "Schneller Start");
@@ -218,9 +217,7 @@ test("ACCEPTANCE: „Nutzen und Aufwand“ with two browsers: options, value and
   test.setTimeout(60_000);
   await moderation(page, "Was machen wir zuerst?", "nutzen-aufwand");
   const ben = await another(browser, page.url(), "Ben");
-  await expect(stepLine(ben.page)).toHaveText(
-    "Schritt 1 von 4: Optionen vorstellen · danach Nutzen und Aufwand bewerten",
-  );
+  await expectStep(ben.page, "Schritt 1 von 4", "Optionen vorstellen", "Nutzen und Aufwand bewerten");
   await writeNote(page, "Suche verbessern");
   await writeNote(ben.page, "Login vereinfachen");
   await expect(note(page, "Login vereinfachen")).toHaveCount(1);
@@ -266,9 +263,7 @@ test("ACCEPTANCE: „Gegenposition prüfen“ with two browsers and two guests: 
   const wallId = new URL(page.url()).pathname.split("/").at(-1) as string;
   const cem = await join(wallId, "Cem");
   const dora = await join(wallId, "Dora");
-  await expect(stepLine(ben.page)).toHaveText(
-    "Schritt 1 von 5: Vorschlag vorstellen · danach Eigene Bedenken notieren",
-  );
+  await expectStep(ben.page, "Schritt 1 von 5", "Vorschlag vorstellen", "Eigene Bedenken notieren");
   // nobody writes while the proposal is presented
   await expect(ben.page.getByRole("button", { name: "Neuer Zettel" })).toHaveCount(0);
   await forward(page, "Eigene Bedenken notieren");
@@ -336,7 +331,7 @@ test("ACCEPTANCE: „Entscheidungsprotokoll mit Zustimmungsrunde“ with two bro
   await ben.page.keyboard.press("ArrowRight");
   await expect(ben.page.getByRole("radio", { name: "Einwand", exact: true })).toBeChecked();
   // an objection without its reason is not sent
-  await ben.page.getByRole("button", { name: "Abgeben", exact: true }).click();
+  await ben.page.getByRole("button", { name: "Erst den Einwand begründen", exact: true }).click();
   await expect(ben.page.locator(".app-consent .app-surface__problem")).toContainText(
     "Ein Einwand braucht eine Begründung",
   );
@@ -398,7 +393,7 @@ test("ACCEPTANCE: „Annahmen prüfen“ with two browsers: five fields from the
   await ben.page.getByRole("textbox", { name: "Text des Zettels" }).fill("Werkstätten bestellen online");
   await ben.page.keyboard.press("Enter");
   await expect(ben.page.locator(".app-list__row").filter({ hasText: "Werkstätten bestellen online" })).toHaveCount(1);
-  await ben.page.getByRole("button", { name: /^Mehr zu „Werkstätten bestellen online“/ }).click();
+  await pressStill(ben.page.getByRole("button", { name: /^Mehr zu „Werkstätten bestellen online“/ }));
   await ben.page.getByRole("menuitem", { name: "Verschieben nach …", exact: true }).click();
   await ben.page.locator("#app-dlg-move").getByRole("radio", { name: "Kundschaft", exact: true }).check();
   await ben.page.locator("#app-dlg-move").getByRole("button", { name: "Verschieben", exact: true }).click();
@@ -422,6 +417,7 @@ test("ACCEPTANCE: „Annahmen prüfen“ with two browsers: five fields from the
   await ben.page.getByRole("button", { name: "Abgeben", exact: true }).click();
   await expect(sentence(page)).toHaveText("Noch nicht abgegeben. 1 von 2 haben abgegeben.");
   expect(anna.frames.join("\n")).not.toContain('"scores"');
+  // only the moderation itself is still open: no question first
   await page.getByRole("button", { name: "Auszählen", exact: true }).click();
   await expect(page.locator(".app-score__table tbody tr").nth(0)).toContainText("Werkstätten bestellen online");
   await forward(page, "Die riskantesten besprechen");
@@ -447,9 +443,7 @@ test("ACCEPTANCE: „Ziele mit messbaren Ergebnissen“ with two browsers: goals
   test.setTimeout(90_000);
   await moderation(page, "Unsere Ziele fürs erste Quartal", "ziele");
   const ben = await another(browser, page.url(), "Ben");
-  await expect(stepLine(ben.page)).toHaveText(
-    "Schritt 1 von 7: Zeitraum und Richtung vorstellen · danach Ziele entwerfen",
-  );
+  await expectStep(ben.page, "Schritt 1 von 7", "Zeitraum und Richtung vorstellen", "Ziele entwerfen");
   await forward(page, "Ziele entwerfen");
   await writeNote(page, "Schnellerer Support");
   await writeNote(ben.page, "Ruhigere Releases");

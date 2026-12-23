@@ -128,7 +128,7 @@ test("paper shows only the content, whole", async ({ page }) => {
 // the chunk of a view that main.tsx loads with lazy(): held back, the view fails as on a broken connection
 const LAZY_VIEW = /\/assets\/Settings-.*\.js$/;
 
-test("a view that cannot be loaded says so; the shell stays and „Noch mal versuchen“ loads it", async ({ page }) => {
+test("a view that cannot be loaded says so; the shell stays and „Seite noch mal laden“ loads it", async ({ page }) => {
   await page.route(LAZY_VIEW, (route) => route.abort());
   await page.goto("/einstellungen");
   const heading = page.locator("[data-sb-view] h1");
@@ -136,7 +136,7 @@ test("a view that cannot be loaded says so; the shell stays and „Noch mal vers
   await expect(page.getByRole("main")).toContainText("Diese Ansicht ließ sich nicht anzeigen.");
   await expect(page.locator(".sb-site-nav a")).toHaveText(["Meine Wände", "Einstellungen"]);
   await page.unroute(LAZY_VIEW);
-  await page.getByRole("button", { name: "Noch mal versuchen" }).click();
+  await page.getByRole("button", { name: "Seite noch mal laden" }).click();
   await expect(heading).toHaveText("Einstellungen");
 });
 

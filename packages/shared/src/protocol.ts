@@ -65,6 +65,7 @@ z.config({ jitless: true });
 // that can be taken back in `sync` (`mergeRun`).
 // „KI-Zusammenfassung“ (PLAN.md 7.2, no. 39, domain/summary.ts) brought the wall's summary in `sync`, the
 // moderation's `admin.summary.set` (a summary, or none to take it away) and `summary.changed`.
+// `delete.undo` (domain/undo.ts) brings back a deleted note or group; the browsers hear it as one that is made.
 
 // The version of these frames. A deploy disconnects every socket, and a tab that reconnects still runs the old
 // script: the worker names its version in every `sync`, and a browser that reads another one asks for a reload
@@ -562,6 +563,10 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
   // The frame goes, its notes stay where they lie, without a group.
   z.object({ type: z.literal("group.delete"), opId: hexIdSchema, groupId: hexIdSchema }),
 
+  // „Rückgängig“ of a deletion: the note or the group comes back as it was. Only for whoever deleted it, and only while
+  // the wall still keeps it (domain/undo.ts). It is told as a note or a group that is made, whole.
+  z.object({ type: z.literal("delete.undo"), opId: hexIdSchema, id: hexIdSchema }),
+
   // The moderation's: to another step of the agenda, forward, back or past one (domain/flow.ts). `from` is the step
   // the command was made in: sent a second time it finds its work done, made for a step the wall has left it is
   // refused (`STALE`). A move to a step that shows the hidden notes is revealing: everybody gets the notes they did
@@ -751,6 +756,9 @@ export type ContentCommand = Extract<
       | "admin.arrange.undo";
   }
 >;
+
+/** „Rückgängig“ of a deleted note or group (domain/undo.ts). */
+export type UndoCommand = Extract<ClientCommand, { type: "delete.undo" }>;
 
 /** The moderation's merge of notes that say the same, and taking it back (domain/merge.ts). */
 export type MergeCommand = Extract<ClientCommand, { type: "admin.notes.merge" }>;

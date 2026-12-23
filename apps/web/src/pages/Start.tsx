@@ -2,7 +2,7 @@
 // sentence and the primary action; everything else follows in sections: what a wall is, with a picture of one,
 // how a brainstorming goes, why, questions and answers, and the invitation again. A browser that has been on a wall
 // finds the way back onto it right under the action. The action appears at both ends of the page and leads to the
-// same form; the second one is outlined: one primary action per view.
+// same form; the second one is secondary: one primary action per view.
 //
 // Every claim of the first section is a link to the answer that carries its caveats („Gespeichert in der EU“ is
 // only honest next to the answer that says where the connection ends and where the AI computes). The texts say what
