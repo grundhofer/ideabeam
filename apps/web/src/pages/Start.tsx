@@ -96,7 +96,7 @@ export default function Start() {
           </h1>
           <p className="sb-page-lead__text app-measure">{t("landing.lede")}</p>
           <p>
-            <Link className="sb-primary-action" to="/neu">
+            <Link className="sb-primary-action" to="/neu" data-sb-light="calm">
               <Icon name="plus" />
               <span className="sb-primary-action__label">{t("new.title")}</span>
             </Link>
