@@ -4,7 +4,7 @@
 // of one, nothing that tells who wrote. A reconnect in the middle of the writing reveals nothing and loses nothing.
 // And the clock reads the same minute in every browser, also in one whose own clock is wrong.
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { enter, note, QUESTION, writeNote } from "./app";
+import { enter, note, QUESTION, toast, writeNote } from "./app";
 
 test.use({ reducedMotion: "reduce", colorScheme: "light" });
 
@@ -91,7 +91,12 @@ test("while the notes are hidden nothing of A's notes is in B's WebSocket frames
   const annaIds = await noteIds(page);
   expect(annaIds).toHaveLength(3);
   await page.keyboard.press("Delete");
-  await page.locator('#app-dlg-note button[value="confirm"]').click();
+  await expect(page.locator(".app-note[data-note]")).toHaveCount(2);
+  // brought back and deleted again: the texts of both ways are among the frames searched below
+  await toast(page).getByRole("button", { name: "Rückgängig" }).click();
+  await expect(page.locator(".app-note[data-note]")).toHaveCount(3);
+  await note(page, `${SECRET} drei: wird gleich gelöscht`).click();
+  await page.keyboard.press("Delete");
   await expect(page.locator(".app-note[data-note]")).toHaveCount(2);
   // Ben writes too: his note is his alone
   await writeNote(ben.page, "Bens Zettel: mehr Pausen");
@@ -147,10 +152,10 @@ test("while the notes are hidden nothing of A's notes is in B's WebSocket frames
   }
   // what stands in for a change Ben may not read: its number and how many notes are hidden, nothing else
   const occupancy = parsed(ben.frames).filter((frame) => frame.type === "wall.occupancy");
-  // (Anna's second note, its new text, its move, her third note and its end)
-  expect(occupancy).toHaveLength(5);
+  // (Anna's second note, its new text, its move, her third note, its end, its return and its end again)
+  expect(occupancy).toHaveLength(7);
   for (const frame of occupancy) expect(Object.keys(frame).sort()).toEqual(["hidden", "seq", "type"]);
-  expect(occupancy.map((frame) => frame.hidden)).toEqual([2, 2, 2, 3, 2]);
+  expect(occupancy.map((frame) => frame.hidden)).toEqual([2, 2, 2, 3, 2, 3, 2]);
   // the snapshots: a number in place of the others' notes
   expect(parsed(ben.frames).find((frame) => frame.type === "sync")).toMatchObject({
     step: 0,

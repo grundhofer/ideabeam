@@ -16,7 +16,6 @@
     "undo": "Rückgängig",
     "missing": "{{label}} fehlt.",
     "tooLong": "{{label}} ist zu lang. Höchstens {{max}}\u00a0Zeichen.",
-    "retry": "Noch mal versuchen",
     "discard": "Verwerfen",
     "optional": "(optional)",
     "yourName": "Dein Name",
@@ -33,11 +32,6 @@
     "systemIsOn": "Hell oder Dunkel folgt dem System.",
     "lightIsOn": "Hell ist an.",
     "darkIsOn": "Dunkel ist an.",
-    "tone": "Farbton",
-    "cool": "Kühl",
-    "warm": "Warm",
-    "coolIsOn": "Farbton Kühl ist an.",
-    "warmIsOn": "Farbton Warm ist an.",
     "language": "Sprache"
   },
   "commands": {
@@ -45,7 +39,6 @@
     "search": "Befehl oder Einstellung suchen",
     "places": "Orte",
     "look": "Darstellung",
-    "warm": "Farbton Warm",
     "move": "wechseln",
     "run": "ausführen",
     "close": "schließen",
@@ -190,15 +183,16 @@
     "made": "Angelegt am {{date}}",
     "more": "Mehr zu „{{question}}“",
     "remove": "Aus der Liste entfernen",
-    "removeTitle": "Wand aus der Liste entfernen?",
-    "removeText": "„{{question}}“ verschwindet aus der Liste dieses Geräts. Die Wand selbst bleibt, wie sie ist; wer du dort warst, weiß dieses Gerät danach nicht mehr.",
-    "removeTextAdmin": "„{{question}}“ verschwindet aus der Liste dieses Geräts. Die Wand selbst bleibt, wie sie ist; wer du dort warst, weiß dieses Gerät danach nicht mehr, und es moderiert die Wand nicht mehr.",
-    "removeConfirm": "Entfernen"
+    "removed": "Wand aus der Liste entfernt.",
+    "removedSome": "{{count}} Wände aus der Liste entfernt.",
+    "removedAdmin": "Wand aus der Liste entfernt. Dieses Gerät moderiert sie nicht mehr."
   },
   "new": {
+    "retry": "Wand noch mal anlegen",
     "title": "Neue Wand",
     "submit": "Wand anlegen",
     "question": "Frage",
+    "waiting": "Erst Frage eingeben",
     "questionHelp": "Etwa „Was hält uns auf?“. Sie ist der Titel der Wand.",
     "method": "Methode",
     "minutes_one": "≈ 1\u00a0Min.",
@@ -256,12 +250,15 @@
     "saidAdded": "Methode {{n}} ist angehängt. Wähle sie unten aus."
   },
   "join": {
+    "retry": "Noch mal beitreten",
     "title": "Beitreten",
     "joining": "Beitritt läuft …",
     "taken": "Diesen Namen hat schon jemand auf der Wand. Nimm einen anderen, etwa mit dem Anfang deines Nachnamens.",
-    "full": "Die Wand ist voll. Versuch es später noch mal."
+    "full": "Die Wand ist voll. Versuch es später noch mal.",
+    "waiting": "Erst Namen eingeben"
   },
   "wall": {
+    "retry": "Wand noch mal laden",
     "title": "Wand",
     "opening": "Wand wird geöffnet …",
     "unknownTitle": "Unbekannte Wand",
@@ -330,21 +327,40 @@
       "counted_one": "Ausgezählt: 1\u00a0Stimmzettel.",
       "counted_other": "Ausgezählt: {{count}}\u00a0Stimmzettel.",
       "submit": "Abgeben",
+      "submitted": "Abgegeben",
       "count": "Auszählen",
       "hint": "Niemand sieht deine Punkte, auch die Moderation nicht: Alle sehen nur das Ergebnis, wenn ausgezählt ist.",
       "said": "Ausgezählt. Platz 1: {{name}}.",
       "saidNone": "Ausgezählt. Es hat niemand abgestimmt.",
       "saidConsent": "Ausgezählt. Zustimmung: {{agree}}, kann damit leben: {{live}}, Einwand: {{object}}."
     },
+    "missing": {
+      "dots": "Erst Punkte vergeben",
+      "approval": "Erst etwas wählen",
+      "rank": "Erst etwas wählen",
+      "score": "Erst Werte eintragen",
+      "consent": "Erst eine Antwort wählen",
+      "consentReason": "Erst den Einwand begründen",
+      "estimate": "Erst eine Zahl eingeben"
+    },
+    "early": {
+      "countTitle": "Trotzdem auszählen?",
+      "countText_one": "1 Person hat noch nicht abgegeben. Nach dem Auszählen geht das nicht mehr.",
+      "countText_other": "{{count}} Personen haben noch nicht abgegeben. Nach dem Auszählen geht das nicht mehr.",
+      "roundTitle": "Trotzdem die nächste Runde?",
+      "roundText_one": "1 Person schreibt noch. Was noch nicht gesendet ist, kommt nicht auf das Blatt.",
+      "roundText_other": "{{count}} Personen schreiben noch. Was noch nicht gesendet ist, kommt nicht auf das Blatt.",
+      "wait": "Noch warten"
+    },
     "step": {
-      "positionNext": "Schritt {{n}} von {{of}}: {{name}} · danach {{next}}",
-      "positionLast": "Schritt {{n}} von {{of}}: {{name}} · der letzte Schritt",
+      "of": "Schritt {{n}} von {{of}}",
+      "done": "erledigt:",
+      "item": "Methode {{n}} von {{of}} · {{name}}",
       "said": "Schritt {{n}} von {{of}}: {{name}}.",
       "forward": "Weiter: {{name}}",
       "back": "Zurück: {{name}}",
       "method": "{{name}}: {{short}}",
-      "itemNext": "Methode {{item}} von {{items}} · {{method}} · Schritt {{n}} von {{of}}: {{name}} · danach {{next}}",
-      "itemLast": "Methode {{item}} von {{items}} · {{method}} · Schritt {{n}} von {{of}}: {{name}} · der letzte Schritt",
+      "methodNumber": "Methode {{n}}",
       "nextMethod": "Methode {{n}}: {{name}}",
       "saidItem": "Methode {{item}} von {{items}}: {{method}}. {{short}} Schritt {{n}} von {{of}}: {{name}}.",
       "prompt": "Frage dieser Methode: {{prompt}}"
@@ -575,8 +591,6 @@
     "placeholder": "Deine Idee",
     "length": "{{used}} von {{max}}\u00a0Zeichen",
     "own": "Deiner",
-    "deleteTitle": "Zettel löschen?",
-    "deleteText": "„{{text}}“ wird für alle gelöscht. Das lässt sich nicht rückgängig machen.",
     "move": "Verschieben nach …",
     "inGroup": "in „{{group}}“",
     "more": "Mehr zu „{{text}}“"
@@ -592,6 +606,13 @@
     "out_one": "Der Zettel liegt jetzt ohne Gruppe.",
     "out_other": "{{count}}\u00a0Zettel liegen jetzt ohne Gruppe."
   },
+  "undo": {
+    "notes_one": "Zettel gelöscht.",
+    "notes_other": "{{count}} Zettel gelöscht.",
+    "groups_one": "Gruppe gelöscht.",
+    "groups_other": "{{count}} Gruppen gelöscht.",
+    "mixed": "{{count}} Einträge gelöscht."
+  },
   "group": {
     "new": "Neue Gruppe",
     "untitled": "Ohne Titel",
@@ -603,7 +624,6 @@
     "deleteTitle": "Gruppe löschen?",
     "deleteText_one": "„{{title}}“ wird für alle gelöscht. Der Zettel darin bleibt auf der Wand, ohne Gruppe. Das lässt sich nicht rückgängig machen.",
     "deleteText_other": "„{{title}}“ wird für alle gelöscht. Die {{count}}\u00a0Zettel darin bleiben auf der Wand, ohne Gruppe. Das lässt sich nicht rückgängig machen.",
-    "deleteTextEmpty": "„{{title}}“ wird für alle gelöscht. Es liegen keine Zettel darin. Das lässt sich nicht rückgängig machen.",
     "option": "Gruppe „{{title}}“, {{notes}}",
     "made": "Gruppe angelegt.",
     "madeAround_one": "Gruppe um 1\u00a0Zettel angelegt.",
@@ -801,6 +821,8 @@
     "staleStep": "Die Wand war im selben Moment schon in einem anderen Schritt: Dein Wechsel wurde nicht übernommen. Oben steht, wo sie jetzt ist.",
     "daySpent": "Die Wand hat heute so viel gespeichert, wie eine Wand an einem Tag darf: Deine Änderung wurde nicht übernommen. Ab {{time}}\u00a0Uhr geht es weiter.",
     "notAdmin": "Das darf nur die Moderation.",
+    "undoGone": "Das liegt zu lange zurück: Die Wand hebt Gelöschtes fünf Minuten auf.",
+    "undoPhase": "In diesem Schritt nimmt die Wand keine Zettel an. Zurückholen geht hier nicht.",
     "rateLimit": "Das waren zu viele Änderungen auf einmal: Die letzte wurde nicht übernommen. Warte einen Moment und mach sie noch mal.",
     "lost": "Ohne Verbindung haben sich zu viele Änderungen gestaut: Die älteste wurde zurückgenommen.",
     "phaseArrange": "Geordnet wird erst, wenn die Zettel aufgedeckt sind.",
@@ -902,6 +924,10 @@
     "title": "Einstellungen",
     "motion": "Bewegung immer reduzieren",
     "motionHelp": "Neues erscheint dann ohne Bewegung, es wird nur eingeblendet. Gilt auch, wenn das Gerät Bewegung zulässt.",
+    "light": "Licht am Hauptknopf",
+    "lightHelp": "Der Schein zeigt, wo es weitergeht. Ohne ihn bleibt alles bedienbar.",
+    "hand": "Hauptknopf links",
+    "handHelp": "Für die linke Hand: Der Hauptknopf steht links statt rechts.",
     "about": "Über",
     "version": "Version",
     "sender": "Ein Werkzeug von",
@@ -936,7 +962,7 @@
   "error": {
     "title": "Fehler",
     "text": "Diese Ansicht ließ sich nicht anzeigen. Lade die Seite noch einmal.",
-    "retry": "Noch mal versuchen"
+    "retry": "Seite noch mal laden"
   },
   "rank": {
     "heading_one": "Deine Rangfolge: 1 Platz",
@@ -1171,9 +1197,9 @@
   },
   "customTemplate": {
     "name": "Eigene Felder",
-    "short": "2 bis 8 Felder, die du selbst benennst, jedes mit einem Hinweis, was hineingehört, wenn du magst.",
+    "short": "2 bis 8\u00a0Felder, die du selbst benennst, jedes mit einem Hinweis, was hineingehört, wenn du magst.",
     "legend": "Deine Felder",
-    "help": "{{min}} bis {{max}} Felder. Jedes braucht einen Titel; der Hinweis ist freiwillig und steht in einem leeren Feld. Titel und Hinweise speichert die Wand, und mit „In Felder ordnen“ gehen sie an die KI.",
+    "help": "{{min}} bis {{max}}\u00a0Felder. Jedes braucht einen Titel; der Hinweis ist freiwillig und steht in einem leeren Feld. Titel und Hinweise speichert die Wand, und mit „In Felder ordnen“ gehen sie an die KI.",
     "fromLabel": "Mit einer Vorlage beginnen",
     "fromNone": "Vorlage wählen",
     "fromApply": "In die Felder kopieren",
@@ -1185,7 +1211,7 @@
     "down": "Nach unten: Feld {{n}}",
     "remove": "Entfernen: Feld {{n}}",
     "add": "Feld hinzufügen",
-    "full": "Höchstens {{max}} Felder: Entferne eines, um ein anderes hinzuzufügen.",
+    "full": "Höchstens {{max}}\u00a0Felder: Entferne eines, um ein anderes hinzuzufügen.",
     "emptyState": "Leer.",
     "untitled": "Feld {{n}}",
     "saidMoved": "Das Feld ist jetzt Feld {{n}} von {{of}}.",
@@ -1260,9 +1286,7 @@
     "groups": "Zusammenfassung je Gruppe",
     "groupLabel": "Zusammenfassung der KI:",
     "remove": "Zusammenfassung entfernen",
-    "removeTitle": "Zusammenfassung entfernen?",
-    "removeText": "Die Zusammenfassung verschwindet für alle auf der Wand und aus der Markdown-Datei. Das lässt sich nicht rückgängig machen; eine neue schreibt die KI nur in einem neuen Lauf.",
-    "removeConfirm": "Entfernen",
+    "removed": "Zusammenfassung entfernt.",
     "saidTaken": "Die Moderation hat eine Zusammenfassung der KI übernommen.",
     "saidRemoved": "Die Zusammenfassung wurde entfernt.",
     "saidDiscarded": "Vorschlag verworfen. Die Wand ist, wie sie war.",

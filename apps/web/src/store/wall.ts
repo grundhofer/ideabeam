@@ -30,6 +30,7 @@ import {
   type TemplateCommand,
   type TemplateRequest,
   type TurnCommand,
+  type UndoCommand,
   type UnmergeCommand,
   type WallState,
   type WallSummary,
@@ -49,7 +50,8 @@ export type Refusal = "NAME_TAKEN" | "WALL_FULL";
  *  moderation's step moves (revealing among them), the controls of the writing's clock and counting a vote; and
  *  everybody's ballot, which shows as stored once the wall has stored it (stage M2); the moderation's teams and the
  *  switch of a step's moving on by itself (stage M4). „Brainwriting 6-3-5“: everybody's ideas of a round, which show
- *  as sent once the wall has stored them, and the moderation's „Nächste Runde“. */
+ *  as sent once the wall has stored them, and the moderation's „Nächste Runde“. And „Rückgängig“ of a deletion: the
+ *  wall alone holds what was deleted. */
 type FlowCommand =
   | StepCommand
   | ClockCommand
@@ -65,7 +67,8 @@ type FlowCommand =
   | CategoriesCommand
   | MergeCommand
   | UnmergeCommand
-  | SummaryCommand;
+  | SummaryCommand
+  | UndoCommand;
 
 /** A change of this browser that the wall did not take, and so is taken back: the reason, and the kind of command
  *  it was (null: neither a change of the wall's content nor a step of its flow). Beside the wall's own reasons:
@@ -197,6 +200,8 @@ type Live = {
   mergeNotes(command: MergeCommand): void;
   /** The moderation's „Rückgängig“ of the last merge. */
   undoMerge(runId: string): void;
+  /** „Rückgängig“ of a deleted note or group: it shows once the wall has given it back. */
+  undoDelete(id: string): void;
   /** The moderation's summary of the wall as it takes it over from the AI's preview, or none: takes it away (PLAN.md
    *  7.2, no. 39). Nothing shows before the wall has said so, to everyone at once. */
   setSummary(summary: WallSummary | null): void;
@@ -506,6 +511,9 @@ export const useWall = create<Live>()((set, get) => {
     },
     undoMerge(runId) {
       ask({ type: "admin.merge.undo", opId: generateHexId(), runId });
+    },
+    undoDelete(id) {
+      ask({ type: "delete.undo", opId: generateHexId(), id });
     },
     look() {
       set((live) => ({ now: workerTime(Date.now(), live.skew) }));

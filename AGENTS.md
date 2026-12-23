@@ -201,7 +201,7 @@ there is one.
 - **Kind:** web app. Its rules beyond the core: `<kit>/design/platforms/webapp.md`. Its technology plan:
   `templates/webapp-vite/BLUEPRINT.md` in the private `grundhofer/sebaro-foundry` (read with `gh`); the copy this
   product started from is [`apps/web/BLUEPRINT.md`](apps/web/BLUEPRINT.md).
-- **Before any UI work** read `<kit>/design/KERN.md` (31 core rules) and pick the view type of the screen in
+- **Before any UI work** read `<kit>/design/KERN.md` (24 core rules) and pick the view type of the screen in
   `<kit>/design/views.md`. The product's views with their types: [`docs/ANSICHTEN.md`](docs/ANSICHTEN.md).
 - **The sebaro copy** is `apps/web/src/sebaro`. Never edit it. Parts and tokens come from there; what is missing
   is built beside it.

@@ -309,7 +309,7 @@ const screens: Screen[] = [
     prepare: used(),
   },
   {
-    // the menu of a row: the wall leaves the list of this device, after a question
+    // the menu of a row: the wall leaves the list of this device
     name: "waende-menue",
     path: "/waende",
     heading: "Meine Wände",
@@ -320,7 +320,7 @@ const screens: Screen[] = [
     name: "waende-entfernen",
     path: "/waende",
     heading: "Meine Wände",
-    overlay: "app-dlg-wall",
+    overlay: "app-toast",
     prepare: used(press(`Mehr zu „${QUESTION}“`), item("Aus der Liste entfernen")),
   },
   {
@@ -420,7 +420,7 @@ const screens: Screen[] = [
       (page) => page.fill("#app-f-question", LONG_QUESTION),
       submit,
       (page) => expect(page.locator("#app-form [role=alert]")).toContainText("Die Wand ließ sich nicht anlegen."),
-      (page) => expect(page.locator('#app-form button[type="submit"]')).toHaveText("Noch mal versuchen"),
+      (page) => expect(page.locator('#app-form button[type="submit"]')).toHaveText("Wand noch mal anlegen"),
     ),
   },
   {
@@ -468,7 +468,7 @@ const screens: Screen[] = [
       submit,
       (page) =>
         expect(page.locator("#app-form [role=alert]")).toHaveText("Die Wand ist voll. Versuch es später noch mal."),
-      (page) => expect(page.locator('#app-form button[type="submit"]')).toHaveText("Noch mal versuchen"),
+      (page) => expect(page.locator('#app-form button[type="submit"]')).toHaveText("Noch mal beitreten"),
     ),
   },
   {
@@ -795,11 +795,11 @@ const screens: Screen[] = [
     ),
   },
   {
-    // the question before a note is deleted: what is lost
+    // a note is deleted at once: the toast says so, with „Rückgängig“
     name: "wand-zettel-loeschen",
     path: "/",
     heading: QUESTION,
-    overlay: "app-dlg-note",
+    overlay: "app-toast",
     prepare: withOwnNote(press("Löschen")),
   },
   {
@@ -1077,7 +1077,7 @@ const screens: Screen[] = [
   },
   {
     // the time is up: the wall says so and nothing locks; the moderation still decides, and five minutes more is
-    // the clock's one outlined action
+    // the clock's one secondary action
     name: "wand-uhr-um",
     path: "/",
     heading: QUESTION,
@@ -1827,7 +1827,8 @@ const screens: Screen[] = [
       (page) => enterConsent(page),
       (page) => page.getByRole("radio", { name: "Einwand", exact: true }).check(),
       (page) => expect(page.getByLabel("Begründung des Einwands")).toBeVisible(),
-      (page) => expect(page.locator(".sb-primary-action")).toHaveText("Abgeben"),
+      // an objection without its reason: the primary action says what it waits for
+      (page) => expect(page.locator(".sb-primary-action")).toHaveText("Erst den Einwand begründen"),
     ),
   },
   {
@@ -2405,11 +2406,11 @@ const summaryScreens: Screen[] = [
     ),
   },
   {
-    // „Mehr“ → „Zusammenfassung entfernen“: what is lost
+    // „Mehr“ → „Zusammenfassung entfernen“: gone at once, with „Rückgängig“
     name: "wand-zusammenfassung-entfernen",
     path: "/",
     heading: QUESTION,
-    overlay: "app-dlg-summary-remove",
+    overlay: "app-toast",
     prepare: onAiGroups("surface", takeSummary, press("Mehr"), item("Zusammenfassung entfernen")),
   },
   {

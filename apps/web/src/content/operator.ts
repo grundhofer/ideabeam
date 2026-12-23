@@ -27,11 +27,11 @@ export const OPERATOR: Operator = {
 };
 
 /** The day the privacy notice was last changed, as an ISO date: its date line. */
-export const NOTICE_DATE = "2026-11-26";
+export const NOTICE_DATE = "2026-12-23";
 
 /** The day the accessibility statement was written against the checks of that day's code, as an ISO date: its date
  *  line. A change of what the statement says (a check added, a limitation found or removed) moves it. */
-export const STATEMENT_DATE = "2026-11-26";
+export const STATEMENT_DATE = "2026-12-23";
 
 /** The day the operator read the three legal texts (imprint, privacy notice, accessibility statement) and released
  *  them, as an ISO date. Until then they are a draft: the wording was checked against what the app does, not by its

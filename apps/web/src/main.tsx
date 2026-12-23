@@ -20,6 +20,14 @@ const Licences = lazy(() => import("./pages/Licences"));
 const Legal = lazy(() => import("./pages/Legal"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
+// The setting „Farbton“ is gone. A browser that still holds its key has it removed, so the privacy notice, which no
+// longer lists it, stays true.
+try {
+  localStorage.removeItem("sb-tone");
+} catch {
+  // storage blocked: nothing was stored either
+}
+
 // A new view is one line here and a <View> in src/pages/.
 const views: RouteObject[] = [
   { index: true, element: <StartPage /> },

@@ -4,7 +4,21 @@
 // headings and rows and changes it the same way; and all of it goes by keyboard alone.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
-import { enter, frame, frameOf, ground, GROUPS, lookAt, note, NOTES, placeOf, QUESTION, row } from "./app";
+import {
+  enter,
+  frame,
+  frameOf,
+  ground,
+  GROUPS,
+  lookAt,
+  note,
+  NOTES,
+  placeOf,
+  pressStill,
+  QUESTION,
+  row,
+  toast,
+} from "./app";
 
 test.use({ reducedMotion: "reduce", colorScheme: "light", viewport: { width: 1440, height: 1000 } });
 
@@ -500,16 +514,16 @@ test("a group is made, named, moved with its notes, resized and deleted with the
   await expect(frame(clara, "Abstimmung")).toHaveCount(0);
   await expect(note(clara, "Weniger Termine")).toHaveCount(1);
   await expect(sentence(clara)).toHaveText("2 Zettel und 1 leere Gruppe. 2 Personen sind da.");
-  // an empty group says so in its question
+  // an empty group goes at once, for everybody, and „Rückgängig“ brings it back
   await frame(page, "Werkzeuge").locator(".app-group__head").click();
   await tool(page, "Gruppe löschen").click();
-  await expect(ask).toContainText("„Werkzeuge“ wird für alle gelöscht. Es liegen keine Zettel darin.");
-  await ask.locator('button[value="cancel"]').click();
-  await expect(frame(page, "Werkzeuge")).toHaveCount(1);
-  // and when it goes, the sentence speaks of no notes
+  await expect(ask).toBeHidden();
+  await expect(toast(page)).toContainText("Gruppe gelöscht.");
+  await expect(frame(clara, "Werkzeuge")).toHaveCount(0);
+  await toast(page).getByRole("button", { name: "Rückgängig" }).click();
+  await expect(frame(clara, "Werkzeuge")).toHaveCount(1);
+  await frame(page, "Werkzeuge").locator(".app-group__head").click();
   await tool(page, "Gruppe löschen").click();
-  await ask.locator('button[value="confirm"]').click();
-  await expect(said(page)).toHaveText("Gruppe gelöscht.");
   await expect(sentence(clara)).toHaveText("2 Zettel. 2 Personen sind da.");
   await clara.context().close();
 });
@@ -771,7 +785,7 @@ test("the list shows the same wall: groups as headings, notes as rows; every act
   await expect(page.getByRole("button", { name: "Neuer Zettel", exact: true })).toBeFocused();
 
   // its text: only its writer's. Anna wrote „Weniger Termine“, Ben the others
-  await menu("Weniger Termine").click();
+  await pressStill(menu("Weniger Termine"));
   await expect(item("Bearbeiten")).toBeVisible();
   await item("Bearbeiten").click();
   await expect(text).toHaveValue("Weniger Termine");
@@ -781,7 +795,7 @@ test("the list shows the same wall: groups as headings, notes as rows; every act
   await expect(menu("Weniger Termine ohne Ergebnis")).toBeFocused();
 
   // „Verschieben nach …“: the row stands under the group's heading, and on the surface the note lies in the frame
-  await menu("Weniger Termine ohne Ergebnis").click();
+  await pressStill(menu("Weniger Termine ohne Ergebnis"));
   await item("Verschieben nach …").click();
   const dialog = page.locator("#app-dlg-move");
   await expect(dialog.getByRole("radio", { name: "Keine Gruppe" })).toBeChecked();
@@ -795,12 +809,11 @@ test("the list shows the same wall: groups as headings, notes as rows; every act
       holds(await frameOf(frame(clara, "Werkzeuge")), await placeOf(note(clara, "Weniger Termine ohne Ergebnis"))),
     )
     .toBe(true);
-  // somebody else's note: no „Bearbeiten“; the moderation may delete it, after the question
-  await menu("Mehr Pausen").click();
+  // somebody else's note: no „Bearbeiten“; the moderation may delete it, at once
+  await pressStill(menu("Mehr Pausen"));
   await expect(item("Bearbeiten")).toHaveCount(0);
   await item("Löschen").click();
-  await expect(page.locator("#app-dlg-note")).toContainText("„Mehr Pausen“ wird für alle gelöscht.");
-  await page.locator('#app-dlg-note button[value="confirm"]').click();
+  await expect(toast(page)).toContainText("Zettel gelöscht.");
   await expect(note(clara, "Mehr Pausen")).toHaveCount(0);
   // the group it stood in is empty now, and says so
   await expect(headings(page)).toHaveText(["Abstimmung 3", "Werkzeuge 3", "Ohne Titel 0", "Ohne Gruppe 1"]);
@@ -888,7 +901,7 @@ test("writing in the list leaves the page where it stood, or as near to it as ke
 }) => {
   // a phone on which a short list fits the window, and the field of a new note under it does not: the field with its
   // label and its two actions is three rows high
-  const context = await browser.newContext({ viewport: { width: 390, height: 760 }, reducedMotion: "reduce" });
+  const context = await browser.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: "reduce" });
   const page = await context.newPage();
   await page.goto("/");
   await enter(page, { hidden: false, view: "list" });

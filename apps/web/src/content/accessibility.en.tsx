@@ -107,9 +107,10 @@ export function AccessibilityEn() {
       <h3>Light or dark, language</h3>
       <p>
         On your first visit {app} follows your system's setting, light or dark. Outside a wall the “Light or dark”
-        button in the page header switches, on a wall the “More” menu; there and in the settings you also find the tone
-        “Cool” or “Warm”. You switch the language with “DE / EN” in the page header or in a wall's “More” menu, without
-        a reload. {app} stores these choices in your browser (see <Link to="/datenschutz">Privacy</Link>).
+        button in the page header switches, on a wall the “More” menu. In the settings you switch off the light on the
+        main button and move the main button to the left, for the left hand. You switch the language with “DE / EN” in
+        the page header or in a wall's “More” menu, without a reload. {app} stores these choices in your browser (see{" "}
+        <Link to="/datenschutz">Privacy</Link>).
       </p>
 
       <h3>Result and link</h3>

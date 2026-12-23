@@ -8,7 +8,7 @@
 // method), apps/worker/test/teams.test.ts.
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Download, type Locator, type Page } from "@playwright/test";
-import { frame, frameOf, know, makeWall, note, openMore, placeOf, writeNote, type Frame } from "./app";
+import { expectStep, type Frame, frame, frameOf, know, makeWall, note, openMore, placeOf, writeNote } from "./app";
 
 test.use({ reducedMotion: "reduce", colorScheme: "light", viewport: { width: 1440, height: 900 } });
 
@@ -99,9 +99,8 @@ test("ACCEPTANCE: four browsers through an agenda of 1-2-4-Alle and „Annahmen 
   const byName = (name: string) => people.find((person) => person.name === name) as Person;
 
   // 1. „1-2-4-Alle“: alone, nobody reads anybody else
-  await expect(position(page)).toHaveText(
-    "Methode 1 von 2 · 1-2-4-Alle · Schritt 1 von 4: Allein nachdenken und notieren · danach Zu zweit austauschen",
-  );
+  await expect(position(page)).toHaveText("Methode 1 von 2 · 1-2-4-Alle");
+  await expectStep(page, "Schritt 1 von 4", "Allein nachdenken und notieren", "Zu zweit austauschen");
   for (const person of people) await writeNote(person.page, IDEA[person.name] as string);
   for (const person of people) await expect(notes(person.page)).toHaveCount(1);
 
@@ -156,9 +155,8 @@ test("ACCEPTANCE: four browsers through an agenda of 1-2-4-Alle and „Annahmen 
   await forward(page, "Jede Vierergruppe stellt eine Kernidee vor");
   await page.getByRole("button", { name: "Aufdecken", exact: true }).click();
   for (const person of people) {
-    await expect(position(person.page)).toHaveText(
-      "Methode 1 von 2 · 1-2-4-Alle · Schritt 4 von 4: Jede Vierergruppe stellt eine Kernidee vor · danach Methode 2: Annahmen prüfen",
-    );
+    await expect(position(person.page)).toHaveText("Methode 1 von 2 · 1-2-4-Alle");
+    await expectStep(person.page, "Schritt 4 von 4", "Jede Vierergruppe stellt eine Kernidee vor", null);
     await expect(teamLine(person.page)).toHaveCount(0);
     await expect(notes(person.page)).toHaveCount(5);
   }
@@ -166,9 +164,8 @@ test("ACCEPTANCE: four browsers through an agenda of 1-2-4-Alle and „Annahmen 
   // 2. „Annahmen prüfen“: its five fields for everybody, below every note of the first method
   await forward(page, "Methode 2: Annahmen prüfen");
   for (const person of people) {
-    await expect(position(person.page)).toHaveText(
-      "Methode 2 von 2 · Annahmen prüfen · Schritt 1 von 6: Annahmen je Feld sammeln · danach Aufdecken und bündeln",
-    );
+    await expect(position(person.page)).toHaveText("Methode 2 von 2 · Annahmen prüfen");
+    await expectStep(person.page, "Schritt 1 von 6", "Annahmen je Feld sammeln", "Aufdecken und bündeln");
     for (const field of FIELDS) await expect(frame(person.page, field)).toHaveCount(1);
     await expect(notes(person.page)).toHaveCount(5);
   }
@@ -243,7 +240,7 @@ test("ACCEPTANCE: four browsers through an agenda of 1-2-4-Alle and „Annahmen 
   await expect(byName("Dora").page.locator("[data-action]")).toContainText(
     "Festgelegt · Wer: Vertrieb · Bis wann: Freitag",
   );
-  await expect(position(page)).toContainText("Schritt 6 von 6: Tests vorstellen und festlegen · der letzte Schritt");
+  await expectStep(page, "Schritt 6 von 6", "Tests vorstellen und festlegen", null);
 
   // the export: a section each, the first method's notes and teams in the first, the assumptions, the rating and the
   // action in the second; no name

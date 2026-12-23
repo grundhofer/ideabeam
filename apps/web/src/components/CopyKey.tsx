@@ -9,7 +9,7 @@ type Props = {
   text: string;
   /** in the wall's head: a quiet text action, on a phone its icon alone (the word stays for a screen reader) */
   quiet?: boolean;
-  /** a text action that shows its word at every width: in a dialog, beside its one outlined action */
+  /** a text action that shows its word at every width: in a dialog, beside its one secondary action */
   inline?: boolean;
 };
 

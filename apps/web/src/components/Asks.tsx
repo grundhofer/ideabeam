@@ -1,5 +1,5 @@
 // Asks.tsx: what a wall asks before it changes something for everyone, the same on the surface and in the list:
-// whether a note goes, whether a group goes (and what becomes of its notes), and where notes are to be moved to.
+// whether a group with notes in it goes (and what becomes of them), and where notes are to be moved to.
 // „Verschieben nach …“ is the way to move without dragging and without the arrow keys (WCAG 2.5.7): a dialog with
 // the wall's groups as radio rows, after sebaro's part „Drag and drop“.
 import { useEffect, type KeyboardEvent } from "react";
@@ -40,35 +40,8 @@ export function toldOfMove(
   return group === undefined ? null : t("move.into", { count: moves.length, group: titleOf(t, group) });
 }
 
-type NoteProps = {
-  /** the start of the note's text, or null: nothing is asked */
-  text: string | null;
-  onClose(confirmed: boolean): void;
-};
-
-/** „Zettel löschen?“: says what is lost. */
-export function DeleteNoteAsk({ text, onClose }: NoteProps) {
-  const { t } = useTranslation();
-  return (
-    <Dialog
-      id="app-dlg-note"
-      open={text !== null}
-      title={t("note.deleteTitle")}
-      text={t("note.deleteText", { text: text ?? "" })}
-      onClose={(value) => onClose(value === "confirm")}
-    >
-      <button className="sb-secondary-action" value="cancel" data-sb-dialog-cancel>
-        {t("common.cancel")}
-      </button>
-      <button className="sb-danger-action sb-danger-action--outlined" value="confirm">
-        {t("note.delete")}
-      </button>
-    </Dialog>
-  );
-}
-
 type GroupProps = {
-  /** the group's title as the wall shows it and how many notes lie in it, or null: nothing is asked */
+  /** the group's title as the wall shows it and how many notes lie in it, at least one; null: nothing is asked */
   group: { title: string; notes: number } | null;
   onClose(confirmed: boolean): void;
 };
@@ -82,17 +55,13 @@ export function DeleteGroupAsk({ group, onClose }: GroupProps) {
       id="app-dlg-group"
       open={group !== null}
       title={t("group.deleteTitle")}
-      text={
-        group !== null && group.notes > 0
-          ? t("group.deleteText", { title, count: group.notes })
-          : t("group.deleteTextEmpty", { title })
-      }
+      text={t("group.deleteText", { title, count: group?.notes ?? 1 })}
       onClose={(value) => onClose(value === "confirm")}
     >
       <button className="sb-secondary-action" value="cancel" data-sb-dialog-cancel>
         {t("common.cancel")}
       </button>
-      <button className="sb-danger-action sb-danger-action--outlined" value="confirm">
+      <button className="sb-danger-action" value="confirm">
         {t("wall.deleteConfirm")}
       </button>
     </Dialog>

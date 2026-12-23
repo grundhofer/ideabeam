@@ -286,7 +286,7 @@ Teilzugriff auf ein Dokument nicht sicher möglich ist.
 
 | Richtung | Nachrichten in v0.1 |
 |---|---|
-| Client → Server | `join`, `leave`, `resync`, `presence.editing`, `note.create`, `note.update`, `note.delete`, `notes.move` (1 bis 500), `group.create`, `group.update`, `group.delete`, `admin.phase.set`, `admin.arrange.apply`, `admin.arrange.undo`, `admin.role.set`, `admin.wall.keep`, `admin.wall.delete` |
+| Client → Server | `join`, `leave`, `resync`, `presence.editing`, `note.create`, `note.update`, `note.delete`, `delete.undo` („Rückgängig“ einer Löschung, höchstens fünf Minuten danach), `notes.move` (1 bis 500), `group.create`, `group.update`, `group.delete`, `admin.phase.set`, `admin.arrange.apply`, `admin.arrange.undo`, `admin.role.set`, `admin.wall.keep`, `admin.wall.delete` |
 | Server → Client | `sync`, `ack`, `reject`, `presence.*`, `roster.updated`, `note.created`, `note.updated`, `note.deleted`, `notes.moved`, `notes.revealed`, `wall.occupancy`, `group.created`, `group.updated`, `group.deleted`, `arrange.applied`, `arrange.undone`, `phase.changed`, `config.changed`, `wall.deleted`, `error` |
 
 `admin.arrange.apply` trägt das ganze Ergebnis in einer Nachricht: Gruppen mit Titel, Rahmen und Zettel-Kennungen,
@@ -400,7 +400,7 @@ kommen als Abweichung in die Produktdoku.
 | Einstellungen, Über | `settings`, `about` | keine |
 | Impressum, Datenschutz, Barrierefreiheit | `read` | keine |
 
-Der Rahmen folgt `webapp.md`: Kopfzeile mit Zeichen und Titel, Menü „Mehr“ (Hell oder Dunkel, Farbton, Sprache),
+Der Rahmen folgt `webapp.md`: Kopfzeile mit Zeichen und Titel, Menü „Mehr“ (Hell oder Dunkel, Sprache),
 Befehlspalette, Sprunglink, Fußzeile. Für die Fläche gilt das Bauteil „Collaboration“: Grund ohne Raster, Gruppen als
 Rahmen ohne Füllung, verdeckte Karte mit Zeichen und Wort, keine Farbe je Person.
 

@@ -6,7 +6,7 @@
 // packages/shared/test/m5.test.ts.
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Download, type Page } from "@playwright/test";
-import { know, makeWall, note, openMore, writeNote } from "./app";
+import { expectStep, know, makeWall, note, openMore, stepHere, writeNote } from "./app";
 
 test.use({ reducedMotion: "reduce", colorScheme: "light", viewport: { width: 1440, height: 900 } });
 
@@ -49,7 +49,6 @@ async function another(browser: Browser, address: string, name: string): Promise
   return { name, page, frames };
 }
 
-const stepLine = (page: Page) => page.locator(".app-state__step");
 const sentence = (page: Page) => page.locator(".app-state__sentence");
 const hint = (page: Page) => page.getByTestId("hint");
 /** The texts of the notes on the surface, without what the app adds beside a text (one's own mark, the place). */
@@ -91,7 +90,7 @@ test("ACCEPTANCE: „Stille Ideenrunde mit Rangfolge“ with two browsers; no fr
   const anna = await moderation(page, "Was soll das Team als Nächstes angehen?", "ideenrunde");
   const ben = await another(browser, page.url(), "Ben");
   await expect(page.getByTestId("method")).toContainText("Stille Ideenrunde mit Rangfolge: Alle sammeln still");
-  await expect(stepLine(page)).toHaveText("Schritt 1 von 5: Still sammeln · danach Reihum aufdecken");
+  await expectStep(page, "Schritt 1 von 5", "Still sammeln", "Reihum aufdecken");
   await expect(hint(ben.page)).toHaveText(
     "Schreibt still und jede und jeder für sich Ideen zur Frage auf, eine je Zettel.",
   );
@@ -142,9 +141,7 @@ test("ACCEPTANCE: „Stille Ideenrunde mit Rangfolge“ with two browsers; no fr
   // every note shown: „Weiter“, without asking
   await expect(page.locator(".sb-action-hint")).toHaveText("Alle Zettel sind aufgedeckt.");
   await forward(page, "Klären, ohne zu bewerten");
-  await expect(stepLine(ben.page)).toHaveText(
-    "Schritt 3 von 5: Klären, ohne zu bewerten · danach Die wichtigsten ranken",
-  );
+  await expectStep(ben.page, "Schritt 3 von 5", "Klären, ohne zu bewerten", "Die wichtigsten ranken");
   await forward(page, "Die wichtigsten ranken");
 
   // Ben ranks with the keyboard alone: chooses two, moves the second up, casts
@@ -185,7 +182,7 @@ test("ACCEPTANCE: „Stille Ideenrunde mit Rangfolge“ with two browsers; no fr
   // Borda over four places: Ben's first 4, his second 3, Anna's one 4
   await expect(page.locator(".app-results__row").nth(2)).toContainText("Anna: Doku aufräumen");
   await forward(page, "Ergebnis ansehen");
-  await expect(stepLine(ben.page)).toHaveText("Schritt 5 von 5: Ergebnis ansehen · der letzte Schritt");
+  await expectStep(ben.page, "Schritt 5 von 5", "Ergebnis ansehen", null);
 
   const text = await saved(ben.page);
   expect(text).toContain("**Stille Ideenrunde mit Rangfolge:** Alle sammeln still");
@@ -203,7 +200,7 @@ test("ACCEPTANCE: „Scheitern vorwegdenken“ with two browsers: the plan with 
   test.setTimeout(90_000);
   const anna = await moderation(page, "Plan: Umzug in die neue Cloud bis März", "scheitern");
   const ben = await another(browser, page.url(), "Ben");
-  await expect(stepLine(page)).toHaveText("Schritt 1 von 5: Plan vorstellen · danach Gründe aufschreiben");
+  await expectStep(page, "Schritt 1 von 5", "Plan vorstellen", "Gründe aufschreiben");
   // the plan is presented: nobody writes, and Ben has nothing to press
   await expect(ben.page.getByRole("button", { name: "Neuer Zettel" })).toHaveCount(0);
   await expect(ben.page.locator(".sb-primary-action")).toHaveCount(0);
@@ -287,6 +284,7 @@ test("ACCEPTANCE: „Rückblick nach Ziel und Daten“ with two browsers through
   await ben.page.getByRole("button", { name: "Einen Punkt mehr: Reviews zu zweit" }).click();
   await ben.page.getByRole("button", { name: "Abgeben", exact: true }).click();
   await expect(sentence(page)).toHaveText("Noch nicht abgegeben. 1 von 2 haben abgegeben.");
+  // only the moderation itself is still open: no question first
   await page.getByRole("button", { name: "Auszählen", exact: true }).click();
   await expect(ben.page.locator(".app-results__row").first()).toContainText("Reviews zu zweit");
   await forward(page, "Bis zu drei Aktionen festlegen");
@@ -344,7 +342,7 @@ test("ACCEPTANCE: „Was? Na und? Was nun?“ with two browsers through three ro
   let seen = 0;
   for (const [n, round] of rounds.entries()) {
     if (n > 0) await forward(page, round.alone);
-    await expect(stepLine(ben.page)).toContainText(round.alone);
+    await expect(stepHere(ben.page)).toHaveText(round.alone);
     const mark = ben.frames.length;
     await writeNote(page, `Anna, Runde ${n + 1}`);
     await writeNote(ben.page, `Ben, Runde ${n + 1}`);
@@ -360,9 +358,7 @@ test("ACCEPTANCE: „Was? Na und? Was nun?“ with two browsers through three ro
     seen += 2;
     for (const person of [anna, ben]) await expect(person.page.locator(".app-note[data-note]")).toHaveCount(seen);
   }
-  await expect(stepLine(page)).toHaveText(
-    "Schritt 9 von 9: Was tun wir jetzt? Kleingruppen stellen vor · der letzte Schritt",
-  );
+  await expectStep(page, "Schritt 9 von 9", "Was tun wir jetzt? Kleingruppen stellen vor", null);
   await expect(note(ben.page, "Anna, Runde 3")).toHaveCount(1);
 
   const text = await saved(page);

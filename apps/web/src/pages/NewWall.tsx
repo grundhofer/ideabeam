@@ -293,6 +293,7 @@ export default function NewWall() {
               }}
             />
           </div>
+          <p className="sb-action-hint sb-form-grid__wide">{t("common.toServer")}</p>
           <div className="sb-form-grid__actions">
             {/* the reason of a failure: a line of its own in the actions' row, right before them */}
             <p className="sb-form-grid__message" role="alert">
@@ -313,14 +314,14 @@ export default function NewWall() {
               type="submit"
               aria-busy={busy || undefined}
               data-sb-progress={busy ? "indeterminate" : undefined}
+              data-sb-waiting={!busy && !dirty ? "" : undefined}
             >
               <span className="sb-primary-action__label">
-                {t(busy ? "new.making" : failure ? "common.retry" : "new.submit")}
+                {t(busy ? "new.making" : !dirty ? "new.waiting" : failure ? "new.retry" : "new.submit")}
               </span>
               <i className="sb-primary-action__bar" aria-hidden="true" />
             </button>
           </div>
-          <p className="sb-action-hint sb-form-grid__wide">{t("common.toServer")}</p>
         </form>
       </div>
       <Dialog
@@ -333,7 +334,7 @@ export default function NewWall() {
         <button className="sb-secondary-action" value="cancel">
           {t("common.cancel")}
         </button>
-        <button className="sb-danger-action sb-danger-action--outlined" value="discard">
+        <button className="sb-danger-action" value="discard">
           {t("common.discard")}
         </button>
       </Dialog>

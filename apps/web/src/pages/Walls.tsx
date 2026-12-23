@@ -1,17 +1,17 @@
 // Walls.tsx: „Meine Wände“, the walls this browser has been on, the one visited last first: flat rows that lead
 // back to a wall. The list lives on this device only; there is no account that could keep it. A row's menu takes
-// the wall off the list: that drops what this device knows about it (who one was there, and the admin token), so
-// it asks first. The wall itself is not touched.
-import { useState } from "react";
+// the wall off the list: that drops what this device knows about it (who one was there, and the admin token),
+// at once and with „Rückgängig“, which brings both back. The wall itself is not touched.
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { View } from "../components/View";
 import { useLang } from "../i18n";
 import * as fmt from "../lib/format";
 import { ActionZone } from "../sebaro/react/ActionZone";
-import { Dialog } from "../sebaro/react/Dialog";
 import { Icon } from "../sebaro/react/Icon";
 import { MenuButton } from "../sebaro/react/Menu";
+import { useToast, type ToastMessage } from "../store/toast";
 import { useWalls, type KnownWall } from "../store/walls";
 
 export default function Walls() {
@@ -19,8 +19,27 @@ export default function Walls() {
   const lang = useLang();
   const walls = useWalls((state) => state.walls);
   const adminTokens = useWalls((state) => state.adminTokens);
-  /** the wall the dialog asks about */
-  const [removing, setRemoving] = useState<KnownWall | null>(null);
+  // what the toast that stands brings back: a second wall removed meanwhile joins it
+  const removed = useRef<{ message: ToastMessage | null; all: { wall: KnownWall; token: string | undefined }[] }>({
+    message: null,
+    all: [],
+  });
+
+  /** A row goes at once, „Rückgängig“ brings it back, with the right to moderate the wall where this browser had it. */
+  const remove = (wall: KnownWall) => {
+    const token = adminTokens[wall.id];
+    const { message, show } = useToast.getState();
+    const before = message !== null && message === removed.current.message ? removed.current.all : [];
+    const all = [...before, { wall, token }];
+    useWalls.getState().forget(wall.id);
+    // the row is gone, and its menu with it: the heading takes the focus
+    document.querySelector<HTMLElement>("[data-sb-view] h1")?.focus();
+    const word = all.length > 1 ? "walls.removedSome" : token === undefined ? "walls.removed" : "walls.removedAdmin";
+    show(t(word, { count: all.length }), () => {
+      for (const one of all) useWalls.getState().bringBack(one.wall, one.token);
+    });
+    removed.current = { message: useToast.getState().message, all };
+  };
 
   return (
     <View
@@ -59,7 +78,7 @@ export default function Walls() {
                     label={t("walls.more", { question: wall.question })}
                     buttonLabel={t("walls.more", { question: wall.question })}
                     className="sb-icon-button"
-                    entries={[{ label: t("walls.remove"), danger: true, onPress: () => setRemoving(wall) }]}
+                    entries={[{ label: t("walls.remove"), danger: true, onPress: () => remove(wall) }]}
                   >
                     <Icon name="more-vertical" />
                   </MenuButton>
@@ -74,29 +93,6 @@ export default function Walls() {
           <p className="sb-empty__text">{t("walls.emptyText")}</p>
         </div>
       )}
-      <Dialog
-        id="app-dlg-wall"
-        open={removing !== null}
-        title={t("walls.removeTitle")}
-        text={t(
-          removing !== null && adminTokens[removing.id] !== undefined ? "walls.removeTextAdmin" : "walls.removeText",
-          {
-            question: removing?.question ?? "",
-          },
-        )}
-        onClose={(value) => {
-          const wall = removing;
-          setRemoving(null);
-          if (value === "confirm" && wall !== null) useWalls.getState().forget(wall.id);
-        }}
-      >
-        <button className="sb-secondary-action" value="cancel" data-sb-dialog-cancel>
-          {t("common.cancel")}
-        </button>
-        <button className="sb-danger-action sb-danger-action--outlined" value="confirm">
-          {t("walls.removeConfirm")}
-        </button>
-      </Dialog>
     </View>
   );
 }

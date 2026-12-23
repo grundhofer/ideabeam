@@ -487,7 +487,8 @@ describe("what a wall costs", { timeout: 120_000 }, () => {
       const perFrame = (kind: Kind) => of(cost, kind).written / of(cost, kind).frames;
 
       // One row for a note written, for a text changed, for a group made or changed; one row for a movement, whether
-      // it moves one note or a selection; two for a delete (the row that goes, and the layout row). Hidden or
+      // it moves one note or a selection; two for a delete (the row that goes, and the row of what is kept five
+      // minutes for „Rückgängig“), the layout row where it names what goes, and the alarm with the first delete. Hidden or
       // revealed, a command writes the same: hiding is decided where the frames are built, and costs no row.
       for (const kind of ["note.update, hidden", "notes.move, hidden", "note.create", "note.update"] as const) {
         expect(perFrame(kind), kind).toBe(1);
@@ -496,7 +497,7 @@ describe("what a wall costs", { timeout: 120_000 }, () => {
         expect(perFrame(kind), kind).toBe(1);
       }
       for (const kind of ["note.delete, hidden", "note.delete", "group.delete"] as const) {
-        expect(perFrame(kind), kind).toBe(2);
+        expect(of(cost, kind).written, kind).toBe(2 * of(cost, kind).frames + (kind === "note.delete, hidden" ? 1 : 0));
       }
       // The first change of the wall's day writes the day's mark for the brake, once: one row beside its own.
       expect(of(cost, "note.create, hidden").written).toBe(of(cost, "note.create, hidden").frames + 1);
@@ -535,7 +536,7 @@ describe("what a wall costs", { timeout: 120_000 }, () => {
       const deletes = DELETED_HIDDEN + DELETED_OPEN + 1;
       // what arranging writes beyond one row a command: the counter's rows, and the groups and the second layout row
       const arranging = 2 * RUNS + arrangements * (ARRANGED + 1);
-      expect(cost.total.written).toBe(21 + 2 * PEOPLE.length + 1 + commands(cost) + deletes + arranging);
+      expect(cost.total.written).toBe(21 + 2 * PEOPLE.length + 1 + commands(cost) + deletes + 1 + arranging);
     }
   });
 

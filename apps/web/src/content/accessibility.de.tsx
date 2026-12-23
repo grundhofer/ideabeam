@@ -119,10 +119,10 @@ export function AccessibilityDe() {
       <h3>Hell oder Dunkel, Sprache</h3>
       <p>
         Beim ersten Besuch folgt {app} der Einstellung deines Systems, hell oder dunkel. Außerhalb einer Wand wechselt
-        die Taste „Hell oder Dunkel“ im Kopf der Seite, auf einer Wand das Menü „Mehr“; dort und in den Einstellungen
-        gibt es außerdem den Farbton „Kühl“ oder „Warm“. Die Sprache wechselst du mit „DE / EN“ im Kopf der Seite oder
-        im Menü „Mehr“ einer Wand, ohne Neuladen. {app} speichert diese Wahl in deinem Browser (siehe{" "}
-        <Link to="/datenschutz">Datenschutz</Link>).
+        die Taste „Hell oder Dunkel“ im Kopf der Seite, auf einer Wand das Menü „Mehr“. In den Einstellungen schaltest
+        du das Licht am Hauptknopf aus und legst den Hauptknopf nach links, für die linke Hand. Die Sprache wechselst du
+        mit „DE / EN“ im Kopf der Seite oder im Menü „Mehr“ einer Wand, ohne Neuladen. {app} speichert diese Wahl in
+        deinem Browser (siehe <Link to="/datenschutz">Datenschutz</Link>).
       </p>
 
       <h3>Ergebnis und Link</h3>

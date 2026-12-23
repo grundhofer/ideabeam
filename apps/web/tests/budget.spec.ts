@@ -36,7 +36,7 @@ test("„Wand anlegen“ on a day whose walls are taken says when it goes on and
     new RegExp(`^Heute sind alle Wände vergeben\\. Ab ${time}\\sUhr geht es weiter\\. Deine Frage ist noch da\\.$`),
   );
   await expect(page.locator("#app-f-question")).toHaveValue(QUESTION);
-  await expect(page.locator('#app-form button[type="submit"]')).toHaveText("Noch mal versuchen");
+  await expect(page.locator('#app-form button[type="submit"]')).toHaveText("Wand noch mal anlegen");
   await expect(heading(page)).toHaveText("Neue Wand");
 
   // the day has turned: the same press makes the wall and leads to its door

@@ -37,6 +37,7 @@ import {
   type MergeRecord,
   type UnmergeCommand,
   decideTurn,
+  decideUndo,
   enterTeams,
   fieldGroupIds,
   fieldPrompt,
@@ -62,7 +63,11 @@ import {
   displayNameKey,
   eventFor,
   exportFileName,
+  heldAt,
+  heldUntil,
+  heldWithout,
   hiddenChange,
+  holdOneMore,
   initialFlow,
   joinNotice,
   knownCategory,
@@ -74,6 +79,7 @@ import {
   maySeeStored,
   methodOfStep,
   nextAlarm,
+  noteFor,
   notesFor,
   numbersOf,
   openRound,
@@ -94,6 +100,7 @@ import {
   teamViewFor,
   turnRoundOf,
   turnViewOf,
+  UNDO_WINDOW_MS,
   WALL_DAILY_ROWS,
   wallBrake,
   wallMarkdown,
@@ -116,6 +123,7 @@ import {
   type ErrorCode,
   type Flow,
   type Group,
+  type Held,
   type Participant,
   type ParticipantRole,
   type Placement,
@@ -143,6 +151,7 @@ import {
   type TitleSource,
   type TurnCommand,
   type TurnRound,
+  type UndoCommand,
   type VoteOption,
   type VoteResult,
   type VoteRound,
@@ -286,6 +295,11 @@ const CONTENT_TABLES = [
     seq INTEGER NOT NULL
   ) WITHOUT ROWID`,
 ];
+
+// What was deleted within the last five minutes stands in ONE row of meta, 'undo' (`{ seq, held }`, `Held` in
+// packages/shared, domain/undo.ts), so that whoever deleted it can bring it back. Written with the delete, one row
+// whatever it holds, with the number of the delete, which the row that goes cannot carry; read by `delete.undo`
+// alone, and emptied by the object's one alarm. No other row, frame or export knows what it holds.
 
 // The ballots of hidden votes (stage M2 of the methods, packages/shared/src/domain/vote.ts): one row a person and
 // step, absolute, a second „Abgeben“ writes over the first. Who voted stands here and never leaves the object: what
@@ -745,6 +759,11 @@ export class WallRoom extends DurableObject<Env> {
       case "admin.fields.apply":
       case "admin.arrange.undo":
         this.handleContent(ws, participant, command);
+        // the wall keeps what was deleted for „Rückgängig“, until the alarm erases it
+        if (command.type === "note.delete" || command.type === "group.delete") await this.wakeForHeld();
+        return;
+      case "delete.undo":
+        this.handleUndo(ws, participant, command);
         return;
       case "admin.template.set":
         this.handleTemplate(ws, participant, command);
@@ -928,9 +947,15 @@ export class WallRoom extends DurableObject<Env> {
    *  can still delete it. While the notes are hidden such a note stays hidden from everyone. Every socket of the
    *  person is told and closed, so no other tab of the same browser joins again by itself; the others see the
    *  person go. An admin may do it too: the token stays the wall's, and whoever holds it moderates again, as a new
-   *  person. From FokusBeam's `handleErase`. */
+   *  person. From FokusBeam's `handleErase`. What the wall keeps for „Rückgängig“ goes at once, where the person
+   *  deleted or wrote it: one row more, where there is any. */
   private handleErase(ws: WebSocket, participant: Participant, opId: string): void {
-    this.sql.exec("DELETE FROM participants WHERE id = ?", participant.id);
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("DELETE FROM participants WHERE id = ?", participant.id);
+      const { held, seq } = this.readHeld();
+      const left = heldWithout(held, participant.id);
+      if (left.length < held.length) this.writeHeld(left, seq);
+    });
     // no stored change of the wall's content: the frames about people carry no number
     this.ack(ws, opId, this.currentSeq());
     const frame = JSON.stringify({ type: "erased" } satisfies ServerEvent);
@@ -1083,9 +1108,9 @@ export class WallRoom extends DurableObject<Env> {
   }
 
   /** Writes a change, with its number in the row it writes. One row for a note made or changed, for a group made
-   *  or changed, and for a movement of any number of notes. Two for a delete: the row that goes, and the layout
-   *  row, which loses the note's place (or the group, for the notes that were in it) and keeps the number: a
-   *  deleted row cannot say when it was deleted. `by` is who made the change: a new note is theirs. `day` is the
+   *  or changed, and for a movement of any number of notes. Two for a delete: the row that goes, and the row of
+   *  what is kept for „Rückgängig“, which keeps the number (a deleted row cannot say when it was deleted); and the
+   *  layout row where it names what goes: a note that was moved, a group with notes in it. `by` is who made the change: a new note is theirs. `day` is the
    *  mark of a UTC day that begins with this change (the wall's brake), or null: one row more, once a day.
    *
    *  An arrangement writes one row for every group it makes and for every group it takes away, and two more
@@ -1097,35 +1122,9 @@ export class WallRoom extends DurableObject<Env> {
     this.ctx.storage.transactionSync(() => {
       if (day !== null) this.setMeta("day", JSON.stringify(day));
       switch (event.type) {
-        case "note.created": {
-          const { note } = event;
-          const columns = [NOTE_COLUMNS_PLAIN];
-          const values: Array<string | number | null> = [
-            note.id,
-            by,
-            note.text,
-            note.x,
-            note.y,
-            note.createdAt,
-            note.updatedAt,
-            event.seq,
-          ];
-          // a wall of schema 5 keeps the step it was written in (0 where the note says none)
-          if (this.noteSteps()) {
-            columns.push("step, action");
-            values.push(note.step ?? 0, null);
-          }
-          // its category, in the same row (the rules gave one only where the wall knows it, so its notes keep one)
-          if (note.category !== undefined) {
-            columns.push("category");
-            values.push(note.category);
-          }
-          this.sql.exec(
-            `INSERT INTO notes (${columns.join(", ")}) VALUES (${values.map(() => "?").join(", ")})`,
-            ...values,
-          );
+        case "note.created":
+          this.insertNote({ ...event.note, authorId: by }, event.seq);
           return;
-        }
         case "note.action":
           this.sql.exec(
             "UPDATE notes SET action = ?, seq = ? WHERE id = ?",
@@ -1157,8 +1156,11 @@ export class WallRoom extends DurableObject<Env> {
           return;
         case "note.deleted": {
           const positions = wall.positions();
-          delete positions[event.noteId];
+          const note = this.storedNote(event.noteId, positions);
+          if (note !== null) this.hold({ kind: "note", note }, by, event.seq);
           this.sql.exec("DELETE FROM notes WHERE id = ?", event.noteId);
+          if (positions[event.noteId] === undefined) return;
+          delete positions[event.noteId];
           this.writePositions(positions, event.seq);
           return;
         }
@@ -1175,10 +1177,12 @@ export class WallRoom extends DurableObject<Env> {
         case "group.deleted": {
           // its notes stay where they lie, without a group
           const positions = wall.positions();
-          for (const position of Object.values(positions)) {
-            if (position[2] === event.groupId) position[2] = null;
-          }
+          const group = wall.group(event.groupId);
+          if (group !== null) this.hold({ kind: "group", group }, by, event.seq);
           this.sql.exec("DELETE FROM groups WHERE id = ?", event.groupId);
+          const members = Object.values(positions).filter((position) => position[2] === event.groupId);
+          if (members.length === 0) return;
+          for (const position of members) position[2] = null;
           this.writePositions(positions, event.seq);
           return;
         }
@@ -1202,6 +1206,139 @@ export class WallRoom extends DurableObject<Env> {
         }
       }
     });
+  }
+
+  /** A note's row: a new note's, or one that comes back with the step it was written in, its action and its sheet. */
+  private insertNote(note: StoredNote, seq: number): void {
+    const columns = [NOTE_COLUMNS_PLAIN];
+    const values: Array<string | number | null> = [
+      note.id,
+      note.authorId,
+      note.text,
+      note.x,
+      note.y,
+      note.createdAt,
+      note.updatedAt,
+      seq,
+    ];
+    // a wall of schema 5 keeps the step it was written in (0 where the note says none)
+    if (this.noteSteps()) {
+      columns.push("step, action");
+      values.push(note.step ?? 0, note.action === undefined ? null : JSON.stringify(note.action));
+    }
+    // only an idea that comes back stands on a sheet here: a new one is written by handleSheet()
+    if (note.sheet !== undefined && this.sheetColumns()) {
+      columns.push("sheet, sheet_row");
+      values.push(note.sheet.n, note.sheet.row);
+    }
+    // its category, in the same row (the rules gave one only where the wall knows it, so its notes keep one)
+    if (note.category !== undefined) {
+      columns.push("category");
+      values.push(note.category);
+    }
+    this.sql.exec(`INSERT INTO notes (${columns.join(", ")}) VALUES (${values.map(() => "?").join(", ")})`, ...values);
+  }
+
+  /** „Rückgängig“ of a deleted note or group (`delete.undo`): the rules decide (packages/shared/src/domain/undo.ts),
+   *  this stores it and tells everyone as a note or a group that is made, whole, under the rules of what each may
+   *  read (publish()): a note that was hidden is a count for everybody but its writer. Rows: the note's or the
+   *  group's, the row of what is kept, which loses it, and the layout row where the note lay in a group that is still
+   *  there. Held by the brake like every change of the content. */
+  private handleUndo(ws: WebSocket, participant: Participant, command: UndoCommand): void {
+    const now = Date.now();
+    const ctx = this.stepNow();
+    const wall = this.reader(participant.id, ctx.seen);
+    const { held } = this.readHeld();
+    const decision = decideUndo(
+      {
+        there: (id) => wall.note(id) !== null || wall.group(id) !== null,
+        notes: () => wall.noteCount(),
+        groups: () => wall.groupOrds().length,
+      },
+      held,
+      command.id,
+      participant.id,
+      now,
+      ctx,
+    );
+    if (decision.kind === "refused") {
+      this.reject(ws, command.opId, decision.code);
+      return;
+    }
+    const before = this.currentSeq();
+    if (decision.kind === "unchanged") {
+      this.ack(ws, command.opId, before);
+      return;
+    }
+    const brake = wallBrake(this.readDayMark(), before, now, this.dailyRows);
+    if (!brake.allowed) {
+      this.send(ws, { type: "reject", opId: command.opId, code: "DAY_SPENT", resetsAt: brake.resetsAt });
+      return;
+    }
+    const back = decision.held;
+    const seq = before + 1;
+    // a note's writer need not be who deleted it: the moderation deletes anybody's
+    const author = back.kind === "note" ? back.note.authorId : participant.id;
+    let event: ContentEvent;
+    if (back.kind === "group") event = { type: "group.created", seq, group: back.group };
+    else {
+      const { category, ...note } = noteFor(back.note, back.note.authorId);
+      const known = category === undefined ? undefined : knownCategory(wall.categories(), category);
+      const groupId = note.groupId !== null && wall.group(note.groupId) !== null ? note.groupId : null;
+      event = {
+        type: "note.created",
+        seq,
+        note: { ...note, groupId, ...(known === undefined ? {} : { category: known }) },
+      };
+    }
+    this.ctx.storage.transactionSync(() => {
+      if (brake.fresh) this.setMeta("day", JSON.stringify(brake.mark));
+      this.writeHeld(
+        heldAt(held, now).filter((one) => one !== back),
+        seq,
+      );
+      if (event.type === "group.created") this.writeGroup(event.group, seq);
+      if (event.type !== "note.created") return;
+      const { note } = event;
+      this.insertNote({ ...note, authorId: author }, seq);
+      if (note.groupId === null) return;
+      const { positions } = this.readPositions();
+      positions[note.id] = [note.x, note.y, note.groupId];
+      this.writePositions(positions, seq);
+    });
+    const sees = perNote(ctx.seen) ? this.seesFor(event, author, ctx.seen) : undefined;
+    this.publish(event, author, ctx, sees);
+    this.ack(ws, command.opId, seq);
+  }
+
+  /** What the wall keeps of the last minutes' deletions, whether their time is over or not, and the number of the
+   *  change that wrote it. One row read. */
+  private readHeld(): { held: Held[]; seq: number } {
+    const raw = this.getMeta("undo");
+    return raw === null ? { held: [], seq: 0 } : (JSON.parse(raw) as { held: Held[]; seq: number });
+  }
+
+  /** Written also when nothing is kept any more: it carries the number of the last delete. */
+  private writeHeld(held: readonly Held[], seq: number): void {
+    this.setMeta("undo", JSON.stringify({ seq, held }));
+  }
+
+  private hold(
+    what: { kind: "note"; note: StoredNote } | { kind: "group"; group: Group },
+    by: string,
+    seq: number,
+  ): void {
+    const now = Date.now();
+    this.writeHeld(holdOneMore(this.readHeld().held, { ...what, by, until: now + UNDO_WINDOW_MS }, now), seq);
+  }
+
+  /** The one alarm rings when the first of what is kept is to be erased, where it does not ring before: one row for
+   *  the first delete in five minutes, none for the next. */
+  private async wakeForHeld(): Promise<void> {
+    const until = heldUntil(this.readHeld().held);
+    if (until === null) return;
+    const at = await this.ctx.storage.getAlarm();
+    if (at === null || at > until) await this.ctx.storage.setAlarm(until);
   }
 
   /** A group's row, made or written over, with the number of the change that wrote it. */
@@ -1264,7 +1401,7 @@ export class WallRoom extends DurableObject<Env> {
   // The storage stays the truth and the sockets a copy of it. A wall nobody is on has no socket: the next join
   // reads the number from the rows its snapshot reads anyway (readContent()), and every snapshot holds the copy
   // against those rows (buildSync()). A delete leaves no row behind that could carry its number, so it writes it
-  // into the layout row (store()); a step move and the clock write theirs into the row they change ('flow'). With
+  // into the row of what is kept for „Rückgängig“ (store()); a step move and the clock write theirs into the row they change ('flow'). With
   // that, the largest stored number is the wall's number at every moment, and it never runs backwards, whoever
   // comes or goes.
 
@@ -1303,6 +1440,7 @@ export class WallRoom extends DurableObject<Env> {
       this.readCategories().seq,
       this.readMerged().seq,
       this.readSummary().seq,
+      this.readHeld().seq,
     );
   }
 
@@ -2578,7 +2716,8 @@ export class WallRoom extends DurableObject<Env> {
 
   // The object has exactly ONE alarm slot (PLAN.md 3.2). It holds the day the wall deletes itself, or, earlier, the
   // moment a step that moves on by itself runs out of time (stage M4, docs/architektur-methoden.md 3.3): the
-  // earlier of the two (`nextAlarm`). Nothing is kept in memory: the alarm reads both deadlines from the storage,
+  // earlier of the two (`nextAlarm`); and, earlier than both, the moment the first deletion kept for „Rückgängig“ is
+  // to be erased (wakeForHeld()). Nothing is kept in memory: the alarm reads both deadlines from the storage,
   // and an alarm that rings late or twice finds nothing due (`decideAuto`) and only arms the slot again.
   override async alarm(): Promise<void> {
     if (!this.exists()) return;
@@ -2589,6 +2728,10 @@ export class WallRoom extends DurableObject<Env> {
       await this.destroy(); // terminal: the storage is empty afterwards
       return;
     }
+    // what was deleted more than five minutes ago is gone for good
+    const { held, seq } = this.readHeld();
+    const kept = heldAt(held, now);
+    if (kept.length < held.length) this.writeHeld(kept, seq);
     const state = this.readFlow();
     // a round of writing whose time is up („Brainwriting 6-3-5“): the sheets pass on
     const round = decideSheetAuto(state.flow, state.agenda.steps, now, sheetsShown(state.agenda, state.flow));
@@ -2606,10 +2749,15 @@ export class WallRoom extends DurableObject<Env> {
     await this.armAlarm(state.agenda, state.flow, true);
   }
 
-  /** Sets the one alarm to the earlier of the wall's two deadlines, where it is not set there already: a set alarm is
+  /** The moment the one alarm is to ring: the earliest of the wall's deadlines. */
+  private nextRing(retentionAt: number, agenda: ResolvedAgenda, flow: Flow): number {
+    return Math.min(nextAlarm(retentionAt, agenda, flow), heldUntil(this.readHeld().held) ?? Infinity);
+  }
+
+  /** Sets the one alarm to the earliest of the wall's deadlines, where it is not set there already: a set alarm is
    *  a row written. `rung`: called from the alarm itself, whose slot is empty now. */
   private async armAlarm(agenda: ResolvedAgenda, flow: Flow, rung = false): Promise<void> {
-    const next = nextAlarm(Number(this.getMeta("retentionAt")), agenda, flow);
+    const next = this.nextRing(Number(this.getMeta("retentionAt")), agenda, flow);
     if (!rung && (await this.ctx.storage.getAlarm()) === next) return;
     await this.ctx.storage.setAlarm(next);
   }
@@ -2621,7 +2769,7 @@ export class WallRoom extends DurableObject<Env> {
     const next = now + RETENTION_MS;
     this.setMeta("retentionAt", String(next));
     const { agenda, flow } = this.readFlow();
-    await this.ctx.storage.setAlarm(nextAlarm(next, agenda, flow));
+    await this.ctx.storage.setAlarm(this.nextRing(next, agenda, flow));
   }
 
   /** Tells everyone, closes every socket and empties the storage: nothing of the wall is left, and the object
@@ -2746,6 +2894,7 @@ export class WallRoom extends DurableObject<Env> {
         categories.seq,
         merged.seq,
         summary.seq,
+        this.readHeld().seq,
       ),
       agenda,
       step: flow.step,
@@ -2780,31 +2929,31 @@ export class WallRoom extends DurableObject<Env> {
   private readContent(): { notes: StoredNote[]; groups: Group[]; seq: number } {
     const layout = this.readPositions();
     let seq = layout.seq;
-    const columns = `${this.sheetColumns() ? NOTE_COLUMNS_SHEETS : this.noteSteps() ? NOTE_COLUMNS : NOTE_COLUMNS_PLAIN}${
-      this.noteCategories() ? ", category" : ""
-    }`;
     // a note's category only where the wall knows it: one taken away is none (domain/categories.ts)
     const categories = this.readCategories().categories;
     const notes = this.sql
-      .exec(`SELECT ${columns} FROM notes ORDER BY created_at, id`)
+      .exec(`SELECT ${this.noteColumns()} FROM notes ORDER BY created_at, id`)
       .toArray()
       .map((found): StoredNote => {
         const row = found as unknown as NoteRow;
         seq = Math.max(seq, Number(row.seq));
-        return {
-          id: String(row.id),
-          authorId: String(row.author_id),
-          text: String(row.text),
-          ...placementOf(Number(row.x0), Number(row.y0), layout.positions[String(row.id)]),
-          createdAt: Number(row.created_at),
-          updatedAt: Number(row.updated_at),
-          ...stepAndAction(row),
-          ...sheetOf(row),
-          ...categoryOf(row.category, categories),
-        };
+        return rowToNote(row, layout.positions, categories);
       });
     const groups = this.readGroups();
     return { notes, groups: groups.groups, seq: Math.max(seq, groups.seq) };
+  }
+
+  private noteColumns(): string {
+    return `${this.sheetColumns() ? NOTE_COLUMNS_SHEETS : this.noteSteps() ? NOTE_COLUMNS : NOTE_COLUMNS_PLAIN}${
+      this.noteCategories() ? ", category" : ""
+    }`;
+  }
+
+  /** One note as readContent() has it, or null: the wall holds no such note. */
+  private storedNote(id: string, positions: Positions): StoredNote | null {
+    const row = this.sql.exec(`SELECT ${this.noteColumns()} FROM notes WHERE id = ?`, id).toArray()[0];
+    if (row === undefined) return null;
+    return rowToNote(row as unknown as NoteRow, positions, this.readCategories().categories);
   }
 
   /** Every group of the wall, in the order of the list, and the largest number a group's row carries. */
@@ -2984,6 +3133,20 @@ function rowToParticipant(row: ParticipantRow, online: boolean): Participant {
     name: String(row.name),
     role: String(row.role) as ParticipantRole,
     online,
+  };
+}
+
+function rowToNote(row: NoteRow, positions: Positions, categories: readonly Category[]): StoredNote {
+  return {
+    id: String(row.id),
+    authorId: String(row.author_id),
+    text: String(row.text),
+    ...placementOf(Number(row.x0), Number(row.y0), positions[String(row.id)]),
+    createdAt: Number(row.created_at),
+    updatedAt: Number(row.updated_at),
+    ...stepAndAction(row),
+    ...sheetOf(row),
+    ...categoryOf(row.category, categories),
   };
 }
 

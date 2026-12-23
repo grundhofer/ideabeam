@@ -221,13 +221,13 @@ test("the command palette opens with ⌘K or Strg+K, finds by typing and gives t
   await expect(palette).toBeHidden();
   await expect(themeButton(page)).toBeFocused();
   await page.keyboard.press("ControlOrMeta+k");
-  await page.keyboard.type("warm");
-  await expect(palette.getByRole("option")).toHaveText(["Farbton Warm"]);
+  await page.keyboard.type("links");
+  await expect(palette.getByRole("option")).toHaveText(["Hauptknopf links"]);
   await page.keyboard.press("Enter");
-  await expect(page.locator("html")).toHaveAttribute("data-sb-tone", "warm");
+  await expect(page.locator("html")).toHaveAttribute("data-sb-hand", "left");
   // a setting shows its state by the check alone
   await page.keyboard.press("ControlOrMeta+k");
-  await expect(palette.getByRole("option", { name: "Farbton Warm" })).toHaveAttribute("aria-checked", "true");
+  await expect(palette.getByRole("option", { name: "Hauptknopf links" })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.type("einst");
   await page.keyboard.press("Enter");
   await expect(heading(page)).toHaveText("Einstellungen");

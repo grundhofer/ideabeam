@@ -19,6 +19,7 @@ const SERVED: Record<string, string> = {
   "sebaro/js/theme-init.js": "src/sebaro/js/theme-init.js",
   "sebaro/js/sb-start.js": "src/sebaro/js/sb-start.js",
   "sebaro/js/theme-button.js": "src/sebaro/js/theme-button.js",
+  "sebaro/js/sb-fit.js": "src/sebaro/js/sb-fit.js",
   "favicon.ico": "sebaro-product/web/favicon.ico",
   "icon.svg": "sebaro-product/web/icon.svg",
   "apple-touch-icon.png": "sebaro-product/web/apple-touch-icon.png",
@@ -31,11 +32,11 @@ const SERVED: Record<string, string> = {
   "robots.txt": "static/robots.txt",
 };
 
-// The start: the copy's markup with the product's id from its declaration and the bare sign the kit wrote into
-// sebaro-product/. Its colours come from the product's product.css, which src/app.css imports.
+// The start: the copy's markup with the icon tile the kit wrote into sebaro-product/. Its colours come from the
+// product's product.css, which src/app.css imports.
 function start(): string {
-  const sign = read("sebaro-product/sign/sign.svg").toString().trim();
-  return `<div class="sb-start" data-sb-product="${json("sebaro.product.json").id}" aria-hidden="true"><span class="sb-start__tile">${sign}</span></div>`;
+  const icon = read("sebaro-product/sign/tile.svg").toString().trim();
+  return `<div class="sb-start" aria-hidden="true"><span class="sb-start__tile sb-sign-tile">${icon}</span></div>`;
 }
 
 // The licences the app may ship. Another one fails the build: ask the owner before the dependency stays.

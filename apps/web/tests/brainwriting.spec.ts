@@ -7,7 +7,7 @@
 // packages/shared/test/sheets.test.ts.
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Download, type Page } from "@playwright/test";
-import { know, makeWall, openMore, SHEET_QUESTION } from "./app";
+import { countEarly, know, makeWall, openMore, SHEET_QUESTION } from "./app";
 
 test.use({ reducedMotion: "reduce", colorScheme: "light", viewport: { width: 1440, height: 900 } });
 
@@ -164,7 +164,7 @@ test("three people write in three rounds, one with the keyboard alone on a phone
   await expect(page.getByRole("heading", { name: /^Deine Stimme/ })).toBeVisible();
   await page.getByRole("button", { name: "Einen Punkt mehr: Anna eins" }).click();
   await page.getByRole("button", { name: "Abgeben", exact: true }).click();
-  await page.getByRole("button", { name: "Auszählen", exact: true }).click();
+  await countEarly(page, 2);
   await expect(page.getByRole("region", { name: "Ergebnis der Wahl" })).toBeVisible();
 
   // the export: the sheets with their rows in order, without names, then the result of the vote. The page stands at

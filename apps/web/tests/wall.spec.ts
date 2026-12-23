@@ -15,6 +15,7 @@ import {
   QUESTION,
   stored,
   storedTokens,
+  toast,
 } from "./app";
 
 test.use({ reducedMotion: "reduce", colorScheme: "light" });
@@ -373,7 +374,7 @@ test("a wall nobody is on shows its door to whoever has the address, also made e
   await expect(row(page, "Wand löschen")).toHaveCount(0);
 });
 
-test("a wall leaves the list of this device after a question; a wall this device moderates says what else goes", async ({
+test("a wall leaves the list of this device at once; „Rückgängig“ brings it back, and with it the right to moderate", async ({
   page,
 }) => {
   await page.goto("/");
@@ -382,32 +383,34 @@ test("a wall leaves the list of this device after a question; a wall this device
   await page.goto("/waende");
   const rows = main(page).locator("ul.sb-list > li");
   await expect(rows).toHaveCount(2);
-  const dialog = page.locator("#app-dlg-wall");
-  const ask = async (question: string) => {
+  const before = await rows.allInnerTexts();
+  const tokens = await storedTokens(page);
+  const remove = async (question: string) => {
     await page.getByRole("button", { name: `Mehr zu „${question}“`, exact: true }).click();
     await page.getByRole("menuitem", { name: "Aus der Liste entfernen", exact: true }).click();
   };
+  const undo = toast(page).getByRole("button", { name: "Rückgängig" });
 
-  await ask(LONG_QUESTION);
-  await expect(dialog).toContainText("verschwindet aus der Liste dieses Geräts.");
-  await expect(dialog).not.toContainText("moderiert die Wand nicht mehr");
-  // not yet: the question can be taken back
-  await dialog.getByRole("button", { name: "Abbrechen" }).click();
-  await expect(rows).toHaveCount(2);
-
-  await ask(LONG_QUESTION);
-  await dialog.getByRole("button", { name: "Entfernen" }).click();
+  await remove(LONG_QUESTION);
   await expect(rows).toHaveCount(1);
+  await expect(toast(page)).toContainText("Wand aus der Liste entfernt.");
+  await expect(toast(page)).not.toContainText("moderiert");
   expect(await stored(page)).toEqual([QUESTION]);
+  await undo.click();
+  await expect(rows).toHaveText(before.map((text) => new RegExp(text.split("\n")[0]!.replace(/[?.()]/g, "\\$&"))));
 
-  // the wall this device moderates: the token goes with it
-  await ask(QUESTION);
-  await expect(dialog).toContainText("und es moderiert die Wand nicht mehr");
-  await dialog.getByRole("button", { name: "Entfernen" }).click();
-  await expect(heading(page)).toHaveText("Meine Wände");
+  // the wall this device moderates: the token goes with it, and comes back with it
+  await remove(QUESTION);
+  await expect(toast(page)).toContainText("Dieses Gerät moderiert sie nicht mehr.");
+  expect(await storedTokens(page)).toEqual({});
+  // the second one meanwhile joins it
+  await remove(LONG_QUESTION);
+  await expect(toast(page)).toContainText("2 Wände aus der Liste entfernt.");
   await expect(main(page)).toContainText("Noch keine Wände");
   expect(await stored(page)).toEqual([]);
-  expect(await storedTokens(page)).toEqual({});
+  await undo.click();
+  await expect(rows).toHaveCount(2);
+  expect(await storedTokens(page)).toEqual(tokens);
 });
 
 test("a row of the list still opens its wall: the row's menu stands above the row's link, not in its way", async ({

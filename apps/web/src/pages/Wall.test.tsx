@@ -136,6 +136,32 @@ async function join() {
   return nextSocket();
 }
 
+/** The steps at the wall's top: where it stands, the step it is in, and every step's name. */
+const steps = () => {
+  const box = within(screen.getByTestId("steps"));
+  const list = box.getByRole("list");
+  return {
+    stands: list.getAttribute("aria-label") ?? list.parentElement?.querySelector(".sb-progress__head")?.textContent,
+    here: list.querySelector('[aria-current="step"] .sb-progress__word')?.textContent,
+    words: [...list.querySelectorAll(".sb-progress__word")].map((word) => word.textContent),
+  };
+};
+
+/** jsdom has no modal dialog: until the test ends, a dialog opens and closes by its attribute. */
+const modalDialogs = () => {
+  const proto = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
+  const had = { showModal: proto.showModal, close: proto.close };
+  proto.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  proto.close = function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  };
+  onTestFinished(() => {
+    Object.assign(proto, had);
+  });
+};
+
 test("the door: the wall's question is the heading, and the one thing asked is a name", async () => {
   // the Worker takes its time: the view says what it waits for
   let answer: (response: Response) => void = () => undefined;
@@ -152,8 +178,10 @@ test("the door: the wall's question is the heading, and the one thing asked is a
   const name = screen.getByLabelText<HTMLInputElement>("Dein Name");
   expect(name.value).toBe("Anna");
 
+  expect(screen.getByRole("button", { name: "Beitreten" }).hasAttribute("data-sb-waiting")).toBe(false);
+  // no name: the key waits, says for what, and its press leads to the field
   fireEvent.change(name, { target: { value: "  " } });
-  fireEvent.click(screen.getByRole("button", { name: "Beitreten" }));
+  fireEvent.click(screen.getByRole("button", { name: "Erst Namen eingeben" }));
   expect(screen.getByText("Dein Name fehlt.")).toBeTruthy();
   expect(document.activeElement).toBe(name);
 });
@@ -169,9 +197,9 @@ test("a wall that is not there, and one that could not be asked for, are two sen
   fetched.mockRejectedValue(new TypeError("offline"));
   renderApp(`/w/${"ef".repeat(32)}`);
   expect(await screen.findByText("Die Wand ließ sich nicht öffnen. Prüf die Verbindung.")).toBeTruthy();
-  // „Noch mal versuchen“ asks again
+  // „Wand noch mal laden“ asks again
   fetched.mockResolvedValue(new Response("{}", { status: 404 }));
-  fireEvent.click(screen.getByRole("button", { name: "Noch mal versuchen" }));
+  fireEvent.click(screen.getByRole("button", { name: "Wand noch mal laden" }));
   await waitFor(() => expect(screen.getAllByRole("heading", { level: 1, name: "Unbekannte Wand" })).toHaveLength(2));
 });
 
@@ -551,7 +579,7 @@ test("a wall that is full says so before the action, which offers to try again",
     "textContent",
     "Die Wand ist voll. Versuch es später noch mal.",
   );
-  expect(screen.getByRole("button", { name: "Noch mal versuchen" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Noch mal beitreten" })).toBeTruthy();
 });
 
 test("the wall is deleted while this browser is on it: the view says so", async () => {
@@ -958,12 +986,20 @@ test("the moderation of a hidden wall: „Weiter: Aufdecken“ is the primary ac
   ).toBeTruthy();
 });
 
-test("the state names the step, what comes after it and the method with its short description", async () => {
+test("the steps at the top name where the wall stands and what comes next; the state names the method with its short description", async () => {
   found();
   const socket = await join();
   socket.tell(hiddenSync(ANNA_AND_BEN("member"), [], 2));
   const state = await screen.findByRole("region", { name: "Stand der Wand" });
-  expect(within(state).getByText("Schritt 1 von 5: Ideen schreiben · danach Aufdecken")).toBeTruthy();
+  expect(steps()).toEqual({
+    stands: "Schritt 1 von 5",
+    here: "Ideen schreiben",
+    words: ["Ideen schreiben", "Aufdecken", "Bündeln", "Wählen", "Ergebnis besprechen"],
+  });
+  expect(within(state).queryByText(/Schritt 1 von 5/)).toBeNull();
+  // one method: no line that says which of several; and nobody but the moderation goes back
+  expect(screen.queryByTestId("position")).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Zurück: / })).toBeNull();
   // never the method's name alone (PLAN-METHODEN.md 2)
   expect(screen.getByTestId("method").textContent).toBe(
     "Still sammeln, bündeln, verdeckt wählen: Alle schreiben Ideen verdeckt, die Ideen werden gebündelt, dann wählt jede Person verdeckt; heraus kommt eine Rangfolge.",
@@ -971,14 +1007,15 @@ test("the state names the step, what comes after it and the method with its shor
   // the wall moves on: said once, and the state follows
   socket.tell({ type: "notes.revealed", seq: 3, notes: [] });
   socket.tell({ type: "step.changed", seq: 4, step: 1, reach: 1 });
-  await screen.findByText("Schritt 2 von 5: Aufdecken · danach Bündeln");
+  await screen.findByTestId("steps");
+  expect(steps()).toMatchObject({ stands: "Schritt 2 von 5", here: "Aufdecken" });
   socket.tell({ type: "step.changed", seq: 5, step: 4, reach: 4 });
-  await screen.findByText("Schritt 5 von 5: Ergebnis besprechen · der letzte Schritt");
+  await waitFor(() => expect(steps()).toMatchObject({ stands: "Schritt 5 von 5", here: "Ergebnis besprechen" }));
   expect(screen.getByText("Schritt 5 von 5: Ergebnis besprechen.").classList.contains("sb-visually-hidden")).toBe(true);
   // what to do now is the step's: talking the result through
   expect(guides()).toEqual(["Besprecht die Gruppen gemeinsam: Was fällt auf, was fehlt, was folgt daraus?"]);
   // moving between the steps is the moderation's
-  expect(inMore("Zurück: Bündeln")).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Zurück: / })).toBeNull();
   expect(screen.queryByRole("button", { name: /^Weiter/ })).toBeNull();
 });
 
@@ -994,12 +1031,13 @@ test("a „Freie Wand“ counts no steps, and names its method with its short de
   expect(screen.queryByText(/ · danach /)).toBeNull();
 });
 
-test("the moderation moves on with „Weiter“ and back with „Zurück“ under „Mehr“; neither asks where nothing is revealed", async () => {
+test("the moderation moves on with „Weiter“ and back with „Zurück“ at the steps; neither asks where nothing is revealed", async () => {
   found();
   useWalls.getState().keepToken(WALL, TOKEN);
   const socket = await join();
   socket.tell({ ...(sync(ANNA_AND_BEN("admin")) as Sync), ...REVEALED_SYNC, seq: 0 });
-  await screen.findByText("Schritt 2 von 5: Aufdecken · danach Bündeln");
+  await screen.findByTestId("steps");
+  expect(steps()).toMatchObject({ stands: "Schritt 2 von 5", here: "Aufdecken" });
   // the step arranges: „Ordnen“ is the zone's primary action, the way on stands in the state, as a text action
   expect(screen.getByRole("button", { name: "Ordnen" }).className).toBe("sb-primary-action");
   const onward = screen.getByRole("button", { name: "Weiter: Bündeln" });
@@ -1007,9 +1045,8 @@ test("the moderation moves on with „Weiter“ and back with „Zurück“ unde
   fireEvent.click(onward);
   expect(flow(socket)).toMatchObject([{ type: "admin.step.go", from: 1, to: 2 }]);
   expect(document.querySelector("#app-dlg-reveal[open]")).toBeNull();
-  // back, from „Mehr“
-  expect(inMore("Zurück: Ideen schreiben")).toBeTruthy();
-  fireEvent.click(inMore("Zurück: Ideen schreiben")!);
+  // back, beside the steps
+  fireEvent.click(screen.getByRole("button", { name: "Zurück: Ideen schreiben" }));
   expect(flow(socket).at(-1)).toMatchObject({ type: "admin.step.go", from: 1, to: 0 });
   // in the writing step again, after revealing: the notes stay seen, „Weiter: Aufdecken“ is the primary action and
   // asks nothing, since nothing is hidden any more
@@ -1819,7 +1856,7 @@ test("after arranging the wall is the result: „Als Markdown sichern“ under w
   socket.tell({ type: "ack", opId: command.opId, seq: 10 });
 
   const save = await stateOf().findByRole("button", { name: "Als Markdown sichern" });
-  // an outlined action of the state, with its line; the zone keeps one primary action, „Ordnen“
+  // an secondary action of the state, with its line; the zone keeps one primary action, „Ordnen“
   expect(save.className).toBe("sb-secondary-action");
   expect(stateOf().getByText("Ohne Namen. Die Datei bleibt auf diesem Gerät.")).toBeTruthy();
   expect(document.querySelectorAll(".sb-primary-action")).toHaveLength(1);
@@ -1882,8 +1919,11 @@ test("a vote: points with − and +, what is left, „Abgeben“ sends the ballo
   expect(document.querySelector(".app-surface, .app-list")).toBeNull();
   expect(screen.queryByRole("radio", { name: "Fläche" })).toBeNull();
   // an empty ballot is no vote: it says so and sends nothing
-  fireEvent.click(screen.getByRole("button", { name: "Abgeben" }));
+  const waiting = screen.getByRole("button", { name: "Erst Punkte vergeben" });
+  expect(waiting.hasAttribute("data-sb-waiting")).toBe(true);
+  fireEvent.click(waiting);
   expect(await screen.findByText("Verteil mindestens einen Punkt, dann drück „Abgeben“.")).toBeTruthy();
+  expect(document.activeElement?.closest(".app-ballot__stepper")).not.toBeNull();
   expect(socket.sent.filter((frame) => frame.type === "ballot.cast")).toEqual([]);
   // two points on one note: the budget is spent, „+“ says it cannot act, and stays where it is
   const more = screen.getByRole("button", { name: "Einen Punkt mehr: Weniger Termine" });
@@ -1916,6 +1956,7 @@ test("a vote: points with − and +, what is left, „Abgeben“ sends the ballo
     voted: 2,
   });
   await screen.findByText("Abgegeben. 2 von 2 haben abgegeben.");
+  expect(screen.getByRole("button", { name: "Abgegeben" }).className).toBe("sb-primary-action");
   expect(guides()).toContain(
     "Deine Punkte sind abgegeben. Ändern geht, bis die Moderation auszählt, und niemand sieht sie.",
   );
@@ -1959,7 +2000,14 @@ test("the moderation's vote: „Auszählen“ is the primary action with „Abge
   expect(count.className).toBe("sb-primary-action");
   expect(screen.getByRole("button", { name: "Abgeben" }).className).toBe("sb-secondary-action");
   expect(document.querySelectorAll(".sb-primary-action")).toHaveLength(1);
+  // Ben has not handed in: it asks first, with how many are still at it and no name
+  modalDialogs();
   fireEvent.click(count);
+  expect(flow(socket)).toEqual([]);
+  const ask = within(document.getElementById("app-dlg-early")!);
+  expect(ask.getByText(/^1 Person hat noch nicht abgegeben\./)).toBeTruthy();
+  expect(ask.queryByText(/Ben/)).toBeNull();
+  fireEvent.click(ask.getByRole("button", { name: "Auszählen" }));
   expect(flow(socket).at(-1)).toMatchObject({ type: "admin.step.count", step: 3 });
   socket.tell({
     type: "results.published",
@@ -2004,8 +2052,9 @@ test("the first estimate: the number with its unit, a reason beside it; Enter se
   const field = screen.getByLabelText<HTMLInputElement>("Deine Zahl");
   expect(field.closest(".sb-field__control")?.querySelector(".sb-field__suffix")?.textContent).toBe("Tage");
   // no number: it says so and sends nothing
-  fireEvent.click(screen.getByRole("button", { name: "Abgeben" }));
+  fireEvent.click(screen.getByRole("button", { name: "Erst eine Zahl eingeben" }));
   expect(await screen.findByText("Gib eine Zahl ein, dann drück „Abgeben“.")).toBeTruthy();
+  expect(document.activeElement).toBe(field);
   fireEvent.change(field, { target: { value: "vierzig" } });
   fireEvent.keyDown(field, { key: "Enter" });
   expect(await screen.findByText("Das ist keine Zahl. Schreib nur Ziffern, etwa 40 oder 2,5.")).toBeTruthy();
@@ -2086,25 +2135,21 @@ const AGENDA_THREE = agendaFor({
   },
 });
 
-test("an agenda of three methods: the state says which method of how many, its step and its prompt; „Ablauf“ changes the rest (stage M7)", async () => {
+test("an agenda of three methods: the wall's top says which method of how many and its step, the state its prompt; „Ablauf“ changes the rest (stage M7)", async () => {
   found();
   useWalls.getState().keepToken(WALL, TOKEN);
   const socket = await join();
   // the last step of the first method
   socket.tell({ ...(sync(ANNA_AND_BEN("admin")) as Sync), agenda: AGENDA_THREE, step: 4, reach: 4 });
   const position = await screen.findByTestId("position");
-  expect(position.textContent).toBe(
-    "Methode 1 von 3 · Still sammeln, bündeln, verdeckt wählen · Schritt 5 von 5: Ergebnis besprechen · danach Methode 2: Nutzen und Aufwand",
-  );
+  expect(position.textContent).toBe("Methode 1 von 3 · Still sammeln, bündeln, verdeckt wählen");
+  expect(steps()).toMatchObject({ stands: "Schritt 5 von 5", here: "Ergebnis besprechen" });
   const next = screen.getByRole("button", { name: "Weiter: Methode 2: Nutzen und Aufwand" });
   fireEvent.click(next);
   expect(flow(socket).at(-1)).toMatchObject({ type: "admin.step.go", from: 4, to: 5 });
   socket.tell({ type: "step.changed", seq: 1, step: 5, reach: 5 });
-  await waitFor(() =>
-    expect(screen.getByTestId("position").textContent).toMatch(
-      /^Methode 2 von 3 · Nutzen und Aufwand · Schritt 1 von 4:/,
-    ),
-  );
+  await waitFor(() => expect(screen.getByTestId("position").textContent).toBe("Methode 2 von 3 · Nutzen und Aufwand"));
+  expect(steps()).toMatchObject({ stands: "Schritt 1 von 4" });
   // its prompt, and the method with its short description, said as it begins
   expect(screen.getByTestId("prompt").textContent).toBe("Frage dieser Methode: Was zuerst?");
   expect(screen.getByTestId("method").textContent).toContain("Nutzen und Aufwand: ");
@@ -2113,19 +2158,8 @@ test("an agenda of three methods: the state says which method of how many, its s
       [...document.querySelectorAll('.sb-visually-hidden[role="status"]')].map((one) => one.textContent),
     ).toContainEqual(expect.stringMatching(/^Methode 2 von 3: Nutzen und Aufwand\. .+ Schritt 1 von 4: /)),
   );
-  // „Ablauf“: the two begun stand without keys, the third may go. jsdom has no modal dialog: the dialog opens and
-  // closes by its attribute here
-  const proto = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
-  const had = { showModal: proto.showModal, close: proto.close };
-  proto.showModal = function (this: HTMLDialogElement) {
-    this.setAttribute("open", "");
-  };
-  proto.close = function (this: HTMLDialogElement) {
-    this.removeAttribute("open");
-  };
-  onTestFinished(() => {
-    Object.assign(proto, had);
-  });
+  // „Ablauf“: the two begun stand without keys, the third may go
+  modalDialogs();
   fireEvent.click(inMore("Ablauf")!);
   const dialog = within(document.getElementById("app-dlg-agenda")!);
   expect(dialog.getAllByText("Begonnen: lässt sich nicht mehr ändern.")).toHaveLength(1);
@@ -2268,7 +2302,13 @@ test("the moderation's writing round: „Nächste Runde“ is its primary action
   expect(next.className).toBe("sb-primary-action");
   expect(screen.getByRole("button", { name: "Fertig für diese Runde" }).className).toBe("sb-secondary-action");
   expect(document.querySelectorAll(".sb-primary-action")).toHaveLength(1);
+  // the others still write: it asks first, with how many and no name
+  modalDialogs();
   fireEvent.click(next);
+  expect(flow(socket)).toEqual([]);
+  const ask = within(document.getElementById("app-dlg-early")!);
+  expect(ask.getByText(/^\d+ Person(en schreiben| schreibt) noch\./)).toBeTruthy();
+  fireEvent.click(ask.getByRole("button", { name: "Nächste Runde" }));
   expect(flow(socket).at(-1)).toMatchObject({ type: "admin.round.next", step: 1, round: 0 });
   // the last round: „Weiter“ reveals every sheet, and asks first
   // before it the moderation may reveal early, from the state

@@ -1,20 +1,13 @@
-// The start (core rule 29): the first paint is the whole screen in the product's colour with the white sign, then
-// the app. The colour is the tile colour of the product's group: sebaro.product.json names the group, the copy's
-// product/tiles.json gives its colour. The start fades in 200 ms under every motion setting. That it shows only on
-// the first visit per tab is the copy's sb-start.js.
-import { readFileSync } from "node:fs";
+// The start (STR-01): the first paint is the app's icon, a white sign on its blue ground, in the middle of the plain
+// ground of the chosen mode; then the app on the same ground. The start fades in 200 ms under every motion setting.
+// That it shows only on the first visit per tab is the copy's sb-start.js.
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
-const json = (file: string) => JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8"));
-const group: string = json("../sebaro.product.json").tile;
-const hex: string = json("../src/sebaro/product/tiles.json").groups[group].tile;
-const TILE = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
-
 type Box = { x: number; y: number; width: number; height: number };
 
-/** The colours of a screenshot at its four corners, and how many pixels in `box` are white. A blank page of the same
- *  browser reads it: the app's own page allows no data: or blob: image. */
+/** The colours of a screenshot at its four corners, and how many pixels in `box` are white and blue. A blank page of
+ *  the same browser reads it: the app's own page allows no data: or blob: image. */
 async function look(page: Page, png: Buffer, box: Box) {
   const blank = await page.context().newPage();
   const seen = await blank.evaluate(
@@ -31,10 +24,18 @@ async function look(page: Page, png: Buffer, box: Box) {
         Math.ceil(box.width),
         Math.ceil(box.height),
       );
-      let white = 0;
-      for (let i = 0; i < area.data.length; i += 4)
-        if (area.data.slice(i, i + 3).every((part) => part === 255)) white++;
-      return { corners: [at(0, 0), at(right, 0), at(0, bottom), at(right, bottom)], white };
+      let [white, blue] = [0, 0];
+      for (let i = 0; i < area.data.length; i += 4) {
+        const [r, g, b] = area.data.slice(i, i + 3);
+        if (r === 255 && g === 255 && b === 255) white++;
+        else if (b > 120 && b > 2 * r) blue++;
+      }
+      return {
+        corners: [at(0, 0), at(right, 0), at(0, bottom), at(right, bottom)],
+        white,
+        blue,
+        pixels: area.data.length / 4,
+      };
     },
     { data: png.toString("base64"), box },
   );
@@ -74,8 +75,13 @@ for (const [scheme, setting] of [
       await expect(sign).toBeVisible();
       const box = (await sign.boundingBox())!;
       const first = await look(page, await page.screenshot({ path: shot("1-first") }), box);
-      expect(first.corners, "the whole screen in the tile colour").toEqual([TILE, TILE, TILE, TILE]);
-      expect(first.white, "the white sign in the middle").toBeGreaterThan(0);
+      const ground = await page
+        .locator("body")
+        .evaluate((body) => (getComputedStyle(body).backgroundColor.match(/\d+/g) ?? []).slice(0, 3).map(Number));
+      expect(first.corners, "the plain ground of the mode").toEqual([ground, ground, ground, ground]);
+      expect(first.white, "the white sign").toBeGreaterThan(0);
+      expect(first.blue / first.pixels, "on the blue ground of the icon").toBeGreaterThan(0.5);
+      expect(box.x + box.width / 2, "in the middle").toBeCloseTo(195, 0);
 
       // the app runs: once it has painted and the page has loaded, the start fades in 200 ms and is gone
       release();
@@ -86,8 +92,7 @@ for (const [scheme, setting] of [
         .locator("body > .sb-start")
         .evaluate((start) => start.getAnimations().map((a) => a.effect?.getTiming().duration));
       expect(fades, "the start faded once, in 200 ms").toEqual([200]);
-      const after = await look(page, await page.screenshot({ path: shot("2-app") }), box);
-      expect(after.corners, "the app's own ground").not.toContainEqual(TILE);
+      await page.screenshot({ path: shot("2-app") });
       expect(problems, "console and page errors").toEqual([]);
       await context.close();
     });

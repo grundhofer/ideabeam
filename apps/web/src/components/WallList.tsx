@@ -25,7 +25,16 @@
 //
 // The wall's summary (PLAN.md 7.2, no. 39) stands at the top of the list, and each group's sentences under its heading
 // (components/SummaryParts.tsx).
-import { memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  memo,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   generateHexId,
@@ -37,15 +46,17 @@ import {
   NOTE_TEXT_MAX,
   inCategory,
   type Category,
+  type Group,
   type Note,
 } from "@ideabeam/shared";
 import { fillWord } from "../lib/fields";
 import { changing, looseFrame, looseSpot, movedToAnywhere } from "../lib/surface/groups";
 import { boxOf, freeSpot, sizeOf } from "../lib/surface/notes";
+import { sayDeleted } from "../lib/undo";
 import { Field } from "../sebaro/react/Field";
 import { Icon } from "../sebaro/react/Icon";
 import { MenuButton, type MenuEntry } from "../sebaro/react/Menu";
-import { DeleteGroupAsk, DeleteNoteAsk, MoveAsk, quoted, titleOf, toldOfMove } from "./Asks";
+import { DeleteGroupAsk, MoveAsk, quoted, titleOf, toldOfMove } from "./Asks";
 import { CategoryMark, CategoryPick } from "./CategoryParts";
 import { HiddenNotes } from "./HiddenNotes";
 import { GroupSummary, SummarySection } from "./SummaryParts";
@@ -61,8 +72,7 @@ type Editing =
   | { kind: "note"; id: string | null; text: string; category: string | null }
   | { kind: "group"; id: string | null; title: string };
 /** What the list asks before it changes the wall. */
-type Asking =
-  { about: "note"; id: string; text: string } | { about: "group"; id: string } | { about: "move"; id: string };
+type Asking = { about: "group"; id: string } | { about: "move"; id: string };
 
 type NoteEditorProps = {
   /** the text as it stands: empty for a new note */
@@ -229,6 +239,22 @@ const rowMenu = (noteId: string) => `[data-note="${noteId}"] button[aria-haspopu
 const groupMenu = (groupId: string) => `[data-group="${groupId}"] button[aria-haspopup]`;
 const headingId = (groupId: string | null) => `app-list-h-${groupId ?? "none"}`;
 
+// What takes the focus once the list has been drawn again, as a selector: a row that moved to another heading is
+// another element, and a row that is gone leaves the focus nowhere. Where the selector finds nothing (the last note
+// under a heading went, and the heading with it), the list itself takes the focus.
+function useFocusNext(root: RefObject<HTMLElement | null>): (selector: string) => void {
+  const next = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (next.current === null) return;
+    const el = root.current?.querySelector<HTMLElement>(next.current);
+    next.current = null;
+    (el ?? root.current)?.focus();
+  });
+  return (selector) => {
+    next.current = selector;
+  };
+}
+
 export const WallList = memo(function WallList({
   ref,
   notes: allNotes,
@@ -264,16 +290,7 @@ export const WallList = memo(function WallList({
   const root = useRef<HTMLElement>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
-  // What takes the focus once the list has been drawn again, as a selector: a row that moved to another heading
-  // is another element, and a row that is gone leaves the focus nowhere. Where the selector finds nothing (the
-  // last note under a heading went, and the heading with it), the list itself takes the focus.
-  const focusNext = useRef<string | null>(null);
-  useLayoutEffect(() => {
-    if (focusNext.current === null) return;
-    const el = root.current?.querySelector<HTMLElement>(focusNext.current);
-    focusNext.current = null;
-    (el ?? root.current)?.focus();
-  });
+  const focusNext = useFocusNext(root);
   // Where the page stood when a field opened. The page moves to show the field above the action zone; a short list
   // that fits the window would stay shifted afterwards, with the wall's head partly out of view (the wall's footer
   // lies under the window, so the page can always move a little). When the writing ends the page goes back to
@@ -393,7 +410,7 @@ export const WallList = memo(function WallList({
     const text = written?.trim() ?? "";
     if (id !== null) {
       // back on the row the writing began in
-      focusNext.current = rowMenu(id);
+      focusNext(rowMenu(id));
       const before = byId.get(id);
       if (text !== "" && (text !== before?.text || category !== (before?.category ?? null)))
         send({ type: "note.update", opId: generateHexId(), noteId: id, text, category });
@@ -418,14 +435,14 @@ export const WallList = memo(function WallList({
       y: spot.y,
       ...(category === null ? {} : { category }),
     });
-    focusNext.current = rowMenu(noteId);
+    focusNext(rowMenu(noteId));
   };
 
   /** A group's title was written: a new group gets a frame beside everything; one that exists gets its title. */
   const saveGroup = (id: string | null, written: string | null) => {
     setEditing(null);
     if (id !== null) {
-      focusNext.current = groupMenu(id);
+      focusNext(groupMenu(id));
       const title = written?.trim();
       if (title !== undefined && title !== groups.find((group) => group.id === id)?.title) {
         send({ type: "group.update", opId: generateHexId(), groupId: id, title });
@@ -442,7 +459,7 @@ export const WallList = memo(function WallList({
       ...looseFrame(allNotes, groups),
     });
     say(t("group.made"));
-    focusNext.current = groupMenu(groupId);
+    focusNext(groupMenu(groupId));
   };
 
   /** „Verschieben nach …“ was answered: the note gets a free place in the group's frame, which grows where it has
@@ -461,7 +478,25 @@ export const WallList = memo(function WallList({
     const told = toldOfMove(t, byId, real, groups);
     if (told !== null) say(told);
     // the row stands under another heading now
-    focusNext.current = rowMenu(id);
+    focusNext(rowMenu(id));
+  };
+
+  /** A note goes at once, „Rückgängig“ brings it back. Its row is gone: the heading above it takes the focus. */
+  const deleteNote = ({ id, groupId }: Note) => {
+    focusNext(`#${headingId(groupId !== null && inGroup.has(groupId) ? groupId : null)}`);
+    send({ type: "note.delete", opId: generateHexId(), noteId: id });
+    sayDeleted(t, { kind: "note", id });
+  };
+
+  /** A group with notes in it asks first: they stay, without it. An empty one goes at once. */
+  const deleteGroup = ({ id }: Group) => {
+    if ((inGroup.get(id)?.length ?? 0) > 0) {
+      setAsking({ about: "group", id });
+      return;
+    }
+    focusNext(`#${headingId(null)}`);
+    send({ type: "group.delete", opId: generateHexId(), groupId: id });
+    sayDeleted(t, { kind: "group", id });
   };
 
   const noteRow = (note: Note) => {
@@ -501,7 +536,7 @@ export const WallList = memo(function WallList({
             {
               label: t("note.delete"),
               danger: true,
-              onPress: () => setAsking({ about: "note", id: note.id, text: quoted(note.text) }),
+              onPress: () => deleteNote(note),
             },
           ]
         : []),
@@ -612,7 +647,7 @@ export const WallList = memo(function WallList({
                       {
                         label: t("group.delete"),
                         danger: true,
-                        onPress: () => setAsking({ about: "group", id: group.id }),
+                        onPress: () => deleteGroup(group),
                       },
                     ]}
                   >
@@ -702,18 +737,6 @@ export const WallList = memo(function WallList({
           </ul>
         </section>
       )}
-      <DeleteNoteAsk
-        text={asking?.about === "note" ? asking.text : null}
-        onClose={(confirmed) => {
-          const asked = asking;
-          setAsking(null);
-          if (!confirmed || asked?.about !== "note") return;
-          // the row is gone: its heading takes the focus
-          const groupId = byId.get(asked.id)?.groupId ?? null;
-          focusNext.current = `#${headingId(groupId !== null && inGroup.has(groupId) ? groupId : null)}`;
-          send({ type: "note.delete", opId: generateHexId(), noteId: asked.id });
-        }}
-      />
       <DeleteGroupAsk
         group={askedGroup ? { title: titleOf(t, askedGroup), notes: inGroup.get(askedGroup.id)?.length ?? 0 } : null}
         onClose={(confirmed) => {
@@ -721,7 +744,7 @@ export const WallList = memo(function WallList({
           setAsking(null);
           if (!confirmed || asked?.about !== "group") return;
           // its notes stand under the heading of the notes without a group now: that heading takes the focus
-          focusNext.current = `#${headingId(null)}`;
+          focusNext(`#${headingId(null)}`);
           const left = inGroup.get(asked.id)?.length ?? 0;
           send({ type: "group.delete", opId: generateHexId(), groupId: asked.id });
           say(left > 0 ? t("group.deletedNotes", { count: left }) : t("group.deleted"));

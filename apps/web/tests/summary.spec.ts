@@ -11,7 +11,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Download, type Page } from "@playwright/test";
 import { fakeAsk, type ModelRequest } from "@ideabeam/arrange";
-import { enter, enterVote, frame, GROUPS, join, lookAt, note, NOTES, openMore, takeOwnKey } from "./app";
+import { enter, enterVote, frame, GROUPS, join, lookAt, note, NOTES, openMore, takeOwnKey, toast } from "./app";
 
 test.use({ reducedMotion: "reduce", colorScheme: "light", viewport: { width: 1440, height: 1000 } });
 
@@ -153,16 +153,18 @@ test("ACCEPTANCE: the moderation summarises, edits and takes over; everybody see
   );
   expect(file).toContain(`## Abstimmung\n\n_Zusammenfassung der KI: ${ABSTIMMUNG}_`);
 
-  // taken away, after a question: gone for everybody
+  // taken away at once: gone for everybody
   await page.keyboard.press("Escape");
   const { row } = await openMore(page);
   await row("Zusammenfassung entfernen").click();
-  const ask = page.locator("#app-dlg-summary-remove");
-  await expect(ask).toBeVisible();
-  await ask.getByRole("button", { name: "Entfernen" }).click();
   await expect(section(ben)).toHaveCount(0);
   await expect(section(page)).toHaveCount(0);
   await expect(said(ben)).toHaveText("Die Zusammenfassung wurde entfernt.");
+  // „Rückgängig“ is the moderation's, and brings it back for everybody
+  await expect(toast(ben)).toBeHidden();
+  await toast(page).getByRole("button", { name: "Rückgängig" }).click();
+  await expect(section(ben)).toHaveCount(1);
+  await expect(section(page)).toHaveCount(1);
 });
 
 test("keyboard alone: „Zusammenfassen“, the fields of the preview, „Übernehmen“", async ({ page }) => {

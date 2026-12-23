@@ -44,7 +44,7 @@
    page by the footer's height, which lies under the window here, and left the wall's head out of view. The zone's
    actions give that room back */
 .app-page--wall .sb-bottom-block :is(a, button) {
-  scroll-margin-block-end: calc(-1 * var(--sb-bottom-block-size, var(--sb-space-0)));
+  scroll-margin-block-end: calc(-1 * (var(--sb-x-sebaro-fade-height) + var(--sb-bottom-block-size, var(--sb-space-0))));
 }
 /* What scrolls under a wall's zone is covered by it. A control of the content that the zone covers in part (a row's
    menu in a long list) keeps 24 px clear of the zone's own action: the room a small target needs to its neighbour
@@ -52,45 +52,90 @@
 .app-page--wall .sb-primary-action-bar {
   padding-block-start: var(--sb-space-6);
 }
-/* the moderation's zone while the notes are hidden: „Neuer Zettel“ as the second action beside the primary one,
-   „Aufdecken“. On a phone they share the zone's width, the primary one taking what is left; in the zone's wide
-   form they stand at its end, as the one action does. Both are as high as the zone's action */
+/* A wall's zone (components/WallZone.tsx): the line that says where something goes, then the keys, the primary one
+   last. On a phone the line stands above the keys and the primary one takes the whole width, the lowest of all; the
+   others share the row above it. In the zone's wide form the line stands at the start and the keys at the end, in one
+   row, all as high as the zone's action. With „Hauptknopf links“ the primary key leads that row, and the row stands
+   at the start */
+.app-zone-hint {
+  min-inline-size: 0;
+  padding-block-end: var(--sb-space-2);
+}
 .app-zone-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sb-space-2);
   min-inline-size: 0;
-  margin-inline-start: auto;
 }
 .app-zone-actions > .sb-secondary-action {
-  flex: 0 1 auto;
-  min-block-size: var(--sb-size-control-lg);
-}
-.app-zone-actions > .sb-primary-action {
   flex: 1 1 0;
 }
+.app-zone-actions > .sb-primary-action {
+  flex: 1 1 100%;
+}
+@media (min-width: 40rem) {
+  /* no sebaro token: the least width of the line before the keys go under it, a rem, so it grows with the text */
+  .app-zone-hint {
+    flex: 1 1 20rem;
+    padding-block-end: var(--sb-space-0);
+  }
+  .app-page .app-zone-hint > .sb-action-hint {
+    max-inline-size: var(--sb-size-measure-prose);
+  }
+  .app-zone-actions > .sb-secondary-action {
+    flex: 0 1 auto;
+    min-block-size: var(--sb-size-control-lg);
+  }
+  .app-zone-actions > .sb-primary-action {
+    flex: 1 1 0;
+  }
+  .app-zone-actions {
+    margin-inline-start: auto;
+  }
+  :root[data-sb-hand="left"] .app-zone-actions {
+    order: -1;
+    margin-inline: var(--sb-space-0) auto;
+  }
+}
 /* the content and its action zone take the room between head and footer. A page that is no wall keeps one column
-   of reading width in the middle, as RetroBeam's pages do; its action zone follows its content directly */
+   of reading width in the middle, as RetroBeam's pages do. Its action zone stands at the bottom, right above the
+   footer: the zone's ground spans the window, so the light behind the action has no edge, and its bar keeps the
+   column */
 .app-main {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
   box-sizing: border-box;
   inline-size: 100%;
+}
+.app-column {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+.app-main:not(.app-main--wide) > .app-column,
+.app-main:not(.app-main--wide) .sb-primary-action-bar {
+  box-sizing: border-box;
+  inline-size: 100%;
   max-inline-size: var(--sb-size-measure-prose);
   margin-inline: auto;
+}
+.app-main:not(.app-main--wide, :has(> .sb-bottom-block)) {
   padding-block-end: var(--sb-space-8);
 }
-.app-main > .sb-view__content {
-  flex: 0 0 auto;
+/* from the width where sebaro puts the action at the bar's end, the light stands behind it: at the end of the one
+   column, not of the window; with „Hauptknopf links“ at its start (no sebaro token: 640 px is that width, 100 px half
+   of the action's least width there) */
+@media (min-width: 40rem) {
+  .sb-view--wide.app-page:not(.app-page--wall) {
+    --sb-light-x: calc(50% + min(50%, var(--sb-size-measure-prose) / 2) - var(--sb-spacing-gutter) - 100px);
+  }
+  :root[data-sb-hand="left"] .sb-view--wide.app-page:not(.app-page--wall) {
+    --sb-light-x: calc(50% - min(50%, var(--sb-size-measure-prose) / 2) + var(--sb-spacing-gutter) + 100px);
+  }
 }
-/* a wall and the start use the page's whole width; on a wall the content takes the height, so the zone with the
-   state sentence stands right above the footer */
-.app-main--wide {
-  max-inline-size: none;
-  padding-block-end: var(--sb-space-0);
-}
-.app-main--wide > .sb-view__content {
+/* on a wall and on the start the content takes the height, so a wall's zone stands right above the footer */
+.app-main--wide .sb-view__content {
   flex: 1 0 auto;
 }
 /* in a page's one column the gutter is the phone's at every width: the column is narrow already. The sections of
@@ -118,12 +163,10 @@
   align-items: center;
   gap: var(--sb-space-1);
 }
-/* the wall's head: the sign and the name, the wall's question, the link to copy and „Mehr“; the ink line under it as
-   under the site's head. The lockup's own margin (a website header's) would push the title to the far end */
+/* the wall's head: the sign and the name, the wall's question, the link to copy and „Mehr“. The lockup's own margin (a website header's) would push the title to the far end */
 .app-wall-head {
   gap: var(--sb-space-4);
   padding-inline: var(--app-gutter);
-  border-block-end: var(--sb-x-sebaro-layer-line-width) solid var(--sb-x-sebaro-layer-line-color);
 }
 .app-wall-head > .sb-lockup {
   margin-inline-end: var(--sb-space-0);
@@ -159,12 +202,31 @@
 .app-main--wide .sb-primary-action-bar {
   padding-inline: var(--app-gutter);
 }
-/* the data-path line stands directly under its action: in the zone's wide form (state sentence at the start, action
-   at the end) it takes a row of its own, under the action */
-.app-page .sb-primary-action-bar > .sb-action-hint {
-  flex: 1 1 100%;
+/* a line before the keys brings no room of its own */
+.app-page .app-zone-hint > .sb-action-hint {
   margin: 0;
-  text-align: end;
+  text-align: start;
+}
+/* the wall's navigation (components/WallSteps.tsx): the steps of the method over the page's width, and at their end
+   the moderation's way back, level with them; on a phone its icon alone */
+.app-steps {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sb-space-3);
+  padding: var(--sb-space-3) var(--app-gutter) var(--sb-space-0);
+}
+.app-steps__line {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.app-steps__item {
+  margin: var(--sb-space-0);
+  font: var(--sb-type-body-strong);
+  letter-spacing: var(--sb-type-body-strong-tracking);
+}
+/* „x von y“ of the state's sentence as a track under it */
+.app-spur > .sb-spur__line {
+  margin-block: var(--sb-space-2) var(--sb-space-0);
 }
 /* the state of the wall at its top: the sentence large, and under it what to do now, a sentence per role. No
    colour and no bar. On a phone the surface needs the height: less room around the sentences */
@@ -224,14 +286,12 @@
 }
 /* the top of a wall: its state, and at its end the wall's bar: while the notes are hidden the moderation's controls
    of the clock, then how the wall is looked at („Fläche“ or „Liste“) and the wall's second action, „Neue Gruppe“.
-   All act on the wall whichever way it is looked at, so they stand outside the surface and the list. A hairline
-   under the band. On a phone the bar stands under the state; from 640 px beside it, at the band's end, and under
+   All act on the wall whichever way it is looked at, so they stand outside the surface and the list. On a phone the bar stands under the state; from 640 px beside it, at the band's end, and under
    it again where the two do not fit one line (no sebaro token: the least width of the state's sentences, a rem, so
    it grows with the text) */
 .app-wall-top {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  border-block-end: var(--sb-border-width-hairline) solid var(--sb-color-border);
 }
 .app-wall-bar {
   display: flex;
@@ -257,6 +317,12 @@
     flex: 0 1 auto;
     justify-content: flex-end;
     padding-block-end: var(--sb-space-4);
+  }
+  /* Here the bar is as wide as its content, and a control as wide as its words has no room to spare: with the check
+     on the other word sebaro's sb-fit.js finds it too narrow and shows a select. So it keeps the width both words
+     need with the check (no sebaro token: a rem, so it grows with the text) */
+  .app-wall-bar > .sb-segmented {
+    min-inline-size: 12rem;
   }
   /* with the clock's controls the bar is a column, the controls above the choice of the view: the bar stays
      narrow, and the state beside it keeps the width for its sentences */
@@ -290,15 +356,12 @@
   .app-wall {
     grid-template-columns: minmax(0, 1fr) 20rem;
     grid-template-rows: minmax(min-content, 1fr);
-    padding-block-start: var(--sb-space-6);
   }
   /* beside the surface the people take the height the surface has, never more: a long list scrolls in its
      column, under its heading, and the surface keeps the window's height */
   .app-wall__people {
     block-size: 0;
     min-block-size: 100%;
-    padding-inline-start: var(--sb-space-6);
-    border-inline-start: var(--sb-border-width-hairline) solid var(--sb-color-border);
     overflow-y: auto;
   }
   .app-wall__people .app-people__head {
@@ -308,11 +371,11 @@
     background: var(--sb-color-bg);
   }
 }
-.app-wall :is(.sb-container, .sb-list-header, .sb-list-row, .sb-list-end) {
+.app-wall :is(.sb-container, .sb-list-header, .sb-list-end) {
   padding-inline: var(--sb-space-0);
 }
-.app-wall .sb-list-row + .sb-list-row::before {
-  inset-inline-start: var(--sb-space-0);
+.app-wall .sb-list {
+  margin-inline: var(--sb-space-0);
 }
 .app-wall__people {
   min-inline-size: 0;
@@ -343,16 +406,16 @@
   transform: rotate(180deg);
 }
 /* The surface: its tools in a row of their own, which never covers a note, and under them the ground with the
-   notes. A hairline frame around both; the ground is the page's own, without a grid (sebaro „Collaboration“) */
+   notes. One sunken ground for both, without a frame and without a grid (sebaro „Collaboration“): the notes stand on
+   it as tiles */
 .app-surface {
   position: relative;
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
   overflow: clip;
-  border: var(--sb-border-width-hairline) solid var(--sb-color-border-strong);
   border-radius: var(--sb-radius-container);
-  background: var(--sb-color-bg);
+  background: var(--sb-color-surface-sunken);
 }
 .app-surface__tools {
   display: flex;
@@ -362,7 +425,6 @@
   gap: var(--sb-space-1) var(--sb-space-2);
   min-block-size: var(--sb-size-target-touch);
   padding: var(--sb-space-1) var(--sb-space-2);
-  border-block-end: var(--sb-border-width-hairline) solid var(--sb-color-border);
 }
 .app-surface__note-tools,
 .app-surface__view-tools {
@@ -405,7 +467,6 @@
   align-items: flex-start;
   gap: var(--sb-space-2);
   padding-inline: var(--sb-space-4) var(--sb-space-2);
-  border-block-end: var(--sb-border-width-hairline) solid var(--sb-color-border);
 }
 .app-surface__problem:empty {
   display: none;
@@ -422,8 +483,7 @@
   color: var(--sb-color-danger);
 }
 /* the others' notes while the wall is hidden: sebaro's hidden card as one line, the glyph and the sentence that
-   says how many there are, quiet. On the surface it stands above the ground, with a hairline under it; in the list
-   it is the first line */
+   says how many there are, quiet. On the surface it stands above the notes; in the list it is the first line */
 .app-hidden {
   display: flex;
   flex: none;
@@ -437,9 +497,6 @@
 .app-hidden > .sb-icon {
   flex: none;
   margin-block-start: calc((1lh - var(--sb-size-icon-md)) / 2);
-}
-.app-surface > .app-hidden {
-  border-block-end: var(--sb-border-width-hairline) solid var(--sb-color-border);
 }
 .app-list > .app-hidden {
   padding-inline: var(--sb-space-0);
@@ -717,7 +774,7 @@
 }
 .app-surface__handle > .sb-icon {
   border-radius: var(--sb-radius-small);
-  background: var(--sb-color-bg);
+  background: var(--sb-color-surface-sunken);
 }
 /* an empty surface says how it fills: quiet, at its start, where the first note will not land */
 .app-surface__empty {
@@ -757,7 +814,6 @@
     block-size: auto;
     max-inline-size: none;
     padding: var(--sb-space-2) var(--sb-space-4);
-    border-block-start: var(--sb-border-width-hairline) solid var(--sb-color-border);
     overflow: visible;
     clip-path: none;
     white-space: normal;
@@ -896,15 +952,14 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
-/* the picture of a wall on the start: a frame with the wall's parts in it, and its caption under it */
+/* the picture of a wall on the start: a sunken ground with the wall's parts on it, and its caption under it */
 .app-preview {
   margin: 0;
 }
 .app-preview__frame {
-  border: var(--sb-border-width-control) solid var(--sb-color-border-strong);
   border-radius: var(--sb-radius-container);
   padding-block: var(--sb-space-4);
-  background: var(--sb-color-bg);
+  background: var(--sb-color-surface-sunken);
 }
 .app-preview__wall,
 .app-preview__state {
@@ -924,12 +979,6 @@
   font: var(--sb-type-caption);
   letter-spacing: var(--sb-type-caption-tracking);
 }
-/* the tone's choice in the settings: two short words, no wider than they need (no sebaro token: the width of two
-   short words; a rem, so it grows with the text) */
-.app-tone {
-  max-inline-size: 16rem;
-}
-
 /* a tool at the end of a row whose whole face is a link (the row's menu): above the link, so a press reaches it */
 .app-row-tool {
   position: relative;
@@ -998,7 +1047,7 @@
    under headings by purpose. A row: the option field with the name, under it always the short description, then
    the facts (time, group size) and „Mehr dazu“ at their end. The description and the facts
    stand under the name, not under the round mark (no sebaro token: the radio's mark is 20 px in sebaro.css, then
-   the radio's gap). Flat rows with hairlines, as every list */
+   the radio's gap). The rows of a purpose stand on one tile, as every list */
 .app-methods {
   min-inline-size: 0;
   margin: 0;
@@ -1012,15 +1061,7 @@
   padding-inline: 0;
 }
 .app-method {
-  position: relative;
-  padding-block: var(--sb-space-2) var(--sb-space-3);
-}
-.app-method + .app-method::before {
-  content: "";
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: 0;
-  border-block-start: var(--sb-border-width-hairline) solid var(--sb-color-border);
+  padding: var(--sb-space-2) var(--sb-space-3) var(--sb-space-3);
 }
 .app-method__choice {
   display: flex;
@@ -1064,8 +1105,7 @@
 /* From 1024 px the choice on `/neu` (not the one in the dialog „Ablauf“, which keeps its column) leaves the page's
    one column, which stays as it is above and below it: it takes the width of the site's head, inside its gutter, in
    the middle of the window as the column stands, and each purpose's rows stand side by side in as many columns as
-   fit. Still flat rows with hairlines, each with its line above it, every row as it is on a phone (its short
-   description always). The width: the window's (100vw, whose scroll bar only takes a
+   fit, on the purpose's one tile, every row as it is on a phone (its short description always). The width: the window's (100vw, whose scroll bar only takes a
    few pixels of the gutter), never wider than sebaro's container; a column at least 22 rem (no sebaro token: a rem,
    so the rows grow with the text; three columns in the container, two at 1024 px) */
 @media (min-width: 64rem) {
@@ -1087,17 +1127,11 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
     column-gap: var(--sb-space-6);
   }
-  [data-sb-view="neu"] .app-methods .app-method::before {
-    content: "";
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline: 0;
-    border-block-start: var(--sb-border-width-hairline) solid var(--sb-color-border);
-  }
 }
 /* the agenda of several methods (stage M7, components/AgendaBuilder.tsx): above the choice the numbered list, each
    item with its name, its short description, its prompt and its keys in a row; under the choice „Weitere Methode
-   anhängen“. Flat rows with hairlines, as every list; the item being chosen carries a bar at its start */
+   anhängen“. The items stand on one tile, as every list; the one being chosen is filled, as the current row of a
+   list is */
 .app-agenda {
   display: grid;
   gap: var(--sb-space-4);
@@ -1108,25 +1142,15 @@
 }
 .app-agenda__list > .sb-list {
   margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .app-agenda__item {
-  position: relative;
   display: grid;
   gap: var(--sb-space-2);
-  padding-block: var(--sb-space-3);
-  padding-inline-start: var(--sb-space-3);
-}
-.app-agenda__item + .app-agenda__item::before {
-  content: "";
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: 0;
-  border-block-start: var(--sb-border-width-hairline) solid var(--sb-color-border);
+  padding: var(--sb-space-3);
+  border-radius: var(--sb-radius-control);
 }
 .app-agenda__item[aria-current="true"] {
-  box-shadow: inset var(--sb-border-width-strong) 0 0 var(--sb-color-accent);
+  background: var(--sb-color-control-fill);
 }
 .app-agenda__name,
 .app-agenda__short,
@@ -1191,19 +1215,6 @@
 .app-landing-methods__credit {
   margin-block-start: var(--sb-space-8);
 }
-/* the wall's step at the top of the state: the step and the one after it as a label above the large sentence, in
-   the room the state's padding had, so the state is no taller for it. The method with its short description stands
-   at the head of the people's column as a quiet caption */
-.app-state__step {
-  margin: 0 0 var(--sb-space-1);
-  font: var(--sb-type-label);
-  letter-spacing: var(--sb-type-label-tracking);
-  color: var(--sb-color-text-muted);
-}
-.app-state:has(> .app-state__step) {
-  padding-block-start: var(--sb-space-2);
-}
-/* what to do now in the method's words (stage M5): under the step's name, a sentence of the body */
 /* the prompt of the method the wall is in (stage M7): what it asks, above what to do now */
 .app-state__prompt {
   margin: 0 0 var(--sb-space-1);
@@ -1211,11 +1222,13 @@
   font-weight: var(--sb-type-body-strong-weight);
   text-wrap: pretty;
 }
+/* what to do now in the method's words (stage M5), under the steps: a sentence of the body */
 .app-state__hint {
   margin: 0 0 var(--sb-space-2);
   max-inline-size: var(--sb-size-measure-prose);
   text-wrap: pretty;
 }
+/* the method with its short description, at the head of the people's column */
 .app-wall__method {
   margin: 0 0 var(--sb-space-2);
   color: var(--sb-color-text-muted);
@@ -1401,7 +1414,6 @@
   justify-content: space-between;
   gap: var(--sb-space-1) var(--sb-space-4);
   padding-block: var(--sb-space-2);
-  border-block-end: var(--sb-border-width-hairline) solid var(--sb-color-border);
 }
 .app-estimate__row dt {
   color: var(--sb-color-text-muted);
@@ -1414,8 +1426,8 @@
 }
 
 /* A step of writing rounds („Brainwriting 6-3-5“, components/Sheet.tsx): in the place of the surface, the column of
-   the ballot. The sheet's number as the heading, the round under it; what stands on the sheet as flat rows with
-   hairlines under a quiet line per round; the three fields of the round's ideas in the estimate's form. Nothing to
+   the ballot. The sheet's number as the heading, the round under it; what stands on the sheet as rows on a
+   tile under a quiet line per round; the three fields of the round's ideas in the estimate's form. Nothing to
    drag, nothing beside it: on a phone it reads top to bottom, and the action stays in the zone under it. */
 .app-sheet__round {
   margin: 0 0 var(--sb-space-4);
@@ -1446,7 +1458,7 @@
 }
 /* Templates with gap hints (PLAN.md 7.2, no. 36). „Vorlage“ on `/neu` and in its dialog
    (components/TemplateChoice.tsx): rows as those of the methods, each with a small drawing of its fields under the
-   short description: boxes with a hairline, in the columns the fields lie in on the surface, their titles in the
+   short description: filled boxes, in the columns the fields lie in on the surface, their titles in the
    caption type (no sebaro token for the box's height: two caption lines, so a long title wraps instead of
    clipping). On `/neu` from 1024 px the rows stand side by side like the methods' (A22) */
 .app-templates {
@@ -1476,9 +1488,9 @@
 .app-template__box {
   box-sizing: border-box;
   min-block-size: 2.75rem;
-  padding: var(--sb-space-1);
-  border: var(--sb-border-width-hairline) solid var(--sb-color-border-strong);
+  padding: var(--sb-space-1) var(--sb-space-2);
   border-radius: var(--sb-radius-control);
+  background: var(--sb-color-control-fill);
   color: var(--sb-color-text-muted);
   font: var(--sb-type-caption);
   letter-spacing: var(--sb-type-caption-tracking);
@@ -1498,13 +1510,6 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
     column-gap: var(--sb-space-6);
-  }
-  [data-sb-view="neu"] .app-templates .app-method::before {
-    content: "";
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline: 0;
-    border-block-start: var(--sb-border-width-hairline) solid var(--sb-color-border);
   }
   /* „Eigene Felder“ leaves the wide rows again and stands in the page's reading column, in line with the question
      above and the categories under it: the column is the main's measure less the container's gutter on both sides */
@@ -1629,10 +1634,17 @@
 .app-category-filter__count {
   color: var(--sb-color-text-muted);
 }
+.sb-chip[aria-pressed="true"] :is(.app-category-filter__sign, .app-category-filter__count) {
+  color: inherit;
+}
 @media (max-width: 39.99rem) {
   .app-category-filter {
     justify-content: flex-start;
   }
+}
+/* a team's name in the dialog starts where the rows under it start: the dialog's lists bring no padding of their own */
+.app-teams .sb-list-header {
+  padding-inline: var(--sb-space-3);
 }
 /* the categories as a form (CategoryEditor.tsx): the templates as text actions, then a row per category, its sign,
    its word and the choice of its sign side by side, the key that removes it at the end; on a phone the word takes
@@ -1682,7 +1694,6 @@
   align-items: end;
   gap: var(--sb-space-2) var(--sb-space-3);
   padding-block-end: var(--sb-space-3);
-  border-block-end: var(--sb-border-width-hairline) solid var(--sb-color-border);
 }
 .app-categories__row > .sb-field:nth-of-type(2) {
   grid-column: 2;
@@ -1709,7 +1720,7 @@
   }
 }
 /* „Eigene Felder“ as a form (CustomFieldsEditor.tsx, PLAN.md 7.2, no. 40; C42): under the choice of the template, the
-   choice of a template to start from with its text action, then a flat row per field with a hairline under it, its
+   choice of a template to start from with its text action, then a row per field, its
    number, its title and its prompt one under the other, and its keys („Nach oben“, „Nach unten“, „Entfernen“) at the
    end; on a phone the keys take their own line under the fields. „Feld hinzufügen“ at the start under the rows */
 .app-custom-fields {
@@ -1759,7 +1770,6 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--sb-space-2) var(--sb-space-3);
   padding-block: var(--sb-space-3);
-  border-block-end: var(--sb-border-width-hairline) solid var(--sb-color-border);
 }
 .app-custom-fields__number {
   margin: var(--sb-space-0);
@@ -1792,8 +1802,8 @@
   }
 }
 /* „Doppelte Zettel erkennen“ (PLAN.md 7.2, no. 41): the moderation's preview of the sets in the surface's place
-   (components/Duplicates.tsx, docs/sebaro-luecken.md C44). Each set a group under a 2 px line, as layers are parted;
-   its notes flat rows with hairlines, each with what becomes of it in grey and „Text nehmen“ at its end */
+   (components/Duplicates.tsx, docs/sebaro-luecken.md C44). Each set a group of its own with
+   its notes on a tile, each with what becomes of it in grey and „Text nehmen“ at its end */
 .app-duplicates__sets {
   margin: 0;
   padding: 0;
@@ -1801,7 +1811,6 @@
 }
 .app-duplicates__set {
   padding-block: var(--sb-space-4);
-  border-block-start: var(--sb-border-width-strong) solid var(--sb-color-text);
 }
 .app-duplicates__group {
   min-inline-size: 0;

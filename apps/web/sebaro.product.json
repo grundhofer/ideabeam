@@ -1,5 +1,5 @@
 {
-  "$comment": "The sign is provisional (three notes: two in a group, one on its way to it), drawn for stage 1 so the product has a tile; the owner has not chosen a sign yet (PLAN.md 7.3). After any change here: pnpm sebaro:build (src/sebaro/product/PRODUCT-CONTRACT.md).",
+  "$comment": "The sign is a light bulb: the bulb is white, its foot carries the app colour of the group. After any change here: pnpm sebaro:build (src/sebaro/product/PRODUCT-CONTRACT.md).",
   "schemaVersion": "1.0",
   "id": "ideabeam",
   "name": "IdeaBeam",
@@ -7,16 +7,13 @@
   "sign": {
     "glyph": [
       {
-        "d": "M3 3 H10 V10 H3 Z",
+        "d": "M4.6 9.2C4.6 5.11 7.91 1.8 12 1.8C16.09 1.8 19.4 5.11 19.4 9.2C19.4 12.07 17.77 14.55 15.39 15.78C15.3 16.47 14.71 17 14 17H10C9.29 17 8.7 16.47 8.61 15.78C6.23 14.55 4.6 12.07 4.6 9.2Z",
         "paint": "fill"
       },
       {
-        "d": "M3 14 H10 V21 H3 Z",
-        "paint": "fill"
-      },
-      {
-        "d": "M14 8.5 H21 V15.5 H14 Z",
-        "paint": "fill"
+        "d": "M10 18.8H14C14.88 18.8 15.6 19.52 15.6 20.4C15.6 21.28 14.88 22 14 22H10C9.12 22 8.4 21.28 8.4 20.4C8.4 19.52 9.12 18.8 10 18.8Z",
+        "paint": "fill",
+        "part": "accent"
       }
     ]
   },

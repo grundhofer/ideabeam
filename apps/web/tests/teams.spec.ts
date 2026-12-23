@@ -6,7 +6,7 @@
 // notes; the presenting shows every note to everybody. The rules: packages/shared/test/teams.test.ts; the frames
 // on the server: apps/worker/test/teams.test.ts.
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { enter, enterTeams, know, makeWall, note, openMore, TEAM_QUESTION, writeNote } from "./app";
+import { enter, enterTeams, expectStep, know, makeWall, note, openMore, TEAM_QUESTION, writeNote } from "./app";
 
 test.use({ reducedMotion: "reduce", colorScheme: "light" });
 
@@ -48,7 +48,6 @@ async function another(browser: Browser, address: string, name: string): Promise
 }
 
 const teamLine = (page: Page) => page.locator(".app-state__team");
-const stepLine = (page: Page) => page.locator(".app-state__step");
 
 /** The partner a person's page names: „Du bist in Team 2 mit Cem.“ */
 async function partnerOf(person: Person): Promise<{ team: string; partner: string }> {
@@ -76,9 +75,7 @@ test("ACCEPTANCE: four browsers through 1-2-4-Alle; a pair never receives anothe
   // the method with its short description and its attribution, on every wall
   await expect(page.getByTestId("method")).toContainText("1-2-4-Alle: Erst allein, dann zu zweit");
   await expect(page.getByTestId("attribution")).toContainText("Liberating Structures Fieldbook, 2026");
-  await expect(stepLine(page)).toHaveText(
-    "Schritt 1 von 4: Allein nachdenken und notieren · danach Zu zweit austauschen",
-  );
+  await expectStep(page, "Schritt 1 von 4", "Allein nachdenken und notieren", "Zu zweit austauschen");
   for (const person of people) await writeNote(person.page, person.text);
   // alone: nobody reads anybody else
   for (const person of people) await expect(person.page.locator(".app-note[data-note]")).toHaveCount(1);
@@ -173,7 +170,7 @@ test("ACCEPTANCE: four browsers through 1-2-4-Alle; a pair never receives anothe
   await page.getByRole("button", { name: "Weiter: Jede Vierergruppe stellt eine Kernidee vor" }).click();
   await page.getByRole("button", { name: "Aufdecken", exact: true }).click();
   for (const person of people) {
-    await expect(stepLine(person.page)).toContainText("Schritt 4 von 4");
+    await expect(person.page.getByTestId("steps")).toContainText("Schritt 4 von 4");
     await expect(teamLine(person.page)).toHaveCount(0);
     await expect(person.page.locator(".app-note[data-note]")).toHaveCount(5);
   }

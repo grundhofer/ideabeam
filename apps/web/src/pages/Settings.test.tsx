@@ -25,3 +25,22 @@ test("„Lizenzen“ lists what the dependencies and the copy bring, each with i
   expect(rows).toContainEqual(expect.stringMatching(/^react\d+\.\d+\.\d+ · MIT$/));
   expect(rows).toContain("sebaro Sans, sebaro MonoOFL-1.1");
 });
+
+test("the light on the main button and its side are switches, kept on this device", async () => {
+  renderApp("/einstellungen");
+  const root = document.documentElement;
+  const light = await screen.findByRole("switch", { name: "Licht am Hauptknopf" });
+  const left = screen.getByRole("switch", { name: "Hauptknopf links" });
+  const on = () => [light, left].map((one) => one.getAttribute("aria-checked"));
+  expect(on()).toEqual(["true", "false"]);
+  fireEvent.click(light);
+  fireEvent.click(left);
+  expect(on()).toEqual(["false", "true"]);
+  expect([root.getAttribute("data-sb-light"), root.getAttribute("data-sb-hand")]).toEqual(["off", "left"]);
+  expect([localStorage.getItem("sb-light"), localStorage.getItem("sb-left-hand")]).toEqual(["off", "true"]);
+  // back again: nothing of it stays stored
+  fireEvent.click(light);
+  fireEvent.click(left);
+  expect([root.hasAttribute("data-sb-light"), root.hasAttribute("data-sb-hand")]).toEqual([false, false]);
+  expect([localStorage.getItem("sb-light"), localStorage.getItem("sb-left-hand")]).toEqual([null, null]);
+});

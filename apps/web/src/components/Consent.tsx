@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { NOTE_TEXT_MAX, type ConsentAnswer, type ConsentResult, type Note, type VoteRound } from "@ideabeam/shared";
 import { Field } from "../sebaro/react/Field";
 import { Icon } from "../sebaro/react/Icon";
-import { Segmented } from "./Segmented";
+import { Segmented } from "../sebaro/react/Segmented";
 
 /** The draft of a consent: the answer chosen, or none yet, and the reason typed. */
 export type Consent = { answer: ConsentAnswer | ""; reason: string };

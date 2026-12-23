@@ -10,18 +10,23 @@ const TOKEN = "cd".repeat(16);
 
 afterEach(() => vi.restoreAllMocks());
 
-const submit = () => fireEvent.click(screen.getByRole("button", { name: /Wand anlegen|Noch mal versuchen/ }));
+const submit = () =>
+  fireEvent.click(screen.getByRole("button", { name: /Erst Frage eingeben|Wand anlegen|Wand noch mal anlegen/ }));
 const type = (value: string) => fireEvent.change(screen.getByLabelText("Frage"), { target: { value } });
 
-test("the primary action stays enabled: a press says at the field what is wrong and focuses it", async () => {
+test("the primary action names what is missing: a press says it at the field and focuses it", async () => {
   const fetched = vi.spyOn(globalThis, "fetch");
   renderApp("/neu");
   await screen.findByRole("heading", { level: 1, name: "Neue Wand" });
+  // no question yet: the key waits, without light, and its press leads to the field
+  const waiting = screen.getByRole("button", { name: "Erst Frage eingeben" });
+  expect(waiting.hasAttribute("data-sb-waiting")).toBe(true);
   submit();
   expect(screen.getByText("Frage fehlt.")).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByLabelText("Frage"));
 
   type("x".repeat(141));
+  expect(screen.getByRole("button", { name: "Wand anlegen" }).hasAttribute("data-sb-waiting")).toBe(false);
   submit();
   // between the number and its unit stands U+00A0; the query reads it as a space
   expect(screen.getByText("Frage ist zu lang. Höchstens 140 Zeichen.")).toBeTruthy();
@@ -40,7 +45,7 @@ test("a wall that could not be made says why, keeps the question, and the action
     "Von hier wurden gerade zu viele Wände angelegt. Deine Frage ist noch da; versuch es in einer Minute noch mal.",
   );
   expect(screen.getByLabelText<HTMLInputElement>("Frage").value).toBe("Was hält uns auf?");
-  expect(screen.getByRole("button", { name: "Noch mal versuchen" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Wand noch mal anlegen" })).toBeTruthy();
   expect(useWalls.getState().walls).toEqual([]);
   expect(useWalls.getState().adminTokens).toEqual({});
 });
@@ -93,7 +98,7 @@ test("a day whose walls are taken says when it goes on, keeps the question, and 
     "Heute sind alle Wände vergeben. Ab 01:00\u00a0Uhr geht es weiter. Deine Frage ist noch da.",
   );
   expect(screen.getByLabelText<HTMLInputElement>("Frage").value).toBe("Was hält uns auf?");
-  expect(screen.getByRole("button", { name: "Noch mal versuchen" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Wand noch mal anlegen" })).toBeTruthy();
   expect(useWalls.getState().walls).toEqual([]);
 });
 

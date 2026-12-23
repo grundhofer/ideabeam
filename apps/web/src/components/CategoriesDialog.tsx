@@ -97,7 +97,7 @@ export function CategoriesDialog({ open, categories, counts, hidden, onSave, onC
         <button className="sb-secondary-action" value="cancel" data-sb-dialog-cancel>
           {t("common.cancel")}
         </button>
-        <button className="sb-danger-action sb-danger-action--outlined" value="confirm">
+        <button className="sb-danger-action" value="confirm">
           {t("category.removeConfirm")}
         </button>
       </Dialog>
