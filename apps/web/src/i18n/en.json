@@ -67,7 +67,7 @@
     "all": "All walls on this device"
   },
   "landing": {
-    "tab": "Everyone writes notes, an AI groups them",
+    "tab": "Online brainstorming without sign-up",
     "claim": "Everyone writes notes, an AI groups them.",
     "lede": "One person creates a wall with a question, picks a guided method or several in a row, and shares the link. Everyone writes hidden at first, then visible to all, and the app leads through the steps to a result. At the press of a button an AI proposes groups with headings. Free, no account.",
     "ctaHint": "No account needed. You ask a question and share the link.",
@@ -952,7 +952,8 @@
   "footer": {
     "copyright": "© {{year}} {{app}}",
     "github": "GitHub",
-    "source": "Source code of the running version"
+    "source": "Source code of the running version",
+    "siblings": "From the same developer:"
   },
   "notFound": {
     "title": "Unknown address",

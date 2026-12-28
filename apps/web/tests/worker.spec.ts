@@ -58,7 +58,19 @@ test("the header rules themselves are not a page, and crawlers are told to stay 
   const robots = await request.get("/robots.txt");
   expect(robots.status()).toBe(200);
   const lines = (await robots.text()).split("\n").filter((line) => line !== "" && !line.startsWith("#"));
-  expect(lines).toEqual(["User-agent: *", "Disallow: /api/"]);
+  expect(lines).toEqual(["User-agent: *", "Disallow: /api/", "Sitemap: https://ideabeam.de/sitemap.xml"]);
+});
+
+test("the sitemap is a file of its own, names the public pages on the product's domain, and no wall", async ({
+  request,
+}) => {
+  const response = await request.get("/sitemap.xml");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("xml");
+  const pages = [...(await response.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+  expect(pages).toEqual(
+    ["/", "/neu", "/impressum", "/datenschutz", "/barrierefreiheit"].map((path) => `https://ideabeam.de${path}`),
+  );
 });
 
 test("a wall's page asks crawlers not to list it, and the tag goes with the wall", async ({ page }) => {

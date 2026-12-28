@@ -14,8 +14,25 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https:; base-uri 'self'; form-action 'self'; object-src 'none'"
     />
-    <!-- the product's name, from sebaro.product.json (vite.config.ts) -->
-    <title></title>
+    <!-- Link previews and crawlers that run no script see only this file, so it carries the start's title („landing.tab“
+         in src/i18n/de.json, src/shell.test.ts keeps the two equal) and one sentence, in German; once the app runs, each
+         view sets the title in the reader's language (src/components/View.tsx). The same shell answers /w/<id>: no og:url
+         and no canonical address, they would lead every shared wall link to the start, and nothing about a wall. -->
+    <title>Brainstorming online ohne Anmeldung · IdeaBeam</title>
+    <meta
+      name="description"
+      content="Wand anlegen, Link teilen, gemeinsam Ideen sammeln: erst verdeckt schreiben, dann ordnen und abstimmen. Kostenlos, ohne Konto, Open Source."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="IdeaBeam" />
+    <meta property="og:title" content="Brainstorming online ohne Anmeldung · IdeaBeam" />
+    <meta
+      property="og:description"
+      content="Wand anlegen, Link teilen, gemeinsam Ideen sammeln: erst verdeckt schreiben, dann ordnen und abstimmen. Kostenlos, ohne Konto, Open Source."
+    />
+    <meta property="og:locale" content="de_DE" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary" />
     <!-- theme-init.js first, before anything paints: the stored theme, motion, light, side of the main action and
          language. A classic script of the copy, served as a file by the plugin in vite.config.ts -->
     <script src="/sebaro/js/theme-init.js" vite-ignore></script>
