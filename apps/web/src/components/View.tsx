@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { name as product } from "../../sebaro.product.json";
 import { REPO_URL } from "../content/operator";
+import { Out } from "../content/parts";
 import { sourceUrl } from "../lib/source";
 import { Icon } from "../sebaro/react/Icon";
 import type { MenuEntry } from "../sebaro/react/Menu";
@@ -26,6 +27,12 @@ import { SiteHeader } from "./SiteHeader";
 
 // „GitHub“ in the footer: the source of the version that is running (lib/source.ts)
 const source = sourceUrl(REPO_URL, import.meta.env.VITE_COMMIT_SHA);
+
+// „Vom selben Entwickler“ in the footer: the two sibling products
+const SIBLINGS = [
+  { name: "RetroBeam", href: "https://retrobeam.de/" },
+  { name: "PulseBeam", href: "https://pulsebeam.de/" },
+];
 
 type Props = {
   /** the name of the view (data-sb-view) */
@@ -173,7 +180,8 @@ export function View(props: Props) {
         {zone}
       </main>
       {/* „Impressum“, „Datenschutz“ and „Barrierefreiheit“ always; „GitHub“ with the external-link icon once the
-          product's repository is public (under the AGPL always, with the title „Quelltext“) */}
+          product's repository is public (under the AGPL always, with the title „Quelltext“); last, „Vom selben Entwickler“
+          with the two sibling products */}
       <footer className="sb-site-footer">
         <p>{t("footer.copyright", { year: new Date().getFullYear() })}</p>
         <ul className="sb-site-footer__links">
@@ -194,6 +202,14 @@ export function View(props: Props) {
               </a>
             </li>
           )}
+          {SIBLINGS.map(({ name: sibling, href }, index) => (
+            <li key={href}>
+              {index === 0 && `${t("footer.siblings")} `}
+              <Out href={href}>
+                <span translate="no">{sibling}</span>
+              </Out>
+            </li>
+          ))}
         </ul>
       </footer>
     </div>

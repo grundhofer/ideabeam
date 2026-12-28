@@ -107,7 +107,8 @@ Fassungen.
 
 Aus RetroBeam direkt (Stand `3401467`, zuletzt geändert in `8619b8b`): `apps/web/src/lib/links.ts` und
 `links.test.ts` nach `apps/web/src/lib/adminLink.ts` und `adminLink.test.ts`. Die Form des Tokens kommt aus
-`adminTokenSchema`, `wallIdOf` ist neu.
+`adminTokenSchema`, `wallIdOf` ist neu. Seit 28.12.2026 auch das Muster für `static/sitemap.xml` (dort
+`apps/web/public/sitemap.xml`) und für Titel, Beschreibung und `og:`-Angaben in `index.html`.
 
 Gelöscht ist der Beispielbereich des Starters: `src/lib/entries.ts`, `src/store/entries.ts` mit ihren Tests,
 `src/pages/Detail.tsx`, `EntryForm.tsx` mit Test, `List.tsx`, `Overview.tsx`. Jede Starter-Datei, die FokusBeam

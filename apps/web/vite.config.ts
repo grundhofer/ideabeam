@@ -27,9 +27,10 @@ const SERVED: Record<string, string> = {
   "icon-512.png": "sebaro-product/web/icon-512.png",
   "icon-mask.png": "sebaro-product/web/icon-mask.png",
   "manifest.webmanifest": "sebaro-product/web/manifest.webmanifest",
-  // what the host reads, not the browser: the header rules of Cloudflare's static assets, and the word to crawlers
+  // what the host reads, not the browser: the header rules of Cloudflare's static assets, and the words to crawlers
   _headers: "static/_headers",
   "robots.txt": "static/robots.txt",
+  "sitemap.xml": "static/sitemap.xml",
 };
 
 // The start: the copy's markup with the icon tile the kit wrote into sebaro-product/. Its colours come from the
@@ -139,14 +140,13 @@ function sebaro(): Plugin {
       const list = licences().map(({ name, version, licence }) => ({ name, version, licence }));
       return `export default ${JSON.stringify(list)};`;
     },
-    // the start as the first element of the body, then the icon sprite inline; the product's name as the title and
-    // its head snippet in the head
+    // the start as the first element of the body, then the icon sprite inline; the product's head
+    // snippet in the head
     transformIndexHtml(html) {
       return html
         .replace("<!-- sebaro:start -->", start)
         .replace("<!-- sebaro:sprite -->", () => read("src/sebaro/icons/sprite.svg").toString().trim())
-        .replace("<!-- sebaro:head -->", () => read("sebaro-product/web/head.snippet.html").toString().trim())
-        .replace("<title></title>", () => `<title>${json("sebaro.product.json").name}</title>`);
+        .replace("<!-- sebaro:head -->", () => read("sebaro-product/web/head.snippet.html").toString().trim());
     },
   };
 }

@@ -81,6 +81,23 @@ test("the language in the site's head swaps the words without a reload and store
   expect(localStorage.getItem("sb-lang")).toBe("en");
 });
 
+test("the footer names the two sibling products, each in a tab of its own", async () => {
+  renderApp("/");
+  const links = () =>
+    [...document.querySelectorAll<HTMLAnchorElement>(".sb-site-footer__links a[target='_blank']")]
+      .slice(-2)
+      .map((link) => [link.textContent, link.getAttribute("href")]);
+  const siblings = [
+    ["RetroBeam", "https://retrobeam.de/"],
+    ["PulseBeam", "https://pulsebeam.de/"],
+  ];
+  expect(document.querySelector(".sb-site-footer")?.textContent).toContain("Vom selben Entwickler:");
+  expect(links()).toEqual(siblings);
+  fireEvent.click(screen.getByRole("radio", { name: "English" }));
+  await screen.findByText(/From the same developer:/);
+  expect(links()).toEqual(siblings);
+});
+
 test("an address that leads nowhere shows the not-found view", async () => {
   renderApp("/gibt-es-nicht");
   expect(await screen.findByRole("heading", { level: 1, name: "Unbekannte Adresse" })).toBeTruthy();

@@ -21,7 +21,8 @@ legt sie auf ihr Wort zusammen (siehe „Doppelte Zettel“).
 Jede Seite ist von oben nach unten: Kopf, Inhalt, Aktionszone, Fußzeile. Die Fußzeile mit „Impressum“,
 „Datenschutz“ und „Barrierefreiheit“ ist immer das Letzte und steht bei wenig Inhalt am unteren Rand des Fensters; die Hauptaktion steht
 über ihr, nie darunter. So hat es RetroBeam, und so hat es der Inhaber am 22.11.2026 an FokusBeam verlangt
-([`sebaro-luecken.md`](sebaro-luecken.md), A6). Der Rahmen ist FokusBeams ([`HERKUNFT.md`](HERKUNFT.md)).
+([`sebaro-luecken.md`](sebaro-luecken.md), A6). Der Rahmen ist FokusBeams ([`HERKUNFT.md`](HERKUNFT.md)). Nach
+„GitHub“ steht in der Fußzeile „Vom selben Entwickler“ mit RetroBeam und PulseBeam.
 **Auf der Wand füllen Kopf, Stand, Inhalt und Aktionszone das Fenster,** damit die Fläche die Höhe bekommt, die das
 Fenster übrig hat; die Fußzeile bleibt das Letzte und folgt direkt unter dem Fensterrand, einen Scroll weit
 (A11). Die Hauptaktion bleibt dabei am unteren Fensterrand, rechts, auf dem Handy über die ganze Breite.

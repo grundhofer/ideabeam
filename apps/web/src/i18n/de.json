@@ -67,7 +67,7 @@
     "all": "Alle Wände auf diesem Gerät"
   },
   "landing": {
-    "tab": "Alle schreiben Zettel, eine KI ordnet sie",
+    "tab": "Brainstorming online ohne Anmeldung",
     "claim": "Alle schreiben Zettel, eine KI ordnet sie.",
     "lede": "Eine Person legt eine Wand mit einer Frage an, wählt eine geführte Methode oder mehrere nacheinander und teilt den Link. Alle schreiben erst verdeckt, dann für alle sichtbar, und die App führt durch die Schritte bis zum Ergebnis. Auf Knopfdruck schlägt eine KI Gruppen mit Überschriften vor. Kostenlos, ohne Konto.",
     "ctaHint": "Kein Konto nötig. Du stellst eine Frage und teilst den Link.",
@@ -952,7 +952,8 @@
   "footer": {
     "copyright": "© {{year}} {{app}}",
     "github": "GitHub",
-    "source": "Quelltext der laufenden Version"
+    "source": "Quelltext der laufenden Version",
+    "siblings": "Vom selben Entwickler:"
   },
   "notFound": {
     "title": "Unbekannte Adresse",

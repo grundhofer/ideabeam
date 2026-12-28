@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Only pages that exist and are meant to be found. A wall's address (/w/…) is its key and never appears here;
+     „Meine Wände“, „Einstellungen“ and „Lizenzen“ hold nothing to search for. Every page has one address and the
+     stored language, so there are no language versions to name. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://ideabeam.de/</loc></url>
+  <url><loc>https://ideabeam.de/neu</loc></url>
+  <url><loc>https://ideabeam.de/impressum</loc></url>
+  <url><loc>https://ideabeam.de/datenschutz</loc></url>
+  <url><loc>https://ideabeam.de/barrierefreiheit</loc></url>
+</urlset>
